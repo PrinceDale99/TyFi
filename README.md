@@ -412,24 +412,31 @@ The table below is the June internal checklist:
 
 ## 🌐 Deployment
 
-### 📡 Testnet
-| | |
-|---|---|
-| **Contract Address** | `CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR` |
-| **WASM Hash** | `3bd4c52269f229a838dc63086c60439b6c71f63c2d17b9d92103a51041af8663` |
-| **Explorer** | [Stellar Expert (Testnet)](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) |
-| **Lab** | [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) |
+### 📡 Testnet: ✅ active contracts
+
+The full registry, including every retired address, is in [`contracts/DEPLOYMENTS.md`](contracts/DEPLOYMENTS.md). Run `node scripts/verify_deployments.mjs` to check it against the chain.
+
+| Contract | Address | WASM hash |
+|---|---|---|
+| **Vault** | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b` |
+| **DAO Governance** | [`CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY`](https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY) | `6bd8d130a727190d75e88dfa4b1def297a3278d898e44f37f141ede5eceba678` |
+| **Passkey Wallet Factory** | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa333843373633a1251ff7ce30619bd8a38c61570cc42d38d65faa0811` |
+| **Noir Verifier** | [`CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6`](https://stellar.expert/explorer/testnet/contract/CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6) | `957c56650b155e4aab38e97b16c1f4120c6dbb2754019c8908b0b46796d919b8` |
+
+Last verified on-chain: 2026-12-08. [Open the vault in Stellar Lab](https://lab.stellar.org/r/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR).
 
 <img src="public/TESTNET2.png" alt="Testnet Screenshot" width="100%"/>
 
-### 🌍 Mainnet (early deployment, inactive)
+### 🌍 Mainnet: ⚠️ DEPRECATED, no longer in use
 
-> These contracts were deployed in July 2026, before the Instawards sprint. They predate the ZK verifier, the DAO bridge and the Month 1 security fixes, have had no user activity (the vault holds about 1 XLM from a single team test deposit), and the DAO contract was never initialized. They will be replaced by the Month 2 mainnet launch.
+> **⚠️ Disclaimer: these mainnet contracts are retired. Do not send funds to them or build against them.** TyFi has no active mainnet deployment.
+>
+> They were deployed in July 2026, before the Instawards sprint. They predate the ZK verifier, the DAO bridge and the Month 1 security fixes. They have had no user activity (the vault holds about 1 XLM from a single team test deposit), and the DAO contract was never initialized. A new mainnet deployment will replace them. Older testnet contracts are also retired: see [`contracts/DEPLOYMENTS.md`](contracts/DEPLOYMENTS.md).
 
 | | |
 |---|---|
-| **Vault Contract** | `CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT` |
-| **DAO Governance Contract** | `CCSOWCGXDJSZJ3TLQOHHIC5YKD6XLF2WOSIZE5FLNDTXB73J76TXLDAO` |
+| **Vault Contract** *(deprecated)* | `CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT` |
+| **DAO Governance Contract** *(deprecated, never initialized)* | `CCSOWCGXDJSZJ3TLQOHHIC5YKD6XLF2WOSIZE5FLNDTXB73J76TXLDAO` |
 | **Explorer** | [Stellar Expert (Mainnet)](https://stellar.expert/explorer/public/contract/CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT) |
 
 <img src="public/mainnet.png" alt="Mainnet Screenshot" width="100%"/>
