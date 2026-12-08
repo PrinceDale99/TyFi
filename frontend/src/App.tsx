@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { FarmerDashboard } from './components/FarmerDashboard';
 import { LPDashboard } from './components/LPDashboard';
 
@@ -55,18 +55,19 @@ import {
   Send,
   Users,
   ShieldAlert,
-  CreditCard
+  CreditCard,
+  LogOut,
+  type LucideIcon
 } from 'lucide-react';
-import { PaymentSetup } from './components/PaymentSetup';
-import FarmerVerification from './components/FarmerVerification';
+const PaymentSetup = lazy(() => import('./components/PaymentSetup').then((m) => ({ default: m.PaymentSetup })));
+const FarmerVerification = lazy(() => import('./components/FarmerVerification'));
 import WeatherWidget from './components/WeatherWidget';
 import MarketWidget from './components/MarketWidget';
-import SmartCalculator from './components/SmartCalculator';
+const SmartCalculator = lazy(() => import('./components/SmartCalculator'));
 import AssetDistribution from './components/AssetDistribution';
 import WeatherMap from './components/WeatherMap';
 import PayoutStatus from './components/PayoutStatus';
 import WalletModal from './components/WalletModal';
-import AiCopilot from './components/AiCopilot';
 import UnifiedCopilot from './components/UnifiedCopilot';
 
 import LedgerStream from './components/LedgerStream';
@@ -82,22 +83,22 @@ import { WeatherChart } from './components/WeatherChart';
 import { estimateCropMetrics } from './services/aiService';
 import { PHILIPPINE_REGIONS } from './constants';
 import { requestNotificationPermission } from './firebase';
-import HistoryDashboard from './components/HistoryDashboard';
-import { AdvancedFeatures } from './components/AdvancedFeatures';
+const HistoryDashboard = lazy(() => import('./components/HistoryDashboard'));
+const AdvancedFeatures = lazy(() => import('./components/AdvancedFeatures').then((m) => ({ default: m.AdvancedFeatures })));
 import { useTranslation } from 'react-i18next';
-import CertificateList from './components/CertificateList';
-import SubsidyMarketplace from './components/SubsidyMarketplace';
-import DocsTab from './components/DocsTab';
+const CertificateList = lazy(() => import('./components/CertificateList'));
+const SubsidyMarketplace = lazy(() => import('./components/SubsidyMarketplace'));
+const DocsTab = lazy(() => import('./components/DocsTab'));
 import { useContinuousYield } from './hooks/useContinuousYield';
 
-import SponsorVerification from './components/SponsorVerification';
+const SponsorVerification = lazy(() => import('./components/SponsorVerification'));
 import { registerForSubsidy, getUserProfile, saveUserProfile, logPayout } from './services/firebaseService';
-import { GovernancePortal } from './components/GovernancePortal';
-import { ZkPayoutPanel } from './components/ZkPayoutPanel';
+const GovernancePortal = lazy(() => import('./components/GovernancePortal').then((m) => ({ default: m.GovernancePortal })));
+const ZkPayoutPanel = lazy(() => import('./components/ZkPayoutPanel').then((m) => ({ default: m.ZkPayoutPanel })));
 import LandingPage from './components/LandingPage';
 import AuroraBackground from './components/AuroraBackground';
 import TiltCard from './components/TiltCard';
-import VaultAnalytics from './components/VaultAnalytics';
+const VaultAnalytics = lazy(() => import('./components/VaultAnalytics'));
 import ParticleBurst from './components/ParticleBurst';
 import MagneticButton from './components/MagneticButton';
 import { capturePostHogEvent, isPostHogEnabled, posthog } from './lib/posthog';
@@ -117,7 +118,14 @@ import {
   type PasskeySession,
 } from './lib/passkey';
 import { PasskeyLinkCard } from './components/PasskeyLinkCard';
-import { PasskeyDevicesPanel } from './components/PasskeyDevicesPanel';
+const PasskeyDevicesPanel = lazy(() => import('./components/PasskeyDevicesPanel').then((m) => ({ default: m.PasskeyDevicesPanel })));
+
+/** Placeholder while a tab's code downloads (tabs are split into their own chunks). */
+const SectionLoader = ({ tall = false }: { tall?: boolean }) => (
+  <div role="status" aria-label="Loading" className={`flex items-center justify-center ${tall ? 'min-h-dvh' : 'min-h-[40vh]'}`}>
+    <Loader2 className="w-7 h-7 animate-spin text-sky-400" />
+  </div>
+);
 
 /** Value stored in typhoon_vault_walletId for seedless passkey sessions. */
 const PASSKEY_WALLET_ID = 'passkey';
@@ -129,6 +137,9 @@ import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-lea
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ModalShell } from './components/ui/ModalShell';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { isLiteMode, whenIdle } from './lib/perf';
 
 // Helper components for Leaflet map interaction in the Add Farm modal
 const FlyToCenter = ({ center }: { center: [number, number] }) => {
@@ -264,6 +275,24 @@ function App() {
   const [isSignoutConfirmOpen, setIsSignoutConfirmOpen] = useState(false);
   const [farmToDelete, setFarmToDelete] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
+
+  // Tabs are split into their own chunks. On capable devices, fetch them while the
+  // browser is idle so switching tabs stays instant; weak devices and data-saver
+  // users only download the tabs they open.
+  useEffect(() => {
+    if (isLiteMode()) return;
+    whenIdle(() => {
+      void import('./components/SmartCalculator');
+      void import('./components/HistoryDashboard');
+      void import('./components/SubsidyMarketplace');
+      void import('./components/GovernancePortal');
+      void import('./components/DocsTab');
+      void import('./components/PaymentSetup');
+      void import('./components/ZkPayoutPanel');
+      void import('./components/VaultAnalytics');
+    }, 5000);
+  }, []);
   const [walletError, setWalletError] = useState<{ id: string, message: string, url?: string } | null>(null);
 
   // Offline-First Intent Recovery
@@ -1542,7 +1571,7 @@ function App() {
         />
         {/* Wallet connection error modal */}
         {walletError && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <ModalShell onClose={() => setWalletError(null)} zIndex={210}>
             <div className="glass-panel w-full max-w-md bg-[#0f172a] border border-red-500/30 p-8 rounded-2xl relative text-center">
               <button onClick={() => setWalletError(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
                 <X className="w-6 h-6" />
@@ -1558,7 +1587,7 @@ function App() {
                 </a>
               )}
             </div>
-          </div>
+          </ModalShell>
         )}
         <WalletModal 
           isOpen={isWalletModalOpen} 
@@ -1571,7 +1600,7 @@ function App() {
         />
         
         {/* Notification Toasts (Global) */}
-        <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+        <div className="fixed left-3 right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:left-auto sm:bottom-6 sm:right-6 sm:w-full z-[100] flex flex-col gap-3 sm:max-w-sm pointer-events-none" role="status" aria-live="polite">
           {notifications.map(notif => (
             <div key={notif.id} className={`p-4 rounded-xl shadow-lg border backdrop-blur-md flex items-start gap-3 pointer-events-auto animate-fade-in ${
               notif.type === 'success' ? 'bg-emerald-900/40 border-emerald-500/30 text-emerald-100' :
@@ -1594,8 +1623,8 @@ function App() {
 
   if (!hasAgreedToLegal) {
     return (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-300">
-        <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-300">
+      <ModalShell zIndex={200}>
+        <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-3xl w-full max-h-[85dvh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-300">
           <div className="p-8 border-b border-white/5 bg-white/5 relative">
             <button
               onClick={() => {
@@ -1757,7 +1786,7 @@ function App() {
             </button>
           </div>
         </div>
-      </div>
+      </ModalShell>
     );
   }
 
@@ -1803,7 +1832,7 @@ function App() {
                 localStorage.setItem(`typhoon_vault_role_${network}_${walletAddress}`, 'farmer');
                 setUserRole('farmer');
               }}
-              className="text-left group relative bg-slate-900/60 backdrop-blur-2xl rounded-[2.5rem] p-10 border border-white/10 hover:bg-slate-900/80 hover:border-sky-500/50 hover:shadow-[0_0_50px_rgba(14,165,233,0.15)] transition-all duration-500 overflow-hidden"
+              className="text-left group relative bg-slate-900/60 backdrop-blur-2xl rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-white/10 hover:bg-slate-900/80 hover:border-sky-500/50 hover:shadow-[0_0_50px_rgba(14,165,233,0.15)] transition-all duration-500 overflow-hidden"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-sky-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
               <div className="absolute -top-32 -right-32 w-64 h-64 bg-sky-500/20 rounded-full blur-[80px] pointer-events-none group-hover:bg-sky-500/30 transition-all duration-700" />
@@ -1835,7 +1864,7 @@ function App() {
                 localStorage.setItem(`typhoon_vault_role_${network}_${walletAddress}`, 'sponsor');
                 setUserRole('sponsor');
               }}
-              className="text-left group relative bg-slate-900/60 backdrop-blur-2xl rounded-[2.5rem] p-10 border border-white/10 hover:bg-slate-900/80 hover:border-emerald-500/50 hover:shadow-[0_0_50px_rgba(16,185,129,0.15)] transition-all duration-500 overflow-hidden"
+              className="text-left group relative bg-slate-900/60 backdrop-blur-2xl rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-white/10 hover:bg-slate-900/80 hover:border-emerald-500/50 hover:shadow-[0_0_50px_rgba(16,185,129,0.15)] transition-all duration-500 overflow-hidden"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
               <div className="absolute -top-32 -right-32 w-64 h-64 bg-emerald-500/20 rounded-full blur-[80px] pointer-events-none group-hover:bg-emerald-500/30 transition-all duration-700" />
@@ -1868,7 +1897,7 @@ function App() {
 
   if (hasAgreedToLegal && userRole === 'farmer' && !isVerified && farms.length === 0) {
     return (
-      <FarmerVerification 
+      <Suspense fallback={<SectionLoader tall />}><FarmerVerification 
         onVerificationComplete={handleVerificationComplete} 
         walletAddress={walletAddress} 
         network={network}
@@ -1878,13 +1907,13 @@ function App() {
           localStorage.removeItem(`typhoon_vault_role_${network}_${walletAddress}`);
           setUserRole(null);
         }}
-      />
+      /></Suspense>
     );
   }
 
   if (hasAgreedToLegal && userRole === 'sponsor' && !isVerified) {
     return (
-      <SponsorVerification
+      <Suspense fallback={<SectionLoader tall />}><SponsorVerification
         walletAddress={walletAddress}
         network={network}
         skipIdentityCheck={demoMode !== null}
@@ -1902,7 +1931,7 @@ function App() {
           localStorage.removeItem(`typhoon_vault_role_${network}_${walletAddress}`);
           setUserRole(null);
         }}
-      />
+      /></Suspense>
     );
   }
 
@@ -1916,20 +1945,36 @@ function App() {
           >
             ← Back to Main App
           </button>
-          <AdvancedFeatures walletAddress={walletAddress} userRole={userRole} setUserRole={setUserRole} />
+          <Suspense fallback={<SectionLoader />}><AdvancedFeatures walletAddress={walletAddress} userRole={userRole} setUserRole={setUserRole} /></Suspense>
         </div>
       </div>
     );
   }
 
+  // One tab list for the desktop sidebar and the mobile menu, so they cannot drift apart.
+  const TAB_META: Record<typeof activeTab, { label: string; icon: LucideIcon }> = {
+    monitor: { label: 'Monitor', icon: Activity },
+    history: { label: 'History', icon: History },
+    calc: { label: 'Calculator', icon: Calculator },
+    vault: { label: 'Vault', icon: Database },
+    marketplace: { label: 'Market', icon: Heart },
+    governance: { label: 'DAO Governance', icon: Users },
+    zk: { label: 'ZK Payout', icon: ShieldCheck },
+    docs: { label: 'Docs', icon: BookOpen },
+    payment: { label: 'Payment', icon: CreditCard },
+  };
+  const visibleTabs = (['monitor', 'history', 'calc', 'vault', 'marketplace', 'governance', 'zk', 'docs', 'payment'] as const).filter((tab) => {
+    // The ZK oracle sandbox only runs on testnet.
+    if (tab === 'zk' && isMainnet) return false;
+    if (userRole === 'sponsor') return ['marketplace', 'history', 'vault', 'docs', 'governance'].includes(tab);
+    return true;
+  });
+
   return (
-    <div className="flex h-screen bg-[#020617] text-slate-200 selection:bg-sky-500/30 relative overflow-hidden">
+    <div className="flex h-screen h-dvh bg-[#020617] text-slate-200 selection:bg-sky-500/30 relative overflow-hidden">
       {/* Mainnet lock: shown when the user tries to switch to mainnet before launch */}
       {isMainnetLockOpen && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in"
-          onClick={() => setIsMainnetLockOpen(false)}
-        >
+        <ModalShell onClose={() => setIsMainnetLockOpen(false)} zIndex={200}>
           <div
             className="glass-panel w-full max-w-md bg-[#0f172a] border border-emerald-500/30 p-8 rounded-2xl relative text-center"
             onClick={(e) => e.stopPropagation()}
@@ -1951,12 +1996,12 @@ function App() {
               Stay on Testnet
             </button>
           </div>
-        </div>
+        </ModalShell>
       )}
       {/* Dynamic Ambient Background Mesh */}
-      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
+      <div className="ambient-bg fixed inset-0 z-0 overflow-hidden pointer-events-none">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wMSIvPjwvc3ZnPg==')] opacity-[0.03]"></div>
-        <div className={`absolute -top-[20%] -left-[10%] w-[70vw] h-[70vw] rounded-full mix-blend-screen filter blur-[150px] opacity-30 animate-pulse ${
+        <div className={`absolute -top-[20%] -left-[10%] w-[70vw] h-[70vw] rounded-full mix-blend-screen filter blur-[150px] opacity-30 ${
           isMainnet ? 'bg-emerald-900/40' : 'bg-indigo-900/40'
         }`}></div>
         <div className={`absolute top-[20%] -right-[10%] w-[60vw] h-[60vw] rounded-full mix-blend-screen filter blur-[150px] opacity-20 ${
@@ -2013,16 +2058,7 @@ function App() {
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2">
-          {(['monitor', 'history', 'calc', 'vault', 'marketplace', 'governance', 'zk', 'docs', 'payment'] as const)
-            .filter(tab => {
-              // The ZK oracle sandbox only runs on testnet.
-              if (tab === 'zk' && isMainnet) return false;
-              if (userRole === 'sponsor') {
-                return ['marketplace', 'history', 'vault', 'docs', 'governance'].includes(tab);
-              }
-              return true;
-            })
-            .map((tab) => (
+          {visibleTabs.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -2032,7 +2068,7 @@ function App() {
                   : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'
               }`}
             >
-              {tab === 'governance' ? 'DAO Governance' : tab === 'zk' ? 'ZK Payout' : tab === 'marketplace' ? 'Market' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {TAB_META[tab].label}
             </button>
           ))}
         </div>
@@ -2124,51 +2160,142 @@ function App() {
       </nav>
 
       {/* Mobile Topbar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 p-4">
-        <div className="glass-panel border-white/10 rounded-2xl p-4 flex items-center justify-between shadow-2xl">
-           <div className="flex items-center gap-3">
-             <div className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-lg ${
-                isMainnet ? 'bg-emerald-500' : 'bg-sky-500'
-              }`}>
-                <img src="/logo.svg" alt="TyFi Logo" className="w-5 h-5" />
-             </div>
-             <div className="text-lg font-black text-white tracking-tighter uppercase italic">TyFi</div>
-           </div>
-           <div className="flex items-center gap-4">
-             <button onClick={() => setIsNotificationCenterOpen(!isNotificationCenterOpen)} className="text-slate-400 hover:text-white relative">
-               <Bell size={20} />
-               {notificationHistory.length > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500" />}
-             </button>
-             <button onClick={() => setIsMobileMenuOpen(true)} className="text-slate-400 hover:text-white">
-               <Menu size={24} />
-             </button>
-           </div>
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="glass-panel !p-2 !pl-3 !rounded-2xl border-white/10 flex items-center justify-between gap-2 shadow-2xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center shadow-lg ${
+              isMainnet ? 'bg-emerald-500' : 'bg-sky-500'
+            }`}>
+              <img src="/logo.svg" alt="" className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 leading-tight">
+              <div className="text-base font-black text-white tracking-tighter uppercase italic">TyFi</div>
+              <div className={`text-[11px] font-bold uppercase tracking-wider truncate ${isMainnet ? 'text-emerald-400' : 'text-sky-400'}`}>{TAB_META[activeTab]?.label}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => setIsNotificationCenterOpen(!isNotificationCenterOpen)}
+              aria-label="Alerts"
+              className="relative w-11 h-11 flex items-center justify-center rounded-xl text-slate-300 active:bg-white/10"
+            >
+              <Bell size={20} />
+              {notificationHistory.length > 0 && <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500" />}
+            </button>
+            <button
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              className="w-11 h-11 flex items-center justify-center rounded-xl text-slate-300 active:bg-white/10"
+            >
+              <Menu size={22} />
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* Mobile alerts: the sidebar popover is hidden on phones, so show them as a sheet */}
+      {isMobileViewport && isNotificationCenterOpen && (
+        <ModalShell onClose={() => setIsNotificationCenterOpen(false)} zIndex={120}>
+          <div className="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md flex flex-col !overflow-hidden max-h-[75dvh]">
+            <div className="p-4 border-b border-white/5 flex items-center justify-between bg-white/5">
+              <h4 className="text-xs font-black text-white uppercase tracking-widest">Protocol Alerts</h4>
+              <div className="flex items-center gap-1">
+                {notificationHistory.length > 0 && (
+                  <button
+                    onClick={() => { setNotificationHistory([]); setIsNotificationCenterOpen(false); }}
+                    className="px-3 h-10 rounded-lg text-[11px] text-slate-400 active:text-rose-400 font-bold uppercase"
+                  >
+                    Clear all
+                  </button>
+                )}
+                <button onClick={() => setIsNotificationCenterOpen(false)} aria-label="Close alerts" className="w-10 h-10 flex items-center justify-center rounded-lg text-slate-400 active:bg-white/10">
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="overflow-y-auto overscroll-contain flex-1">
+              {notificationHistory.length === 0 ? (
+                <div className="p-8 text-center space-y-2">
+                  <Bell size={32} className="mx-auto text-slate-700" />
+                  <p className="text-sm text-slate-500 font-medium">No recent alerts or signals.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/5">
+                  {notificationHistory.map((notif) => (
+                    <div key={notif.id} className="p-4 flex gap-3">
+                      <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                        notif.type === 'success' ? 'bg-emerald-500' : notif.type === 'warning' ? 'bg-amber-500' : 'bg-sky-500'
+                      }`} />
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-sm text-slate-200 leading-relaxed break-words">{notif.text}</p>
+                        <p className="text-[11px] text-slate-500 font-bold uppercase">
+                          {new Date(notif.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-3xl flex flex-col p-6 animate-in fade-in duration-200">
-           <div className="flex justify-end mb-8">
-             <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 text-white"><X size={32}/></button>
-           </div>
-           <div className="flex flex-col gap-6 flex-1 overflow-y-auto">
-             {(['monitor', 'history', 'calc', 'vault', 'marketplace', 'docs', 'payment'] as const)
-              .filter(t => userRole === 'sponsor' ? ['marketplace', 'history', 'vault', 'docs'].includes(t) : true)
-              .map(tab => (
-               <button key={tab} onClick={() => {setActiveTab(tab); setIsMobileMenuOpen(false);}} className={`text-3xl font-black uppercase tracking-tighter text-left ${activeTab === tab ? 'text-white' : 'text-slate-600'}`}>
-                 {tab}
-               </button>
-             ))}
-             <div className="h-px bg-white/10 my-4" />
-             <button onClick={() => { setIsProfileDashboardOpen(true); setIsMobileMenuOpen(false); }} className="text-2xl font-black uppercase tracking-tighter text-left text-slate-400">Settings</button>
-             <button onClick={handleDisconnect} className="text-xl mt-8 font-black uppercase tracking-tighter text-left text-rose-500">Disconnect</button>
-           </div>
-        </div>
+        <ModalShell onClose={() => setIsMobileMenuOpen(false)} zIndex={110}>
+          <nav aria-label="Main" className="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md flex flex-col">
+            <div className="flex items-center justify-between p-4 pb-2">
+              <div className={`text-[11px] font-black uppercase tracking-widest ${isMainnet ? 'text-emerald-400' : 'text-sky-400'}`}>
+                {isMainnet ? 'Mainnet' : 'Testnet Sandbox'}
+              </div>
+              <button onClick={() => setIsMobileMenuOpen(false)} aria-label="Close menu" className="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-300 active:bg-white/10">
+                <X size={22} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 px-3">
+              {visibleTabs.map((tab) => {
+                const { label, icon: Icon } = TAB_META[tab];
+                const active = activeTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    onClick={() => { setActiveTab(tab); setIsMobileMenuOpen(false); }}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex items-center gap-3 px-3 min-h-[52px] rounded-2xl text-left text-sm font-bold border transition-colors ${
+                      active
+                        ? (isMainnet ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-sky-500/10 text-sky-300 border-sky-500/30')
+                        : 'bg-white/[0.03] text-slate-300 border-white/5 active:bg-white/10'
+                    }`}
+                  >
+                    <Icon size={18} className="shrink-0" />
+                    <span className="leading-tight">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-3 mt-1 border-t border-white/5">
+              <button
+                onClick={() => { setIsProfileDashboardOpen(true); setIsMobileMenuOpen(false); }}
+                className="flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-white/5 text-slate-200 text-sm font-bold active:bg-white/10"
+              >
+                <User size={16} /> Profile &amp; settings
+              </button>
+              <button
+                onClick={() => { setIsMobileMenuOpen(false); setIsSignoutConfirmOpen(true); }}
+                className="flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-rose-500/10 text-rose-400 text-sm font-bold active:bg-rose-500/20"
+              >
+                <LogOut size={16} /> Disconnect
+              </button>
+            </div>
+          </nav>
+        </ModalShell>
       )}
 
       {/* Main Viewport */}
-      <main className="flex-1 h-screen overflow-y-auto relative z-10 custom-scrollbar p-4 md:p-8 pt-28 md:pt-32 w-full max-w-7xl mx-auto">
+      <main className="flex-1 h-screen h-dvh overflow-y-auto overscroll-y-contain relative z-10 custom-scrollbar px-3 sm:px-4 md:p-8 pt-[calc(5.25rem+env(safe-area-inset-top))] md:pt-32 pb-[max(1.5rem,env(safe-area-inset-bottom))] w-full max-w-7xl mx-auto">
+        <Suspense fallback={<SectionLoader />}>
         {activeTab === 'monitor' && userRole === 'farmer' ? (
           <FarmerDashboard 
             farms={farms} 
@@ -2587,7 +2714,7 @@ function App() {
                                         key={p}
                                         type="button"
                                         onClick={() => setProjectionPeriod(p)}
-                                        className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase transition-all ${
+                                        className={`min-w-9 h-8 px-2 md:min-w-0 md:h-auto md:px-1.5 md:py-0.5 rounded text-[11px] md:text-[8px] font-black uppercase transition-all ${
                                           projectionPeriod === p ? ('bg-sky-500 text-white') : 'text-slate-500 hover:text-white'
                                         }`}
                                       >
@@ -2753,7 +2880,7 @@ function App() {
       {/* Premium Footer */}
       <footer className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 mt-6 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500 relative z-10">
         <div>
-          ┬⌐ {new Date().getFullYear()} TyFi. Underwritten Parametric Pool. All rights reserved.
+          © {new Date().getFullYear()} TyFi. Underwritten Parametric Pool. All rights reserved.
         </div>
         <div className="flex flex-wrap items-center justify-center gap-6 font-medium">
           <button onClick={() => setOpenPolicy('tos')} className="hover:text-white transition-colors">Terms of Service</button>
@@ -2762,12 +2889,13 @@ function App() {
           <button onClick={() => setOpenPolicy('agreement')} className={`font-black transition-colors ${isMainnet ? 'text-emerald-500 hover:text-emerald-400' : 'text-sky-500 hover:text-sky-400'}`}>Parametric Insurance Agreement</button>
         </div>
       </footer>
+      </Suspense>
       </main>
 
       {/* Legal Modals Overlay */}
       {openPolicy && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
+        <ModalShell onClose={() => setOpenPolicy(null)} zIndex={150}>
+          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-3xl w-full max-h-[85dvh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="p-6 border-b border-white/5 flex items-center justify-between">
               <h3 className="text-lg font-black text-white uppercase tracking-wider">
@@ -2880,12 +3008,12 @@ function App() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Signout Confirmation Modal Overlay */}
       {isSignoutConfirmOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+        <ModalShell onClose={() => setIsSignoutConfirmOpen(false)} zIndex={200}>
           <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 text-center">
             <div className="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4">
               <AlertCircle size={24} />
@@ -2912,12 +3040,12 @@ function App() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Payment Selection Modal */}
       {paymentIntent && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+        <ModalShell onClose={() => { if (processingPayment === null) setPaymentIntent(null); }} zIndex={200}>
           <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-lg w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center mb-6">
               <div>
@@ -2961,12 +3089,12 @@ function App() {
 
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Delete Farm Confirmation Modal */}
       {farmToDelete && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+        <ModalShell onClose={() => { setFarmToDelete(null); setDeleteConfirmName(""); }} zIndex={200}>
           <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 text-center">
             <div className="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4">
               <Trash2 size={24} />
@@ -2998,28 +3126,34 @@ function App() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
 
-      {/* ≡ƒæñ Profile Dashboard Modal */}
+      {/* 👤 Profile Dashboard Modal */}
       {isProfileDashboardOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md" onClick={() => setIsProfileDashboardOpen(false)}></div>
-          <div className="glass-panel w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col relative z-10 border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-300">
-            {/* Header */}
-            <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/5">
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-2xl ${isMainnet ? 'bg-emerald-500/20 text-emerald-400' : 'bg-sky-500/20 text-sky-400'}`}>
+        <ModalShell onClose={() => setIsProfileDashboardOpen(false)} zIndex={100} labelledBy="profile-dialog-title">
+          <div className="glass-panel max-md:!p-0 w-full max-w-4xl max-h-[90dvh] overflow-hidden flex flex-col relative z-10 border-white/10 shadow-2xl">
+            {/* Header: title + close on one row; language and currency wrap below on phones */}
+            <div className="p-4 sm:p-6 border-b border-white/5 flex flex-wrap items-center gap-3 bg-white/5">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                <div className={`hidden sm:block p-3 rounded-2xl ${isMainnet ? 'bg-emerald-500/20 text-emerald-400' : 'bg-sky-500/20 text-sky-400'}`}>
                   <User size={24} />
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-white tracking-tight uppercase italic">
+                <div className="min-w-0">
+                  <h2 id="profile-dialog-title" className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic leading-tight">
                     {userRole === 'sponsor' ? t('profile.sponsorTitle') : t('profile.title')}
                   </h2>
-                  <p className="text-slate-400 text-xs font-medium uppercase tracking-widest">{t('profile.subtitle')}</p>
+                  <p className="text-slate-400 text-xs font-medium uppercase tracking-widest truncate">{t('profile.subtitle')}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsProfileDashboardOpen(false)}
+                aria-label="Close profile"
+                className="sm:hidden w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-slate-400 active:bg-white/10"
+              >
+                <X size={20} />
+              </button>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 {/* Language selector */}
                 <select
                   onChange={(e) => i18n.changeLanguage(e.target.value)}
@@ -3039,7 +3173,8 @@ function App() {
                 />
                 <button 
                   onClick={() => setIsProfileDashboardOpen(false)}
-                  className="p-2 hover:bg-white/5 rounded-xl text-slate-500 hover:text-white transition-all"
+                  aria-label="Close profile"
+                  className="hidden sm:block p-2 hover:bg-white/5 rounded-xl text-slate-500 hover:text-white transition-all"
                 >
                   <X size={20} />
                 </button>
@@ -3047,7 +3182,7 @@ function App() {
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6 sm:space-y-8 custom-scrollbar">
               {/* Shortcut to the full passkey page: approval toggle, devices, wallet */}
               {isTestnet && (
                 <a
@@ -3085,7 +3220,7 @@ function App() {
               {/* Passkey devices: review, remove, and pair another device */}
               {isTestnet && isWalletConnected && (() => {
                 const passkeySession = loadPasskeySession();
-                return passkeySession?.walletAddress === walletAddress ? <PasskeyDevicesPanel session={passkeySession} /> : null;
+                return passkeySession?.walletAddress === walletAddress ? <Suspense fallback={null}><PasskeyDevicesPanel session={passkeySession} /></Suspense> : null;
               })()}
 
               {/* Wallet Info Section — Live Balance */}
@@ -3321,7 +3456,7 @@ function App() {
                 <div className="lg:col-span-5 space-y-6">
                   {/* Certificates Section */}
                   <div className="glass-panel p-6 bg-white/5 border-white/10">
-                    <CertificateList address={walletAddress} network={network} />
+                    <Suspense fallback={<SectionLoader />}><CertificateList address={walletAddress} network={network} /></Suspense>
                   </div>
 
                   <div className="glass-panel p-6 bg-white/5 border-white/10">
@@ -3388,12 +3523,12 @@ function App() {
               </p>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Edit Profile Modal Overlay */}
       {isEditProfileModalOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+        <ModalShell onClose={() => setIsEditProfileModalOpen(false)} zIndex={150}>
           <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-black text-white uppercase tracking-wider">Edit Farmer Profile</h3>
@@ -3401,7 +3536,7 @@ function App() {
                 onClick={() => setIsEditProfileModalOpen(false)}
                 className="text-slate-400 hover:text-white transition-colors cursor-pointer text-sm font-bold"
               >
-                Γ£ò
+                ✕
               </button>
             </div>
             <form onSubmit={handleEditProfileSubmit} className="space-y-4">
@@ -3457,11 +3592,11 @@ function App() {
 
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3 bg-white/5 border border-white/10 rounded-xl text-center">
-                  <div className="text-emerald-500 font-bold text-xs">Γ£ô RSBSA Verified</div>
+                  <div className="text-emerald-500 font-bold text-xs">✓ RSBSA Verified</div>
                   <div className="text-[9px] text-slate-500 truncate">{profileForm.uploadedRsbsa || 'demo-rsbsa.pdf'}</div>
                 </div>
                 <div className="p-3 bg-white/5 border border-white/10 rounded-xl text-center">
-                  <div className="text-emerald-500 font-bold text-xs">Γ£ô Gov ID Verified</div>
+                  <div className="text-emerald-500 font-bold text-xs">✓ Gov ID Verified</div>
                   <div className="text-[9px] text-slate-500 truncate">{profileForm.uploadedValidId || 'demo-id.png'}</div>
                 </div>
               </div>
@@ -3487,13 +3622,13 @@ function App() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Add Farm Modal Overlay */}
       {isAddFarmModalOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-2xl w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] custom-scrollbar">
+        <ModalShell onClose={() => setIsAddFarmModalOpen(false)} zIndex={150}>
+          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-2xl w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90dvh] custom-scrollbar">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
                 <Sprout className={isMainnet ? 'text-emerald-400' : 'text-sky-400'} size={20} />
@@ -3503,7 +3638,7 @@ function App() {
                 onClick={() => setIsAddFarmModalOpen(false)}
                 className="text-slate-400 hover:text-white transition-colors cursor-pointer text-sm font-bold"
               >
-                Γ£ò
+                ✕
               </button>
             </div>
             
@@ -3591,14 +3726,14 @@ function App() {
 
                   {modalValuationExplanation && (
                     <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-[10px] text-slate-400 leading-relaxed">
-                      <span className="font-extrabold text-white block mb-0.5">≡ƒî╛ Crop Valuation Model (Confidence: {modalValuationConfidence}%)</span>
+                      <span className="font-extrabold text-white block mb-0.5">🌾 Crop Valuation Model (Confidence: {modalValuationConfidence}%)</span>
                       {modalValuationExplanation}
                     </div>
                   )}
 
                   <div className="space-y-1">
                     <label className="flex items-center justify-between text-[10px] mb-1">
-                      <span className="text-slate-400 font-black uppercase tracking-wider">≡ƒôì Farm Location Search (OpenStreetMap)</span>
+                      <span className="text-slate-400 font-black uppercase tracking-wider">📍 Farm Location Search (OpenStreetMap)</span>
                       {newFarmForm.latitude !== undefined && (
                         <span className="text-[8px] text-emerald-400 font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
                           {newFarmForm.latitude.toFixed(4)}, {newFarmForm.longitude.toFixed(4)}
@@ -3664,7 +3799,7 @@ function App() {
                 {/* Right Column: Sat Hybrid Map & Land Ownership Upload */}
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">≡ƒù║∩╕Å Pinpoint Farm Location</label>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">🗺️ Pinpoint Farm Location</label>
                     <div className="h-[150px] w-full rounded-xl overflow-hidden border border-white/10 relative z-10">
                       <MapContainer
                         center={[
@@ -3676,7 +3811,7 @@ function App() {
                         className="w-full h-full"
                       >
                         <TileLayer
-                          attribution='┬⌐ Google Maps'
+                          attribution='© Google Maps'
                           url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
                         />
                         <MapEventsHandler 
@@ -3743,7 +3878,7 @@ function App() {
                             : 'text-slate-500 hover:text-white'
                         }`}
                       >
-                        ≡ƒÅ¢∩╕Å Land Title
+                        🏛️ Land Title
                       </button>
                       <button
                         type="button"
@@ -3754,7 +3889,7 @@ function App() {
                             : 'text-slate-500 hover:text-white'
                         }`}
                       >
-                        ≡ƒôä Deed of Sale
+                        📄 Deed of Sale
                       </button>
                     </div>
 
@@ -3796,7 +3931,7 @@ function App() {
                             {modalUploadedLandDoc}
                           </p>
                           <p className="text-emerald-400 text-[8px] font-bold mt-0.5">
-                            Γ£ô {modalLandDocType === 'land_title' ? 'Land Title' : 'Deed of Sale'} Verified
+                            ✓ {modalLandDocType === 'land_title' ? 'Land Title' : 'Deed of Sale'} Verified
                           </p>
                           <button
                             type="button"
@@ -3846,11 +3981,11 @@ function App() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Notifications Overlay */}
-      <div className="fixed bottom-8 right-8 z-[100] flex flex-col gap-3 max-w-sm w-full">
+      <div className="fixed left-3 right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:left-auto sm:bottom-8 sm:right-8 sm:w-full z-[300] flex flex-col gap-3 sm:max-w-sm pointer-events-none [&>*]:pointer-events-auto" role="status" aria-live="polite">
         {notifications.map(note => (
           <div
             key={note.id}
@@ -3871,9 +4006,9 @@ function App() {
 
       {/* Visual Gasless Validation Overlay */}
       {userRole === 'farmer' && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-md px-4 py-2 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.1)] pointer-events-none animate-in slide-in-from-bottom-4 duration-700">
+        <div className="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-md px-4 py-2 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.1)] pointer-events-none">
           <Shield size={16} className="text-emerald-400" />
-          <span className="text-emerald-400 text-[10px] sm:text-xs font-bold whitespace-nowrap">Identity Secured by Biometrics • 100% Gasless (Sponsored by TyFi Treasury)</span>
+          <span className="text-emerald-400 text-xs font-bold whitespace-nowrap">Identity Secured by Biometrics • 100% Gasless (Sponsored by TyFi Treasury)</span>
         </div>
       )}
     </div>

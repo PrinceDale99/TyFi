@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, CheckCircle2, Lock, Unlock, ArrowRight } from 'lucide-react';
 import { useXlmToPhp } from '../hooks/useXlmToPhp';
+import { ModalShell } from './ui/ModalShell';
 
 interface PayoutScreenProps {
   amount: number;
@@ -23,7 +24,7 @@ const PayoutScreen: React.FC<PayoutScreenProps> = ({ amount, onReset }) => {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-xl p-4">
+    <ModalShell zIndex={200}>
       <div className="max-w-md w-full glass-panel border-sky-500/30 text-center relative overflow-hidden">
         {/* Success Rays */}
         {step >= 3 && (
@@ -103,7 +104,7 @@ const PayoutScreen: React.FC<PayoutScreenProps> = ({ amount, onReset }) => {
           )}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };
 

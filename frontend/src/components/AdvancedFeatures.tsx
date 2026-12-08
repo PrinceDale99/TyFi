@@ -34,9 +34,9 @@ export const AdvancedFeatures: React.FC<AdvancedFeaturesProps> = ({ walletAddres
 
   useEffect(() => {
     localStorage.setItem('typhoon_vault_debug_logs', JSON.stringify(logs));
-    if (terminalEndRef.current) {
-      terminalEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
+    // Scroll the log box only; scrollIntoView would also move the page.
+    const box = terminalEndRef.current?.parentElement;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [logs]);
 
   const handleRequest = async (name: string, requestFn: () => Promise<any>) => {

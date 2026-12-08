@@ -7,7 +7,6 @@ import AssetDistribution from './AssetDistribution';
 import PayoutStatus from './PayoutStatus';
 import WeatherMap from './WeatherMap';
 import { WeatherChart } from './WeatherChart';
-import AiCopilot from './AiCopilot';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import { PHILIPPINE_REGIONS } from '../constants';
 

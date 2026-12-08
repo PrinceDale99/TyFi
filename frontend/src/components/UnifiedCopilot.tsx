@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Bot, FlaskConical, X, Wind, CloudRain, RefreshCw, Zap } from 'lucide-react';
-import AiCopilot from './AiCopilot';
+// The chat (with its markdown renderer) loads the first time the panel opens.
+const AiCopilot = lazy(() => import('./AiCopilot'));
 import type { WeatherData, FarmData } from '../types';
 
 interface UnifiedCopilotProps {
@@ -40,6 +41,8 @@ const UnifiedCopilot: React.FC<UnifiedCopilotProps> = ({
 }) => {
   const isTestnet = network === 'testnet';
   const [isOpen, setIsOpen] = useState(false);
+  // Mount the chat on first open, then keep it so the conversation survives closing.
+  const [hasOpened, setHasOpened] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('ai');
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -50,7 +53,10 @@ const UnifiedCopilot: React.FC<UnifiedCopilotProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const toggle = () => setIsOpen(prev => !prev);
+  const toggle = () => {
+    setHasOpened(true);
+    setIsOpen(prev => !prev);
+  };
 
   // Scenario config
   const scenarios = [
@@ -77,17 +83,17 @@ const UnifiedCopilot: React.FC<UnifiedCopilotProps> = ({
       {/* Panel */}
       <div
         ref={panelRef}
-        className="fixed bottom-24 right-6 z-[60] w-[390px] max-w-[calc(100vw-24px)] flex flex-col"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 sm:right-6 z-[60] w-[390px] max-w-[calc(100vw-24px)] flex flex-col"
         style={{
           transform: isOpen ? 'translateY(0) scale(1)' : 'translateY(calc(100% + 48px)) scale(0.95)',
           opacity: isOpen ? 1 : 0,
           pointerEvents: isOpen ? 'all' : 'none',
           transition: `transform 420ms ${SPRING}, opacity 220ms ease`,
-          maxHeight: 'calc(100vh - 120px)',
+          maxHeight: 'calc(100dvh - 120px)',
         }}
       >
         {/* Glass panel */}
-        <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl shadow-slate-950/60 overflow-hidden flex flex-col" style={{ maxHeight: 'calc(100vh - 120px)' }}>
+        <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl shadow-slate-950/60 overflow-hidden flex flex-col" style={{ maxHeight: 'calc(100dvh - 120px)' }}>
 
           {/* Header */}
           <div className="flex items-center gap-3 px-5 py-4 border-b border-white/5 shrink-0">
@@ -146,15 +152,19 @@ const UnifiedCopilot: React.FC<UnifiedCopilotProps> = ({
                 display: activeTab === 'ai' ? 'block' : 'none',
               }}
             >
-              <AiCopilot
-                accountId={walletAddress}
-                weather={weather}
-                farms={farms}
-                claims={claims}
-                addNotification={addNotification}
-                onUpdateWeatherDamage={onUpdateWeatherDamage}
-                network={network}
-              />
+              {hasOpened && (
+                <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading copilot…</div>}>
+                  <AiCopilot
+                    accountId={walletAddress}
+                    weather={weather}
+                    farms={farms}
+                    claims={claims}
+                    addNotification={addNotification}
+                    onUpdateWeatherDamage={onUpdateWeatherDamage}
+                    network={network}
+                  />
+                </Suspense>
+              )}
             </div>
 
             {/* Sandbox Tab — testnet only */}
@@ -233,7 +243,8 @@ const UnifiedCopilot: React.FC<UnifiedCopilotProps> = ({
       {/* FAB Button */}
       <button
         onClick={toggle}
-        className={`fixed bottom-6 right-6 z-[60] w-14 h-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 group ${
+        aria-label={isOpen ? 'Close AI copilot' : 'Open AI copilot'}
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-[60] w-14 h-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 group ${
           isSimulatingWeather && !isOpen
             ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-950'
             : ''

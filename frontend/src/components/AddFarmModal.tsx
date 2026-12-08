@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-lea
 
 import L from 'leaflet';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ModalShell } from './ui/ModalShell';
 
 const FlyToCenter = ({ center }: { center: [number, number] }) => {
   const map = useMap();
@@ -74,8 +75,8 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
   return (
     <>
       {isAddFarmModalOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-2xl w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] custom-scrollbar">
+        <ModalShell onClose={() => setIsAddFarmModalOpen(false)} zIndex={150}>
+          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-2xl w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90dvh] custom-scrollbar">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
                 <Sprout className={isMainnet ? 'text-emerald-400' : 'text-sky-400'} size={20} />
@@ -85,7 +86,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                 onClick={() => setIsAddFarmModalOpen(false)}
                 className="text-slate-400 hover:text-white transition-colors cursor-pointer text-sm font-bold"
               >
-                Γ£ò
+                ✕
               </button>
             </div>
             
@@ -173,14 +174,14 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
 
                   {modalValuationExplanation && (
                     <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-[10px] text-slate-400 leading-relaxed">
-                      <span className="font-extrabold text-white block mb-0.5">≡ƒî╛ Crop Valuation Model (Confidence: {modalValuationConfidence}%)</span>
+                      <span className="font-extrabold text-white block mb-0.5">🌾 Crop Valuation Model (Confidence: {modalValuationConfidence}%)</span>
                       {modalValuationExplanation}
                     </div>
                   )}
 
                   <div className="space-y-1">
                     <label className="flex items-center justify-between text-[10px] mb-1">
-                      <span className="text-slate-400 font-black uppercase tracking-wider">≡ƒôì Farm Location Search (OpenStreetMap)</span>
+                      <span className="text-slate-400 font-black uppercase tracking-wider">📍 Farm Location Search (OpenStreetMap)</span>
                       {newFarmForm.latitude !== undefined && (
                         <span className="text-[8px] text-emerald-400 font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
                           {newFarmForm.latitude.toFixed(4)}, {newFarmForm.longitude.toFixed(4)}
@@ -246,7 +247,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                 {/* Right Column: Sat Hybrid Map & Land Ownership Upload */}
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">≡ƒù║∩╕Å Pinpoint Farm Location</label>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">🗺️ Pinpoint Farm Location</label>
                     <div className="h-[150px] w-full rounded-xl overflow-hidden border border-white/10 relative z-10">
                       <MapContainer
                         center={[
@@ -258,7 +259,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                         className="w-full h-full"
                       >
                         <TileLayer
-                          attribution='┬⌐ Google Maps'
+                          attribution='© Google Maps'
                           url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
                         />
                         <MapEventsHandler 
@@ -325,7 +326,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                             : 'text-slate-500 hover:text-white'
                         }`}
                       >
-                        ≡ƒÅ¢∩╕Å Land Title
+                        🏛️ Land Title
                       </button>
                       <button
                         type="button"
@@ -336,7 +337,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                             : 'text-slate-500 hover:text-white'
                         }`}
                       >
-                        ≡ƒôä Deed of Sale
+                        📄 Deed of Sale
                       </button>
                     </div>
 
@@ -378,7 +379,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
                             {modalUploadedLandDoc}
                           </p>
                           <p className="text-emerald-400 text-[8px] font-bold mt-0.5">
-                            Γ£ô {modalLandDocType === 'land_title' ? 'Land Title' : 'Deed of Sale'} Verified
+                            ✓ {modalLandDocType === 'land_title' ? 'Land Title' : 'Deed of Sale'} Verified
                           </p>
                           <button
                             type="button"
@@ -428,7 +429,7 @@ export const AddFarmModal: React.FC<AddFarmModalProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </ModalShell>
       )}
     </>
   );

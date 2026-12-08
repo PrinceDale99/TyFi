@@ -3,11 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020617" />
     <title>TyFi</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- One request, two variable fonts. display=swap keeps text visible while they load. -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&family=Outfit:wght@600..900&display=swap" rel="stylesheet">
+    <script>
+      // Decide "lite" rendering before first paint, so weak phones never start the
+      // expensive blur/animation layers. See src/lib/perf.ts for the same rules.
+      (function () {
+        try {
+          var n = navigator, c = n.connection || {}, mq = function (q) { return window.matchMedia && matchMedia(q).matches; };
+          var touch = mq('(pointer: coarse)');
+          var weak = (n.deviceMemory && n.deviceMemory <= (touch ? 4 : 2)) ||
+            (touch && n.hardwareConcurrency && n.hardwareConcurrency <= 4);
+          var lite = weak || c.saveData === true || /(^|-)2g$|^3g$/.test(c.effectiveType || '') ||
+            mq('(prefers-reduced-motion: reduce)') || localStorage.getItem('tyfi_lite') === '1';
+          if (localStorage.getItem('tyfi_lite') === '0') lite = false;
+          if (lite) document.documentElement.classList.add('lite');
+          if (touch) document.documentElement.classList.add('touch');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
