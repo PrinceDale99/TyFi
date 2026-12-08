@@ -58,7 +58,12 @@ export const VaultAnalytics: React.FC<VaultAnalyticsProps> = ({ currentTvl }) =>
         horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
       },
       width: chartContainerRef.current.clientWidth,
-      height: 400,
+      // Shorter on phones, so the chart is not a full-screen wall to scroll past.
+      height: window.innerWidth < 640 ? 280 : 400,
+      // Let the page own vertical scrolling: wheel and vertical swipes over the chart
+      // used to be swallowed by it, trapping the scroll on phones and trackpads.
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
       timeScale: {
         timeVisible: true,
         secondsVisible: false,

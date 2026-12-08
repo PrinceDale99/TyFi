@@ -20,6 +20,7 @@ import {
 } from '../lib/stellar';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { capturePostHogEvent } from '../lib/posthog';
+import { ModalShell } from './ui/ModalShell';
 
 // Newer freighter-api versions return { error } on rejection instead of throwing,
 // so surface it as an error that the analytics pipeline can classify.
@@ -695,7 +696,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       </div>
 
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <ModalShell onClose={() => setShowCreateModal(false)} zIndex={200}>
           <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl relative">
             <button 
               onClick={() => setShowCreateModal(false)}
@@ -829,7 +830,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
               </button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

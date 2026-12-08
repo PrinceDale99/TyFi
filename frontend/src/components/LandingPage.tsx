@@ -1,9 +1,20 @@
-import React, { useState, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
+import React, { useState, useEffect, lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
 import { Shield, Wind, Zap, Activity, ArrowRight, ShieldCheck, Globe, Coins, ShieldAlert, Check, Network, Database, Server, Smartphone, Lock, MapPin, Satellite, Banknote, TerminalSquare, Calculator, Vote, ArrowUpRight, Github, FileText, Video } from 'lucide-react';
 import { motion, useMotionTemplate, useMotionValue, useScroll, useTransform } from 'framer-motion';
 import MagneticButton from './MagneticButton';
 import SpotlightCard from './SpotlightCard';
-import GlobeHero from './GlobeHero';
+import { canRunWebGLHero, isLiteMode } from '../lib/perf';
+
+// three.js + globe data are ~5 MB of source: load them only on desktops that can
+// afford a WebGL scene, after the hero text has rendered.
+const GlobeHero = lazy(() => import('./GlobeHero'));
+
+const HeroGlow = () => (
+  <div aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+    <div className="absolute left-1/2 top-[18%] -translate-x-1/2 w-[140vw] max-w-[900px] aspect-square rounded-full"
+      style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.16) 0%, rgba(56,189,248,0.08) 38%, transparent 68%)' }} />
+  </div>
+);
 import { analytics } from '../lib/analytics';
 
 interface LandingPageProps {
@@ -14,6 +25,8 @@ interface LandingPageProps {
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, subsidy }) => {
+  const [showGlobe] = useState(canRunWebGLHero);
+  const [lite] = useState(isLiteMode);
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
 
@@ -135,8 +148,14 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
       </motion.nav>
 
       {/* Hero Section */}
-      <motion.div style={{ y: yFg, scale: scaleZ }} className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden z-10 min-h-[90vh] flex items-center justify-center">
-        <GlobeHero />
+      <motion.div style={lite ? undefined : { y: yFg, scale: scaleZ }} className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden z-10 min-h-[90vh] flex items-center justify-center">
+        {showGlobe ? (
+          <Suspense fallback={<HeroGlow />}>
+            <GlobeHero />
+          </Suspense>
+        ) : (
+          <HeroGlow />
+        )}
         
         <motion.div 
           variants={staggerContainer}

@@ -6,6 +6,7 @@ import { WALLET_CONNECT_ID } from '@creit.tech/stellar-wallets-kit/modules/walle
 import { capturePostHogEvent, logPostHogInfo } from '../lib/posthog';
 import { PasskeyOnboarding } from './PasskeyOnboarding';
 import type { CreatedWallet, PasskeySession } from '../lib/passkey';
+import { ModalShell } from './ui/ModalShell';
 
 interface WalletModalProps {
   isOpen: boolean;
@@ -69,16 +70,13 @@ const WalletModal: React.FC<WalletModalProps> = ({ isOpen, onClose, onConnect, o
   const showDemo = !isMainnet && (onDemoSandbox || onDemoWallet);
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-300"
-      onClick={onClose}
-    >
+    <ModalShell onClose={onClose} zIndex={100}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="wallet-modal-title"
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-slate-900/60 backdrop-blur-2xl rounded-3xl p-6 md:p-10 border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-300">
+        className="relative w-full max-w-lg max-h-[92dvh] overflow-y-auto bg-slate-900/60 backdrop-blur-2xl rounded-3xl p-6 md:p-10 border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-300">
         
         {/* Animated Glow Backdrops */}
         <div className={`absolute -top-32 -right-32 w-64 h-64 rounded-full blur-[80px] opacity-20 pointer-events-none ${isMainnet ? 'bg-emerald-500' : 'bg-sky-500'}`} />
@@ -250,7 +248,7 @@ const WalletModal: React.FC<WalletModalProps> = ({ isOpen, onClose, onConnect, o
           </p>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };
 

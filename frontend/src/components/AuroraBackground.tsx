@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { isLiteMode, isTouchDevice } from '../lib/perf';
 
 interface Particle {
   x: number;
@@ -22,21 +23,34 @@ const AuroraBackground: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef(0);
   const particlesRef = useRef<Particle[]>([]);
+  // Weak devices get the static gradient only.
+  const [lite] = useState(isLiteMode);
 
   useEffect(() => {
+    if (lite) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const MAX_PARTICLES = 45;
-    const CONNECT_DISTANCE = 130;
+    // Phones: fewer points (the line pass is O(n²)) and 30 fps.
+    const touch = isTouchDevice();
+    const MAX_PARTICLES = touch ? 22 : 45;
+    const CONNECT_DISTANCE = touch ? 110 : 130;
+    const FRAME_MS = touch ? 1000 / 30 : 0;
+    let lastFrame = 0;
 
-    const resize = () => {
+    const setSize = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     };
-    resize();
+    setSize();
+    // Mobile browsers fire resize as the toolbar slides; debounce the reallocation.
+    let resizeTimer = 0;
+    const resize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(setSize, 150);
+    };
     window.addEventListener('resize', resize);
 
     // Spawn initial particles
@@ -52,11 +66,10 @@ const AuroraBackground: React.FC = () => {
 
     particlesRef.current = Array.from({ length: MAX_PARTICLES }, spawn);
 
-    const draw = () => {
-      if (document.hidden) {
-        animRef.current = requestAnimationFrame(draw);
-        return;
-      }
+    const draw = (now = 0) => {
+      animRef.current = requestAnimationFrame(draw);
+      if (FRAME_MS && now - lastFrame < FRAME_MS) return;
+      lastFrame = now;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const pts = particlesRef.current;
@@ -96,17 +109,25 @@ const AuroraBackground: React.FC = () => {
         ctx.fillStyle = `${p.color}${p.alpha})`;
         ctx.fill();
       }
-
-      animRef.current = requestAnimationFrame(draw);
     };
 
-    draw();
+    // Stop the loop entirely while the tab is hidden instead of spinning on it.
+    const onVisibility = () => {
+      cancelAnimationFrame(animRef.current);
+      if (!document.hidden) animRef.current = requestAnimationFrame(draw);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) animRef.current = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(animRef.current);
+      window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [lite]);
+
+  if (lite) return null;
 
   return (
     <>

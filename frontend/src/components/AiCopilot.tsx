@@ -68,7 +68,10 @@ const AiCopilot: React.FC<AiCopilotProps> = ({
 
   // Scroll to bottom on new message
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll only the chat list. scrollIntoView would also scroll every ancestor,
+    // jumping the dashboard (or the whole page on phones) while the copilot is closed.
+    const list = chatEndRef.current?.closest('.overflow-y-auto') as HTMLElement | null;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [messages, isTyping]);
 
   // Proactive Alerting Effect

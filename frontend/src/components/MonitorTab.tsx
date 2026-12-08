@@ -71,7 +71,7 @@ export const MonitorTab: React.FC<MonitorTabProps> = ({
                               <div className="flex items-center justify-between mb-3">
                                  <div>
                                     <h4 className="text-xs font-black text-white truncate max-w-[150px]">{farm.farmName}</h4>
-                                    <p className="text-[9px] text-slate-500 uppercase tracking-widest">{farm.region} â€¢ {farm.cropType}</p>
+                                    <p className="text-[9px] text-slate-500 uppercase tracking-widest">{farm.region} • {farm.cropType}</p>
                                  </div>
                                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-[9px] font-black text-rose-500 uppercase tracking-widest animate-pulse">
                                    <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>

@@ -36,6 +36,7 @@ import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-lea
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ModalShell } from './ui/ModalShell';
 
 // Helper components for Leaflet map interaction
 const FlyToCenter = ({ center }: { center: [number, number] }) => {
@@ -1351,7 +1352,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
         )}
         {/* Confirm Skip Modal Overlay */}
         {isConfirmSkipOpen && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+          <ModalShell onClose={() => setIsConfirmSkipOpen(false)} zIndex={200}>
             <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-md w-full p-8 shadow-2xl animate-in zoom-in-95 duration-200 text-center">
               <div className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-6 ${isMainnet ? 'bg-amber-500/10 text-amber-500' : 'bg-sky-500/10 text-sky-400'}`}>
                 <AlertCircle size={32} />
@@ -1380,13 +1381,13 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                 </button>
               </div>
             </div>
-          </div>
+          </ModalShell>
         )}
       </div>
       
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-[100] animate-fade-in">
+        <div className="fixed left-3 right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-auto sm:bottom-6 sm:right-6 z-[300] animate-fade-in" role="status" aria-live="polite">
           <div className={`px-6 py-4 rounded-xl shadow-2xl border backdrop-blur-md flex items-center gap-3 ${
             toast.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
             toast.type === 'error' ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' :

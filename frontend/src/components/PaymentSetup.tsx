@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Wallet, CheckCircle2, Save, Zap, AlertTriangle, X } from 'lucide-react';
 import axios from 'axios';
 import { capturePostHogEvent } from '../lib/posthog';
+import { ModalShell } from './ui/ModalShell';
 
 interface PaymentSetupProps {
   isMainnet: boolean;
@@ -9,17 +10,26 @@ interface PaymentSetupProps {
 }
 
 export const PaymentSetup: React.FC<PaymentSetupProps> = ({ isMainnet, walletAddress }) => {
-  const [isAutoCollectEnabled, setIsAutoCollectEnabled] = useState(false);
+  // Show the locally saved choice immediately; the backend (which can take a while
+  // to wake up) only refines it. Before, the tab sat on a spinner until it answered.
+  const readLocal = (): boolean | null => {
+    try {
+      const saved = localStorage.getItem(`typhoon_vault_payment_${walletAddress}`);
+      return saved ? Boolean(JSON.parse(saved).autoCollect) : null;
+    } catch {
+      return null;
+    }
+  };
+  const [isAutoCollectEnabled, setIsAutoCollectEnabled] = useState(() => readLocal() ?? false);
   const [showAutoCollectModal, setShowAutoCollectModal] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => readLocal() === null);
 
   useEffect(() => {
     const loadPreferences = async () => {
-      setIsLoading(true);
       try {
         const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://tyfi-yzbn.onrender.com';
-        const response = await axios.get(`${backendUrl}/api/preferences/${walletAddress}`);
+        const response = await axios.get(`${backendUrl}/api/preferences/${walletAddress}`, { timeout: 8000 });
         const prefs = response.data;
         if (prefs && Object.keys(prefs).length > 0) {
           setIsAutoCollectEnabled(prefs.is_auto_collect_enabled || false);
@@ -139,6 +149,9 @@ export const PaymentSetup: React.FC<PaymentSetupProps> = ({ isMainnet, walletAdd
         </div>
         <button
           onClick={handleToggleAutoCollect}
+          role="switch"
+          aria-checked={isAutoCollectEnabled}
+          aria-label="Auto-collect payouts"
           className={`relative w-14 h-8 rounded-full transition-colors flex items-center px-1 shrink-0 ${
             isAutoCollectEnabled ? (isMainnet ? 'bg-emerald-500' : 'bg-sky-500') : 'bg-slate-700'
           }`}
@@ -165,7 +178,7 @@ export const PaymentSetup: React.FC<PaymentSetupProps> = ({ isMainnet, walletAdd
 
       {/* Auto-Collect Confirmation Modal */}
       {showAutoCollectModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-300">
+        <ModalShell onClose={() => setShowAutoCollectModal(false)} zIndex={200}>
           <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl relative animate-in zoom-in-95">
             <button
               onClick={() => setShowAutoCollectModal(false)}
@@ -204,7 +217,7 @@ export const PaymentSetup: React.FC<PaymentSetupProps> = ({ isMainnet, walletAdd
               </button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );
