@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MapPin, Navigation, Layers, Crosshair, Thermometer, Wind } from 'lucide-react';
 import type { WeatherData, FarmData } from '../types';
 import { PHILIPPINE_REGIONS } from '../constants';
+import { isTouchDevice } from '../lib/perf';
 
 const { BaseLayer, Overlay } = LayersControl;
 
@@ -423,6 +424,9 @@ const WeatherMap: React.FC<WeatherMapProps> = ({ regionName, farmName, weather, 
         center={farmCenter}
         zoom={7}
         scrollWheelZoom
+        // Phones: one-finger swipes scroll the page instead of getting trapped in the
+        // map. Pinch still zooms around your fingers, and the buttons recentre it.
+        dragging={!isTouchDevice()}
         className="w-full h-full rounded-2xl overflow-hidden"
         zoomControl
       >

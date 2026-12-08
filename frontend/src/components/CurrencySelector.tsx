@@ -84,7 +84,7 @@ const CurrencySelector: React.FC<CurrencySelectorProps> = ({ value, onChange, is
 
       {/* ── Dropdown Panel ────────────────────────────────── */}
       <div
-        className="absolute right-0 top-full mt-1.5 z-[300] w-72"
+        className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-[300] w-72 max-w-[calc(100vw-2rem)]"
         style={{
           transform: isOpen ? 'translateY(0) scale(1)' : 'translateY(-8px) scale(0.97)',
           opacity: isOpen ? 1 : 0,

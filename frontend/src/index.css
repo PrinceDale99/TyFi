@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;600;800;900&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -117,7 +116,7 @@ h4,
   border-radius: 1.75rem;
   padding: 1.5rem;
   box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease, border-color 0.4s ease;
 }
 
 @media (min-width: 768px) {
@@ -126,10 +125,12 @@ h4,
   }
 }
 
+@media (hover: hover) and (pointer: fine) {
 .glass-panel:hover {
   transform: translateY(-4px) scale(1.005);
   box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.7), 0 0 40px rgba(56, 189, 248, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.12);
+}
 }
 
 @media (max-width: 640px) {
@@ -595,3 +596,202 @@ h4,
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 10px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+/* ═══════════════════════════════════════════════════════════
+   MODALS (see src/components/ui/ModalShell.tsx)
+   ═══════════════════════════════════════════════════════════ */
+html.modal-open,
+html.modal-open body {
+  overflow: hidden;
+}
+
+.modal-root {
+  position: fixed;
+  inset: 0;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: modal-fade 0.18s ease-out;
+}
+
+/* The scroller fills the screen; the panel centres with margin:auto, so a
+   panel taller than the screen scrolls from its top instead of being cut off. */
+.modal-scroller {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+.modal-panel {
+  margin: auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  outline: none;
+  animation: modal-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Default cap for panels that set no height of their own: the visible screen
+   (dvh excludes the browser toolbar, vh does not). In a layer, so a panel's own
+   Tailwind max-h / overflow classes still win. */
+@layer components {
+  .modal-panel > * {
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  @media (max-width: 639px) {
+    .modal-sheet .modal-panel > * {
+      max-height: calc(100dvh - 1.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+}
+
+@media (max-width: 639px) {
+  .modal-sheet {
+    padding: max(0.75rem, env(safe-area-inset-top)) 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .modal-sheet .modal-panel {
+    margin: auto 0 0;
+    animation-name: modal-sheet-in;
+    animation-duration: 0.26s;
+  }
+  /* Roomy desktop padding wastes a third of a phone screen. */
+  .modal-sheet .modal-panel > .p-8,
+  .modal-sheet .modal-panel > .p-10 {
+    padding: 1.5rem 1.25rem;
+  }
+}
+
+@keyframes modal-fade {
+  from { opacity: 0; }
+}
+@keyframes modal-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes modal-sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MOBILE + LOW-END PERFORMANCE
+   html.touch : coarse pointer (phones, tablets)
+   html.lite  : weak device, data saver, slow network or reduced motion
+                (set in index.html before first paint)
+   ═══════════════════════════════════════════════════════════ */
+
+/* iOS ignores fixed backgrounds and Android repaints them on every scroll. */
+html.touch body {
+  background-attachment: scroll;
+}
+
+/* Blur cost grows with radius. Phones get smaller radii that look the same
+   through a dark translucent panel. */
+html.touch {
+  --blur-3xl: 20px;
+  --blur-2xl: 16px;
+  --blur-xl: 14px;
+}
+html.touch .glass-panel {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Full-screen SVG noise filter re-rasterises on scroll; skip it on phones. */
+html.touch body::before {
+  display: none;
+}
+
+/* Taps should feel instant and never flash the grey highlight. */
+html.touch {
+  -webkit-tap-highlight-color: transparent;
+}
+html.touch button,
+html.touch a,
+html.touch [role='button'] {
+  touch-action: manipulation;
+}
+
+/* iOS zooms the page when a focused field is under 16px. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Lite: drop GPU-heavy effects entirely. */
+html.lite *,
+html.lite *::before,
+html.lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.lite .glass-panel {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.9));
+}
+html.lite .modal-backdrop {
+  background: rgba(2, 6, 23, 0.92);
+}
+html.lite body::before,
+html.lite .ambient-bg {
+  display: none;
+}
+html.lite .aurora-band,
+html.lite .animated-border::before,
+html.lite .animate-pulse,
+html.lite .animate-storm-spin,
+html.lite .animate-storm-spin-reverse,
+html.lite .orb {
+  animation: none !important;
+}
+html.lite .reveal-group > .reveal-item {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+html.lite .modal-panel,
+html.lite .modal-backdrop {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel,
+  .modal-backdrop {
+    animation: none;
+  }
+}
+
+/* Decorative orbs: a 150px blur on a viewport-sized layer is costly to
+   rasterise on phones; 60px reads the same at that opacity. */
+html.touch .ambient-bg .blur-\[150px\] {
+  filter: blur(60px);
+}
+
+/* Legibility: 8–10px labels are unreadable on small, low-DPI phone screens.
+   (Map markers keep their sizes so they still fit their pins.) */
+@media (max-width: 767px) {
+  .text-\[6px\]:not(.leaflet-container *),
+  .text-\[7px\]:not(.leaflet-container *),
+  .text-\[8px\]:not(.leaflet-container *) {
+    font-size: 10px;
+  }
+  .text-\[9px\]:not(.leaflet-container *) {
+    font-size: 10.5px;
+  }
+  .text-\[10px\]:not(.leaflet-container *) {
+    font-size: 11px;
+  }
+}

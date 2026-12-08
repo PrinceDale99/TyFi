@@ -34,8 +34,31 @@ export default defineConfig({
         ]
       },
       workbox: {
-        maximumFileSizeToCacheInBytes: 10000000,
+        // Pre-cache only the app shell. Pre-caching every chunk downloaded ~7 MB in the
+        // background on first visit (including the desktop-only 3D globe), which is
+        // costly on prepaid mobile data. Other chunks are cached the first time they load.
+        globPatterns: ["index.html", "assets/index-*.{js,css}", "*.{svg,ico,webmanifest}"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // Hashed build chunks never change, so serve them from cache once fetched.
+            urlPattern: /\/assets\/.+\.(?:js|css|woff2?|png|jpg|svg)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "tyfi-chunks",
+              expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] }
+            }
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "google-fonts",
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] }
+            }
+          },
           {
             urlPattern: /^https:\/\/api\.open-meteo\.com\/v1\/.*/i,
             handler: 'NetworkFirst',
