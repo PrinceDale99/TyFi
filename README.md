@@ -285,7 +285,7 @@ The table below is the June internal checklist:
 | CORS & Rate Limits | ✅ Restricted to known origins + per-endpoint rate limiting. |
 | Hardcoded Secrets | ✅ Zero hardcoded credentials in source or git history. |
 
-🐛 **Bug Bounty** — See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and claim rewards.
+🐛 **Bug Bounty** — Closed. The project is discontinued and no rewards are offered. See [SECURITY.md](SECURITY.md).
 
 ---
 
