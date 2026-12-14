@@ -1,6 +1,4 @@
-# NOTICE TO THE PUBLIC: OUR BUG BOUNTY PROGRAM IS CLOSED
-
-TyFi was discontinued because it was not business feasible. No rewards are offered and vulnerability reports are no longer reviewed or paid.
+# NOTICE TO THE PUBLIC: OUR BUG BOUNTY PROGRAM IS CURRENTLY CLOSED DUE TO ONGOING DEVELOPMENT
 
 # 🏆 Security Hall of Fame
 
@@ -35,7 +33,9 @@ We utilize standard Rust security and linting tools to ensure the integrity of o
 The Soroban smart contract was analyzed using `cargo clippy` with strict linting rules.
 **Result:** No warnings, vulnerabilities, or unsafe memory patterns detected. The build compiles cleanly.
 
-TyFi is no longer maintained, and the repository is kept for reference only.
+TyFi is committed to the security of our farmers and liquidity providers. We invite the developer community to review our Soroban smart contract.
+
+If you discover a critical vulnerability (e.g., unauthorized fund withdrawal, oracle manipulation), please report it to us immediately.
 
 ## Seedless Passkey Wallets (Week 3)
 
@@ -52,4 +52,4 @@ TyFi is no longer maintained, and the repository is kept for reference only.
 **Status:** testnet only. Mainnet passkey wallets stay disabled until an independent audit.
 
 ### Reporting a Vulnerability
-The project is closed and no longer maintained, so reports are not being reviewed.
+Please reach out to the core team directly before disclosing any vulnerability publicly. See the main repository for contact information.
