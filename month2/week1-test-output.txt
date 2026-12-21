@@ -30,5 +30,5 @@ $ cd functions && npm test
 tests 85 | pass 85 | fail 0 | cancelled 0 | skipped 0
 
 $ cd frontend && npx vitest run
-Test Files  3 passed (3)
-Tests  28 passed (28)
+Test Files  4 passed (4)
+Tests  45 passed (45)

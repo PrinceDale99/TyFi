@@ -23,6 +23,9 @@ const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const blocked = [1, 2].map((i) => step(`subscribe_blocked_${i}`)).filter(Boolean)
   .map((s) => `| ${s.actor} (${short(s.farmer)}) | ${s.farmId} · ${s.region} | **#${s.contractError} ${s.errorName}** | rejected at simulation, so no transaction exists |`);
 const bought = [1, 2].map((i) => step(`subscribe_after_clear_${i}`)).filter(Boolean);
+const ui = step('ui_add_farm');
+const uiNote = ui ? `farm ${ui.farmId}, premium ${Number(ui.premiumStroops) / 1e7} XLM, cover starts ${new Date(ui.policyActiveFrom * 1000).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })} PHT` : '';
+const fin = log.archivedWalletFinding;
 const when = (s) => new Date(s.policyActiveFrom * 1000).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }) + ' PHT';
 
 const shotLabel = {
@@ -31,6 +34,9 @@ const shotLabel = {
   '3-coverage-starts': 'State 3: policy card shows "Coverage starts"',
   '4-error-18': 'State 4: error #18 (region locked out) after a rejected purchase',
   '4-error-4': 'State 4: error #4 ("waiting for co-op verification")',
+  '5-add-farm-form': 'Real Add Farm form: 0.1 ha, valued at 220 XLM',
+  '5-add-farm-result': 'Real Add Farm: "Stellar ledger transaction confirmed!"',
+  '5-add-farm-card': 'New policy card: "Coverage starts" (the older farm has no start time, so no line)',
 };
 const shotRows = shots.map((f) => {
   const real = f.startsWith('real-');
@@ -60,6 +66,7 @@ Branch \`month2/week1-storm-lockout\`. Nothing here touches mainnet: the oracle 
 | Oracle | \`functions/oracles/{phRegions,pagasaBulletin,stormAlerts}.ts\`, \`server.ts\`, \`package.json\` | opt-in schedule (\`STORM_ALERTS_ENABLED=1\`), \`DRY_RUN=1\`, \`SIMULATE_ALERT=<region>\` or \`none\`; \`npm run storm-alerts\` |
 | Oracle tests | \`functions/oracles/*.test.ts\`, \`oracles/fixtures/pagasa/\` | 42 tests; the 19 parser tests run on real PAGASA bulletins (signals in force, lifted, no active cyclone) |
 | Frontend | \`lib/stormLockout.ts\`, \`lib/stellar.ts\`, \`hooks/useStormAlert.ts\`, \`components/CoverageStarts.tsx\`, \`App.tsx\`, \`PayoutClaim.tsx\`, \`FarmerVerification.tsx\`, \`lib/passkey/errors.ts\` | alert re-read every 60 s, no reload needed |
+| Add Farm fix | \`frontend/src/lib/stroops.ts\` (+ test, 17 cases), \`App.tsx\` | \`expectedHarvestValue × 1.15\` is XLM and usually not an integer, so \`BigInt()\` threw before any transaction was built. It is now converted to whole stroops with \`Math.round\` (the vault's premium unit, 7 decimals). Tested with 3622.4999, 3622.4999999999995, 114.99999999999999 and others. |
 | Rollout | \`scripts/month2/{lib,week1_rollout,report}.mjs\`, \`contracts/deployments/month2-week1-testnet.json\`, \`contracts/deployments/current.json\`, \`contracts/DEPLOYMENTS.md\` | |
 
 ## Testnet evidence
@@ -78,6 +85,9 @@ ${['user_1', 'user_2', 'user_3'].map((u) => row(`Verify farmer ${u}`, 'deployer 
 ${row('Oracle raises alert (SIMULATE) for Eastern_Visayas', 'oracle', 'oracle_set_storm_alert')}
 ${row('Oracle clears alert (SIMULATE=none)', 'oracle', 'oracle_clear_storm_alert')}
 ${bought.map((s, i) => row(`Purchase after clear: ${s.actor}`, s.actor, `subscribe_after_clear_${i + 1}`, `cover starts ${when(s)}`)).join('\n')}
+${row('Restore archived passkey wallet: instance', 'user_3', 'restore_wallet_instance', 'see finding below')}
+${row('Restore archived passkey wallet: wasm', 'user_3', 'restore_wallet_code', 'see finding below')}
+${row('**Add Farm through the real UI** (0.1 ha, 253 XLM premium)', 'passkey wallet via relayer', 'ui_add_farm', uiNote)}
 ${row('Guardians set alert on Bicol_Region (2 of 3)', 'deployer account · 2 guardians', 'guardian_set_storm_alert')}
 ${row('Guardians clear it (2 of 3)', 'deployer account · 2 guardians', 'guardian_clear_storm_alert')}
 
@@ -88,6 +98,14 @@ Both attempts happened while the alert was active and were rejected by the vault
 | Farmer | Attempt | Result | Note |
 |---|---|---|---|
 ${blocked.join('\n')}
+
+## Finding: unused passkey wallets get archived
+
+Reaching the real-UI run took one extra step. The passkey wallet from week 4 had not been used for weeks and its ledger entries had expired (lifetime 0). Its first purchase had to pay a one-time restore of the wallet instance and wasm, and the relayer refused it: \`${fin.relayerRefusal}\` (the sponsor cap is 5 XLM). The same \`subscribe\` costs ${(fin.simulatedResourceFeeStroops.plainAccountFarmer / 1e7).toFixed(3)} XLM for an ordinary account, ${(fin.simulatedResourceFeeStroops.archived / 1e7).toFixed(2)} XLM from the archived wallet, and ${(fin.simulatedResourceFeeStroops.afterRestore / 1e7).toFixed(2)} XLM once restored. I restored both entries myself (the two \`restore\` transactions above), after which the UI purchase went through.
+
+**Any returning Month 1 tester will hit this.** Count, read-only at ledger ${fin.inventory.checkedAtLedger}: of the **${fin.inventory.passkeyWalletsFound} passkey wallets recorded in this repo's deployment logs, ${fin.inventory.archived} are archived and ${fin.inventory.live} is live** (and the live one is the wallet restored here). That counts only wallets in \`contracts/deployments/\` and \`scripts/week4/.state/\`; real users' wallets cannot be enumerated from the repo, so the true number is unknown.
+
+Proposed fix (not built): the relayer detects archived wallet entries and restores them (\`RestoreFootprint\`) in a separate sponsor step with its own cap, and extends the wallet's TTL whenever the wallet is used.
 
 ## Tests
 
@@ -109,19 +127,20 @@ The \`real-*\` shots were taken against the upgraded testnet vault with a live a
 
 - **Error #19 end to end.** Reaching it needs a payout claim against consensus that predates the policy, which needs a ZK/Noir weather proof on testnet. It is covered by unit tests and a message test only; no screenshot.
 - **Live PAGASA signals.** No cyclone was active on 2026-12-21, so the parser ran on archived real bulletins (fixtures) and on the live "no active cyclone" page; the on-chain alert used \`SIMULATE_ALERT\`.
-- **Passkey sign-in in a browser**, and wallet-kit signing of a real purchase from the UI.
+- **Physical biometrics and wallet-kit signing.** The real-UI purchase was signed by a Chrome virtual authenticator holding the saved passkey, through the real relayer. A phone's Face ID / fingerprint prompt and extension-wallet signing (Freighter etc.) were not exercised.
 - **Mainnet**, deliberately.
 
 ## Notes and deviations
 
 - **Deployer key.** The \`deployer\` account's master key was rotated out after a leak, so deployer-paid transactions are signed with the \`deployer-v2\` key. Before sending, the old key and every key in \`init.cjs\` history were compared with the vault's admin multisig key: no overlap.
 - **One red commit.** "claim_payout rejects consensus that predates the waiting period" fails 10 older tests (they buy and settle in the same ledger second); the next three commits fix them. History was not rewritten.
-- **Screenshot harness.** To reach the on-chain error path from the Add Farm form, the test browser rounds numbers passed to \`BigInt\`. That works around the bug below and is not in the app.
+- **Mocked error shots.** The \`4-error-*\` screenshots were taken before the stroops fix and used a test-browser workaround for the BigInt crash; the \`real-5-*\` shots need no workaround.
 - **Guardian clear can be re-asserted.** If PAGASA still lists a region, the oracle may set the alert again after a guardian clears it. Documented limitation.
 
 ## Deferred
 
-- **Add Farm fails for most valuations (existing bug).** \`App.tsx\` passes \`expectedHarvestValue × 1.15\` to \`BigInt(...)\`, which throws for non-integers (e.g. 3622.4999…). Needs a rounding decision, since it changes the premium.
+- **Same unit bug in onboarding.** \`FarmerVerification.tsx\` passes \`installmentAmount\` (XLM, shown to the farmer as \"Pay X XLM\") to \`registerPolicyOnChain\` without converting, so the vault receives it as stroops and charges about a ten-millionth of the price. Fixing it changes what onboarding charges, so it is left for a decision.
+- **Relayer and archived wallets** (proposed, not built): detect archived wallet entries and restore them in a separate, separately capped sponsor step, and extend wallet TTL on every use. See the finding above.
 - \`AddFarmModal.tsx\` is not mounted anywhere; the live modal is inline in \`App.tsx\`.
 - Per-signal thresholds (only "any TCWS signal 1–5" is implemented).
 - WebAuthn error name/message in the passkey-failure analytics event (optional item, not started).
