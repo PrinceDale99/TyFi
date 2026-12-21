@@ -45,7 +45,10 @@ const shotRows = shots.map((f) => {
   return `| [\`${f}\`](screenshots/week1/${f}) | ${shotLabel[key] ?? f} | ${width} | ${real ? 'real testnet vault' : 'mocked vault RPC'} |`;
 });
 
-const md = `# Month 2 · Week 1: "Approaching Storm" lock-out (Stellar Testnet only)
+const prUrl = process.env.PR_URL || log.pullRequest;
+const md = `${prUrl ? `**Pull request: ${prUrl}**` : '**Pull request: _link added when it is opened_**'}
+
+# Month 2 · Week 1: "Approaching Storm" lock-out (Stellar Testnet only)
 
 Branch \`month2/week1-storm-lockout\`. Nothing here touches mainnet: the oracle module has no mainnet configuration, mainnet-mode vault behaviour is unchanged, and every transaction below is on Stellar Testnet.
 
@@ -67,6 +70,7 @@ Branch \`month2/week1-storm-lockout\`. Nothing here touches mainnet: the oracle 
 | Oracle tests | \`functions/oracles/*.test.ts\`, \`oracles/fixtures/pagasa/\` | 42 tests; the 19 parser tests run on real PAGASA bulletins (signals in force, lifted, no active cyclone) |
 | Frontend | \`lib/stormLockout.ts\`, \`lib/stellar.ts\`, \`hooks/useStormAlert.ts\`, \`components/CoverageStarts.tsx\`, \`App.tsx\`, \`PayoutClaim.tsx\`, \`FarmerVerification.tsx\`, \`lib/passkey/errors.ts\` | alert re-read every 60 s, no reload needed |
 | Add Farm fix | \`frontend/src/lib/stroops.ts\` (+ test, 17 cases), \`App.tsx\` | \`expectedHarvestValue × 1.15\` is XLM and usually not an integer, so \`BigInt()\` threw before any transaction was built. It is now converted to whole stroops with \`Math.round\` (the vault's premium unit, 7 decimals). Tested with 3622.4999, 3622.4999999999995, 114.99999999999999 and others. |
+| Onboarding charge fix | \`frontend/src/lib/premium.ts\` (+ test, 18 cases), \`components/FarmerVerification.tsx\` | The plan price (whole XLM) was sent to the vault as stroops, so a 173 XLM plan charged 173 stroops; and the same total was charged once per farm. Now the price is split across the farms in whole stroops (shares add up exactly) and the pay button is disabled with a message when the wallet cannot cover it. |
 | Rollout | \`scripts/month2/{lib,week1_rollout,report}.mjs\`, \`contracts/deployments/month2-week1-testnet.json\`, \`contracts/deployments/current.json\`, \`contracts/DEPLOYMENTS.md\` | |
 
 ## Testnet evidence
@@ -107,13 +111,25 @@ Reaching the real-UI run took one extra step. The passkey wallet from week 4 had
 
 Proposed fix (not built): the relayer detects archived wallet entries and restores them (\`RestoreFootprint\`) in a separate sponsor step with its own cap, and extends the wallet's TTL whenever the wallet is used.
 
+## Onboarding charge: what it costs now
+
+Computed from the code and the live relayer config (\`welcomeFundingXlm: 5\`); the guard and the split are unit-tested, but the onboarding payment itself was **not** run on-chain or in a browser. Price = 10% of harvest value minus the 45% demo subsidy; the vault's testnet subsidy then pays half of that.
+
+| Farm | Plan | Price shown | Wallet pays |
+|---|---|---|---|
+| 1.5 ha rice, valued 3,150 XLM | full | 173 XLM | ~86.5 XLM |
+| same | 4 parts | 43 XLM | ~21.5 XLM |
+| 0.1 ha rice, valued 220 XLM | full | 12 XLM | ~6 XLM |
+
+A new testnet passkey wallet starts with 5 XLM, so most plans exceed it. Two things follow: the **balance guard** (button disabled, message states the shortfall; an unknown balance never blocks) and a **deployment change that is not in this PR**: set \`PASSKEY_WELCOME_XLM\` (allowed range 0–100) on the Render backend service (blueprint name \`tyfi-backend\`, serving \`tyfi-yzbn.onrender.com\`). The funder is the relayer's sponsor account \`GDUF46FC…JPKMJ7\`, which also pays relayer fees. At 100 XLM per wallet its balance (9,548 XLM when checked) covers about 95 wallets, about 85 if 1,000 XLM is kept for fees; \`PASSKEY_FUND_LIMIT_PER_HOUR\` (default 5 per IP) bounds how fast it can drain.
+
 ## Tests
 
 \`\`\`text
 ${tests}
 \`\`\`
 
-\`npm run build\` in \`frontend/\` passes. \`npm run lint\` reports 317 errors repo-wide, the same count as \`master\` in the files this week touched (new files: 0); the existing ones are not fixed here.
+\`npm run lint\` reports 317 errors repo-wide, the same count as \`master\` in the files this week touched, apart from the new files (0); the existing ones are not fixed here.
 
 ## Screenshots
 
@@ -128,6 +144,7 @@ The \`real-*\` shots were taken against the upgraded testnet vault with a live a
 - **Error #19 end to end.** Reaching it needs a payout claim against consensus that predates the policy, which needs a ZK/Noir weather proof on testnet. It is covered by unit tests and a message test only; no screenshot.
 - **Live PAGASA signals.** No cyclone was active on 2026-12-21, so the parser ran on archived real bulletins (fixtures) and on the live "no active cyclone" page; the on-chain alert used \`SIMULATE_ALERT\`.
 - **Physical biometrics and wallet-kit signing.** The real-UI purchase was signed by a Chrome virtual authenticator holding the saved passkey, through the real relayer. A phone's Face ID / fingerprint prompt and extension-wallet signing (Freighter etc.) were not exercised.
+- **Onboarding payment and the balance guard** were not driven in a browser or on-chain (they sit behind identity, farm and plan steps). They are covered by unit tests, type-check and build.
 - **Mainnet**, deliberately.
 
 ## Notes and deviations
@@ -139,7 +156,7 @@ The \`real-*\` shots were taken against the upgraded testnet vault with a live a
 
 ## Deferred
 
-- **Same unit bug in onboarding.** \`FarmerVerification.tsx\` passes \`installmentAmount\` (XLM, shown to the farmer as \"Pay X XLM\") to \`registerPolicyOnChain\` without converting, so the vault receives it as stroops and charges about a ten-millionth of the price. Fixing it changes what onboarding charges, so it is left for a decision.
+- **Raise \`PASSKEY_WELCOME_XLM\` on Render** (deployment setting, see above); until then most new testnet wallets see the balance guard.
 - **Relayer and archived wallets** (proposed, not built): detect archived wallet entries and restore them in a separate, separately capped sponsor step, and extend wallet TTL on every use. See the finding above.
 - \`AddFarmModal.tsx\` is not mounted anywhere; the live modal is inline in \`App.tsx\`.
 - Per-signal thresholds (only "any TCWS signal 1–5" is implemented).
