@@ -1107,6 +1107,14 @@ impl TyphoonVault {
             return Err(Error::NotVerified);
         }
 
+        // --- Approaching-storm lock-out ---
+        // Checked before any token transfer or storage write, so a rejected
+        // subscription moves no funds and does not consume the (farm_id,
+        // season) key. Expired alerts are ignored by get_storm_alert.
+        if Self::get_storm_alert(env.clone(), region.clone()).is_some() {
+            return Err(Error::RegionLockedOut);
+        }
+
         // --- Security Fix B: Policy re-subscription guard ---
         // A (farm_id, season) key is permanently consumed after first use.
         // Even a deactivated (paid-out) policy cannot be re-subscribed — the
