@@ -1,5 +1,6 @@
 import { PasskeyApiError } from './api';
 import { PasskeyAuthorizationError } from './authorize';
+import { describeVaultError } from '../stormLockout';
 
 /** smart_wallet contract errors (contracts/smart_wallet/src/error.rs). */
 const WALLET_ERRORS: Record<number, string> = {
@@ -42,6 +43,10 @@ export function describePasskeyError(err: unknown): string {
     return RELAYER_ERRORS[err.code] ?? err.message;
   }
   if (err instanceof PasskeyAuthorizationError && err.stage === 'simulation') {
+    // Vault #18 (region locked out) and #19 (waiting period). #4 is left out on purpose:
+    // the smart wallet also has an error #4, and this message cannot say which contract raised it.
+    const vault = /Error\(Contract, #(18|19)\)/.test(message) ? describeVaultError(message) : null;
+    if (vault) return vault;
     if (/balance|insufficient|#10\b/i.test(message)) return 'Your wallet balance is too low for this action.';
     return `The network rejected this action: ${message.split('\n')[0].slice(0, 160)}`;
   }
