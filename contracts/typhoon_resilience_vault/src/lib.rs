@@ -313,6 +313,25 @@ pub fn get_guardian_nonce(env: &Env) -> u64 {
     env.storage().instance().get(&DataKey::GuardianNonce).unwrap_or(0u64)
 }
 
+/// Oracle authorisation shared by report submission and storm alerts.
+/// Mainnet accepts only the configured single oracle; testnet accepts any
+/// oracle flagged active via `set_oracle`.
+pub fn require_active_oracle(env: &Env, oracle: &Address) -> Result<(), Error> {
+    let is_mainnet: bool = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
+    if is_mainnet {
+        let single_oracle: Address = env.storage().instance().get(&DataKey::SingleOracle).ok_or(Error::NotInitialized)?;
+        if *oracle != single_oracle {
+            return Err(Error::Unauthorized);
+        }
+    } else {
+        let is_active: bool = env.storage().persistent().get(&DataKey::Oracle(oracle.clone())).unwrap_or(false);
+        if !is_active {
+            return Err(Error::Unauthorized);
+        }
+    }
+    Ok(())
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -1200,15 +1219,11 @@ impl TyphoonVault {
             return Err(Error::AlreadyInitialized);
         }
 
+        require_active_oracle(env, oracle)?;
+
         let is_mainnet = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
 
         if is_mainnet {
-            // Mainnet: Validate single authorized oracle
-            let single_oracle: Address = env.storage().instance().get(&DataKey::SingleOracle).ok_or(Error::NotInitialized)?;
-            if *oracle != single_oracle {
-                return Err(Error::Unauthorized);
-            }
-
             // Single authorized oracle immediately establishes absolute consensus
             env.storage().persistent().set(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), region.clone()), &damage_percentage);
             env.storage().persistent().set(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone()), &true);
@@ -1221,11 +1236,6 @@ impl TyphoonVault {
             );
         } else {
             // Testnet Sandbox: Multi-oracle quorum consensus
-            let is_active = env.storage().persistent().get(&DataKey::Oracle(oracle.clone())).unwrap_or(false);
-            if !is_active {
-                return Err(Error::Unauthorized);
-            }
-
             env.storage().persistent().set(&DataKey::Report(typhoon_id.clone(), region.clone(), oracle.clone()), &damage_percentage);
 
             let mut reported: Vec<Address> = env.storage().persistent().get(&DataKey::ReportedOracles(typhoon_id.clone(), region.clone())).unwrap_or(Vec::new(env));
