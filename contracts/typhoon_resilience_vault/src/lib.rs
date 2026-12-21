@@ -1569,3 +1569,6 @@ mod test_noir;
 
 #[cfg(test)]
 mod test_guardian;
+
+#[cfg(test)]
+mod test_lockout;
