@@ -240,3 +240,186 @@ fn unverified_farmer_still_fails_with_not_verified() {
     set_alert(&f, "Luzon", DAY);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Err(Ok(Error::NotVerified)));
 }
+
+// =============================================================================
+// Guardian backup (tests 6 and 7)
+// =============================================================================
+
+use crate::test_guardian::{guardian_sigs, keys_vec, Key};
+use soroban_sdk::{xdr::ToXdr, Bytes, BytesN, Vec};
+
+type Sigs = Vec<(BytesN<32>, BytesN<64>)>;
+
+/// Installs a guardian set straight into storage; the real admin path for
+/// set_guardians is covered in test_guardian.rs.
+fn install_guardians(f: &Fx, keys: &[&Key], threshold: u32) {
+    let ms = GuardianMultisig { keys: keys_vec(&f.env, keys), threshold };
+    f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::GuardianMultisig, &ms));
+}
+
+fn set_args(f: &Fx, region: &str, expires_at: u64) -> Bytes {
+    (sym(&f.env, region), sym(&f.env, "YOLANDA"), expires_at).to_xdr(&f.env)
+}
+
+fn clear_args(f: &Fx, region: &str) -> Bytes {
+    (sym(&f.env, region),).to_xdr(&f.env)
+}
+
+fn g_set_sigs(f: &Fx, signers: &[&Key], region: &str, expires_at: u64) -> Sigs {
+    guardian_sigs(&f.env, f.client.get_guardian_nonce(), b"guardian_set_storm_alert", &set_args(f, region, expires_at), signers)
+}
+
+fn g_clear_sigs(f: &Fx, signers: &[&Key], region: &str) -> Sigs {
+    guardian_sigs(&f.env, f.client.get_guardian_nonce(), b"guardian_clear_storm_alert", &clear_args(f, region), signers)
+}
+
+fn g_set(f: &Fx, sigs: &Sigs, region: &str, expires_at: u64) -> bool {
+    f.client
+        .try_guardian_set_storm_alert(sigs, &sym(&f.env, region), &sym(&f.env, "YOLANDA"), &expires_at)
+        .is_ok()
+}
+
+fn guardians() -> [Key; 3] {
+    [Key::new(11), Key::new(12), Key::new(13)]
+}
+
+#[test]
+fn guardian_set_and_clear_work_with_two_of_three() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+
+    let sigs = g_set_sigs(&f, &[&g[0], &g[2]], "Luzon", T0 + DAY);
+    f.client.guardian_set_storm_alert(&sigs, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &(T0 + DAY));
+    let alert = f.client.get_storm_alert(&sym(&f.env, "Luzon")).expect("alert set by guardians");
+    assert_eq!(alert.expires_at, T0 + DAY);
+    assert_eq!(alert.set_by, f.id, "guardian alerts are attributed to the vault itself");
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Err(Ok(Error::RegionLockedOut)));
+
+    let sigs = g_clear_sigs(&f, &[&g[1], &g[2]], "Luzon");
+    f.client.guardian_clear_storm_alert(&sigs, &sym(&f.env, "Luzon"));
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_none());
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(f.client.get_guardian_nonce(), 2);
+}
+
+#[test]
+fn guardian_set_fails_without_guardians_configured() {
+    let f = fx();
+    let g = guardians();
+    let sigs = g_set_sigs(&f, &[&g[0], &g[1]], "Luzon", T0 + DAY);
+    let r = f.client.try_guardian_set_storm_alert(&sigs, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &(T0 + DAY));
+    assert_eq!(r, Err(Ok(Error::GuardianNotSet)));
+    let sigs = g_clear_sigs(&f, &[&g[0], &g[1]], "Luzon");
+    assert_eq!(
+        f.client.try_guardian_clear_storm_alert(&sigs, &sym(&f.env, "Luzon")),
+        Err(Ok(Error::GuardianNotSet))
+    );
+}
+
+#[test]
+fn guardian_set_fails_with_one_signature() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    let sigs = g_set_sigs(&f, &[&g[0]], "Luzon", T0 + DAY);
+    let r = f.client.try_guardian_set_storm_alert(&sigs, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &(T0 + DAY));
+    assert_eq!(r, Err(Ok(Error::InsufficientSignatures)));
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_none());
+    assert_eq!(f.client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn guardian_set_fails_with_duplicate_signer_or_wrong_key() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+
+    let dup = g_set_sigs(&f, &[&g[1], &g[1]], "Luzon", T0 + DAY);
+    let r = f.client.try_guardian_set_storm_alert(&dup, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &(T0 + DAY));
+    assert_eq!(r, Err(Ok(Error::Unauthorized)));
+
+    let outsider = Key::new(99);
+    let wrong = g_set_sigs(&f, &[&g[0], &outsider], "Luzon", T0 + DAY);
+    let r = f.client.try_guardian_set_storm_alert(&wrong, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &(T0 + DAY));
+    assert_eq!(r, Err(Ok(Error::Unauthorized)));
+
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_none());
+}
+
+#[test]
+fn guardian_set_validates_expiry_like_the_oracle_path() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    let too_far = T0 + 15 * DAY;
+    let sigs = g_set_sigs(&f, &[&g[0], &g[1]], "Luzon", too_far);
+    let r = f.client.try_guardian_set_storm_alert(&sigs, &sym(&f.env, "Luzon"), &sym(&f.env, "YOLANDA"), &too_far);
+    assert_eq!(r, Err(Ok(Error::InvalidAmount)));
+    // The failed call rolled back, so the nonce was not burned.
+    assert_eq!(f.client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn guardian_clear_without_alert_is_alert_not_found() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    let sigs = g_clear_sigs(&f, &[&g[0], &g[1]], "Luzon");
+    assert_eq!(
+        f.client.try_guardian_clear_storm_alert(&sigs, &sym(&f.env, "Luzon")),
+        Err(Ok(Error::AlertNotFound))
+    );
+}
+
+#[test]
+fn guardian_signatures_for_region_x_cannot_be_replayed_for_region_y() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    let for_x = g_set_sigs(&f, &[&g[0], &g[1]], "Luzon", T0 + DAY);
+    // Same signatures, different region.
+    assert!(!g_set(&f, &for_x, "Visayas", T0 + DAY));
+    // Same signatures, different expiry.
+    assert!(!g_set(&f, &for_x, "Luzon", T0 + 2 * DAY));
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Visayas")).is_none());
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_none());
+    // The signatures still work for exactly what was signed.
+    assert!(g_set(&f, &for_x, "Luzon", T0 + DAY));
+}
+
+#[test]
+fn guardian_set_signatures_cannot_be_used_to_clear_and_vice_versa() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    set_alert(&f, "Luzon", DAY);
+    let set_sigs = g_set_sigs(&f, &[&g[0], &g[1]], "Luzon", T0 + DAY);
+    assert!(f.client.try_guardian_clear_storm_alert(&set_sigs, &sym(&f.env, "Luzon")).is_err());
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_some());
+}
+
+#[test]
+fn guardian_signatures_cannot_be_reused_after_success() {
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    let sigs = g_set_sigs(&f, &[&g[0], &g[1]], "Luzon", T0 + DAY);
+    assert!(g_set(&f, &sigs, "Luzon", T0 + DAY));
+    f.client.clear_storm_alert(&f.oracle, &sym(&f.env, "Luzon"));
+    // Replaying the identical, previously valid signatures must now fail.
+    assert!(!g_set(&f, &sigs, "Luzon", T0 + DAY));
+    assert!(f.client.get_storm_alert(&sym(&f.env, "Luzon")).is_none());
+}
+
+#[test]
+fn oracle_and_guardian_alerts_share_one_lockout() {
+    // A guardian can clear an oracle's alert and vice versa; both feed the same key.
+    let f = fx();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    set_alert(&f, "Luzon", DAY);
+    let sigs = g_clear_sigs(&f, &[&g[0], &g[1]], "Luzon");
+    f.client.guardian_clear_storm_alert(&sigs, &sym(&f.env, "Luzon"));
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+}
