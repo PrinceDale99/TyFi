@@ -277,6 +277,13 @@ fn full_admin_multisig_to_payout_flow() {
     assert!(client.is_farmer_verified(&farmer));
     assert_eq!(client.admin_nonce(), 1);
 
+    // Admin: no waiting period, since this flow subscribes and settles in the
+    // same ledger second (nonce = 1).
+    let sigs_wait = make_sigs(&env, b"set_waiting_period", client.admin_nonce(), &[&k1, &k2]);
+    client.set_waiting_period(&sigs_wait, &0);
+    assert_eq!(client.get_waiting_period(), 0);
+    assert_eq!(client.admin_nonce(), 2);
+
     // Subscribe.
     let farm_id = soroban_sdk::Symbol::new(&env, "FarmA");
     let region = soroban_sdk::Symbol::new(&env, "Luzon");
