@@ -73,6 +73,7 @@ import UnifiedCopilot from './components/UnifiedCopilot';
 import LedgerStream from './components/LedgerStream';
 import { fetchWeather } from './services/weatherService';
 import type { WeatherData, FarmData, Claim } from "./types";
+import { describeVaultError } from './lib/stormLockout';
 import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpBalance, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
@@ -1340,7 +1341,9 @@ function App() {
         addNotification('Stellar ledger transaction confirmed!', 'success');
       } catch (err: any) {
         console.error('Error registering policy on chain:', err);
-        addNotification(`On-chain insurance failed: ${err.message || 'connection timeout'}. The farm was saved locally but is not insured yet.`, 'warning');
+        // #4 not verified / #18 region locked out get a plain-language reason.
+        const reason = describeVaultError(err, profileForm.region) ?? (err.message || 'connection timeout');
+        addNotification(`On-chain insurance failed: ${reason}. The farm was saved locally but is not insured yet.`, 'warning');
       }
     }
 
