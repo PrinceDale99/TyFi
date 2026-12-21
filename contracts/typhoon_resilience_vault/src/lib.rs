@@ -1323,6 +1323,8 @@ impl TyphoonVault {
             // Single authorized oracle immediately establishes absolute consensus
             env.storage().persistent().set(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), region.clone()), &damage_percentage);
             env.storage().persistent().set(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone()), &true);
+            env.storage().persistent().set(&DataKey::ConsensusAt(typhoon_id.clone(), region.clone()), &env.ledger().timestamp());
+            bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
             env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
             bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
 
@@ -1366,6 +1368,8 @@ impl TyphoonVault {
 
                 env.storage().persistent().set(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), region.clone()), &avg_damage);
                 env.storage().persistent().set(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone()), &true);
+                env.storage().persistent().set(&DataKey::ConsensusAt(typhoon_id.clone(), region.clone()), &env.ledger().timestamp());
+                bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
                 env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
                 bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
 
