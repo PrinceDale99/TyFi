@@ -101,6 +101,64 @@
       "errorName": "RegionLockedOut",
       "message": "❌ error: transaction simulation failed: HostError: Error(Contract, #18)",
       "at": "2026-12-21T10:20:55.772Z"
+    },
+    {
+      "step": "oracle_clear_storm_alert",
+      "actor": "tyfi_zk_oracle (SIMULATE_ALERT=none)",
+      "txHash": "8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be",
+      "region": "Eastern_Visayas",
+      "at": "2026-12-21T10:25:54.543Z"
+    },
+    {
+      "step": "subscribe_after_clear_1",
+      "actor": "user_1",
+      "txHash": "74aae8c1020bc0ef941277475908e8021edf648eabf8c018d6a5cf8ae1e4bde4",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/74aae8c1020bc0ef941277475908e8021edf648eabf8c018d6a5cf8ae1e4bde4",
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "farmId": "W1_FARM_1",
+      "region": "Eastern_Visayas",
+      "premiumStroops": "200000000",
+      "policyActiveFrom": 1797849361,
+      "policyActiveFromIso": "2026-12-21T10:36:01.000Z",
+      "at": "2026-12-21T10:26:03.451Z"
+    },
+    {
+      "step": "subscribe_after_clear_2",
+      "actor": "user_2",
+      "txHash": "c995586574bf0dd29d0e08440f4c04899e8c0ce569a7a5c0e90f10e7992b7f23",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c995586574bf0dd29d0e08440f4c04899e8c0ce569a7a5c0e90f10e7992b7f23",
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "farmId": "W1_FARM_2",
+      "region": "Eastern_Visayas",
+      "premiumStroops": "200000000",
+      "policyActiveFrom": 1797849371,
+      "policyActiveFromIso": "2026-12-21T10:36:11.000Z",
+      "at": "2026-12-21T10:26:14.025Z"
+    },
+    {
+      "step": "guardian_set_storm_alert",
+      "actor": "deployer",
+      "txHash": "1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb",
+      "region": "Bicol_Region",
+      "signers": [
+        "w1_guardian_1",
+        "w1_guardian_2"
+      ],
+      "at": "2026-12-21T10:26:24.896Z"
+    },
+    {
+      "step": "guardian_clear_storm_alert",
+      "actor": "deployer",
+      "txHash": "3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc",
+      "region": "Bicol_Region",
+      "signers": [
+        "w1_guardian_1",
+        "w1_guardian_2"
+      ],
+      "at": "2026-12-21T10:26:33.145Z"
     }
   ],
   "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
