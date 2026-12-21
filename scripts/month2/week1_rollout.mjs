@@ -12,6 +12,7 @@
 //   node scripts/month2/week1_rollout.mjs alert-clear   oracle (SIMULATE) clears the alert
 //   node scripts/month2/week1_rollout.mjs buy           purchases that must now succeed
 //   node scripts/month2/week1_rollout.mjs guardian-demo guardians set then clear an alert
+//   node scripts/month2/week1_rollout.mjs restore-wallet restore an archived passkey wallet (instance + wasm), paid by user_3
 //
 // Every stage is idempotent: steps already in the log are skipped. Every hash
 // goes to contracts/deployments/month2-week1-testnet.json.
@@ -84,6 +85,10 @@ function postUpgradeChecks() {
 }
 
 const alertOf = (region = REGION) => view(VAULT, 'get_storm_alert', ['--region', region]);
+
+// The week 4 passkey wallet used for the real-UI Add Farm run. Unused since week 4, its entries expired.
+const UI_WALLET = 'CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5';
+const UI_WALLET_WASM_HASH = '5d59961865c3bc4a03db146e5a47e361b5eb7f5392fc379e3c2f0457e6dac4b1';
 
 const stages = {
   status() {
@@ -194,6 +199,18 @@ const stages = {
       const activeFrom = Number(unq(view(VAULT, 'get_policy_active_from', ['--farmer', addressOf(id), '--farm_id', farmId(i), '--season', SEASON])));
       log.record(step, { hash: r.hash, actor: id, farmer: addressOf(id), farmId: farmId(i), region: REGION, premiumStroops: PREMIUM_STROOPS, policyActiveFrom: activeFrom, policyActiveFromIso: new Date(activeFrom * 1000).toISOString() });
     }
+  },
+
+  'restore-wallet'() {
+    const payer = FARMER_IDS[2]; // user_3: not one of the two demo purchasers
+    const restore = (step, args, extra) => {
+      if (log.has(step)) return;
+      const res = spawnSync('stellar', ['contract', 'restore', ...args, '--source-account', payer, ...NET], { encoding: 'utf8' });
+      if (res.status !== 0) throw new Error(`${step} failed:\n${res.stderr}`);
+      log.record(step, { hash: latestTx(addressOf(payer)), actor: payer, ...extra });
+    };
+    restore('restore_wallet_instance', ['--id', UI_WALLET, '--durability', 'persistent'], { wallet: UI_WALLET });
+    restore('restore_wallet_code', ['--wasm-hash', UI_WALLET_WASM_HASH], { wasmHash: UI_WALLET_WASM_HASH });
   },
 
   'guardian-demo'() {
