@@ -1,0 +1,197 @@
+//! Guardian multisig: storage, `set_guardians` (admin-authorised) and the
+//! `require_guardian_auth` helper. Real ed25519 signatures throughout; the
+//! helper is exercised through `env.as_contract` because the guardian entry
+//! points that call it arrive in the next commit group.
+
+extern crate std;
+
+use super::*;
+use ed25519_dalek::{Signer, SigningKey};
+use sha2::{Digest, Sha256};
+use soroban_sdk::{testutils::Address as _, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec};
+
+struct Key(SigningKey);
+
+impl Key {
+    fn new(seed: u8) -> Self {
+        Key(SigningKey::from_bytes(&[seed; 32]))
+    }
+    fn public(&self, env: &Env) -> BytesN<32> {
+        BytesN::from_array(env, self.0.verifying_key().as_bytes())
+    }
+    fn sign(&self, env: &Env, digest: [u8; 32]) -> (BytesN<32>, BytesN<64>) {
+        (self.public(env), BytesN::from_array(env, &self.0.sign(&digest).to_bytes()))
+    }
+}
+
+fn digest(nonce: u64, fn_name: &[u8], args: &[u8]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(nonce.to_be_bytes());
+    h.update(fn_name);
+    h.update(args);
+    h.finalize().into()
+}
+
+fn xdr_bytes(b: &Bytes) -> std::vec::Vec<u8> {
+    let mut out = std::vec![0u8; b.len() as usize];
+    b.copy_into_slice(&mut out);
+    out
+}
+
+fn keys_vec(env: &Env, keys: &[&Key]) -> Vec<BytesN<32>> {
+    let mut v = Vec::new(env);
+    for k in keys {
+        v.push_back(k.public(env));
+    }
+    v
+}
+
+/// Vault with a 2-of-3 admin multisig (seeds 1..=3). Returns client, id, admin keys.
+fn vault(env: &Env) -> (TyphoonVaultClient<'static>, Address, [Key; 3]) {
+    let admins = [Key::new(1), Key::new(2), Key::new(3)];
+    let id = env.register_contract(None, TyphoonVault);
+    let client = TyphoonVaultClient::new(env, &id);
+    let token_admin = Address::generate(env);
+    let xlm = env.register_stellar_asset_contract(token_admin);
+    let oracle = Address::generate(env);
+    client.initialize(&keys_vec(env, &[&admins[0], &admins[1], &admins[2]]), &2, &xlm, &1, &false, &oracle);
+    (client, id, admins)
+}
+
+/// Admin signatures for `set_guardians`, bound to (keys, threshold).
+fn admin_sigs_set_guardians(
+    env: &Env,
+    client: &TyphoonVaultClient,
+    signers: &[&Key],
+    keys: &Vec<BytesN<32>>,
+    threshold: u32,
+) -> Vec<(BytesN<32>, BytesN<64>)> {
+    let args_hash: [u8; 32] = Sha256::digest(xdr_bytes(&(keys.clone(), threshold).to_xdr(env))).into();
+    let mut fn_name = b"set_guardians".to_vec();
+    fn_name.extend_from_slice(&args_hash);
+    let d = digest(client.admin_nonce(), &fn_name, &[]);
+    let mut sigs = Vec::new(env);
+    for s in signers {
+        sigs.push_back(s.sign(env, d));
+    }
+    sigs
+}
+
+/// Vault with guardians (seeds 11..=13, 2-of-3) installed via the real admin path.
+fn vault_with_guardians(env: &Env) -> (TyphoonVaultClient<'static>, Address, [Key; 3]) {
+    let (client, id, admins) = vault(env);
+    let g = [Key::new(11), Key::new(12), Key::new(13)];
+    let keys = keys_vec(env, &[&g[0], &g[1], &g[2]]);
+    let sigs = admin_sigs_set_guardians(env, &client, &[&admins[0], &admins[1]], &keys, 2);
+    client.set_guardians(&sigs, &keys, &2);
+    (client, id, g)
+}
+
+fn args_for(env: &Env, region: &str) -> Bytes {
+    (Symbol::new(env, region), Symbol::new(env, "YOLANDA"), 9_999u64).to_xdr(env)
+}
+
+fn guardian_sigs(env: &Env, nonce: u64, fn_name: &[u8], args: &Bytes, signers: &[&Key]) -> Vec<(BytesN<32>, BytesN<64>)> {
+    let d = digest(nonce, fn_name, &xdr_bytes(args));
+    let mut sigs = Vec::new(env);
+    for s in signers {
+        sigs.push_back(s.sign(env, d));
+    }
+    sigs
+}
+
+fn call_helper(
+    env: &Env,
+    id: &Address,
+    fn_name: &[u8],
+    args: Bytes,
+    sigs: Vec<(BytesN<32>, BytesN<64>)>,
+) -> Result<(), Error> {
+    env.as_contract(id, || require_guardian_auth(env, fn_name, args, sigs))
+}
+
+// --- set_guardians --------------------------------------------------------
+
+#[test]
+fn set_guardians_stores_keys_and_advances_admin_nonce() {
+    let env = Env::default();
+    let (client, _id, g) = vault_with_guardians(&env);
+    let stored = client.get_guardians().expect("guardians stored");
+    assert_eq!(stored.threshold, 2);
+    assert_eq!(stored.keys, keys_vec(&env, &[&g[0], &g[1], &g[2]]));
+    assert_eq!(client.admin_nonce(), 1);
+    assert_eq!(client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn guardians_are_unset_by_default() {
+    let env = Env::default();
+    let (client, _id, _) = vault(&env);
+    assert!(client.get_guardians().is_none());
+    assert_eq!(client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn set_guardians_needs_admin_threshold() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let g = [Key::new(11), Key::new(12)];
+    let keys = keys_vec(&env, &[&g[0], &g[1]]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[0]], &keys, 1);
+    assert_eq!(client.try_set_guardians(&sigs, &keys, &1), Err(Ok(Error::InsufficientSignatures)));
+    assert!(client.get_guardians().is_none());
+}
+
+#[test]
+fn set_guardians_rejects_guardian_signatures() {
+    // Guardian keys must not be able to rotate themselves.
+    let env = Env::default();
+    let (client, _id, g) = vault_with_guardians(&env);
+    let new = Key::new(21);
+    let keys = keys_vec(&env, &[&new]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&g[0], &g[1]], &keys, 1);
+    assert_eq!(client.try_set_guardians(&sigs, &keys, &1), Err(Ok(Error::InsufficientSignatures)));
+}
+
+#[test]
+fn set_guardians_signature_is_bound_to_its_arguments() {
+    // Admin signs for keys A; replaying that signature with keys B must fail.
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let a = keys_vec(&env, &[&Key::new(11), &Key::new(12)]);
+    let b = keys_vec(&env, &[&Key::new(66), &Key::new(67)]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[0], &admins[1]], &a, 2);
+    assert!(client.try_set_guardians(&sigs, &b, &2).is_err());
+    assert!(client.get_guardians().is_none());
+}
+
+#[test]
+fn set_guardians_validates_threshold_and_duplicates() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let g = [Key::new(11), Key::new(12)];
+    let keys = keys_vec(&env, &[&g[0], &g[1]]);
+
+    for bad in [0u32, 3u32] {
+        let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[0], &admins[1]], &keys, bad);
+        assert_eq!(client.try_set_guardians(&sigs, &keys, &bad), Err(Ok(Error::InsufficientSignatures)));
+    }
+
+    let dup = keys_vec(&env, &[&g[0], &g[0]]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[0], &admins[1]], &dup, 1);
+    assert_eq!(client.try_set_guardians(&sigs, &dup, &1), Err(Ok(Error::InvalidAmount)));
+    assert!(client.get_guardians().is_none());
+}
+
+#[test]
+fn set_guardians_can_replace_existing_guardians() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let first = keys_vec(&env, &[&Key::new(11)]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[0], &admins[1]], &first, 1);
+    client.set_guardians(&sigs, &first, &1);
+    let second = keys_vec(&env, &[&Key::new(31), &Key::new(32)]);
+    let sigs = admin_sigs_set_guardians(&env, &client, &[&admins[1], &admins[2]], &second, 2);
+    client.set_guardians(&sigs, &second, &2);
+    assert_eq!(client.get_guardians().unwrap().keys, second);
+}

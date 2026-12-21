@@ -1422,3 +1422,6 @@ mod test_zk;
 
 #[cfg(test)]
 mod test_noir;
+
+#[cfg(test)]
+mod test_guardian;
