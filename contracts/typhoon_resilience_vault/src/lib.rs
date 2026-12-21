@@ -255,6 +255,64 @@ pub fn require_multisig_auth(
     Ok(())
 }
 
+/// Require a valid guardian multisig authorization.
+///
+/// Signed message: `sha256( guardian_nonce_be_8 || fn_name || args )` where
+/// `args` is the XDR of the call's arguments, so unlike the admin multisig a
+/// guardian signature is bound to the exact call it approves (a signature for
+/// region X cannot be replayed for region Y).
+///
+/// Stricter than `require_multisig_auth`: a duplicate pubkey or a pubkey that
+/// is not a guardian is an error (`Unauthorized`), not silently skipped.
+/// Fewer than `threshold` signatures -> `InsufficientSignatures`.
+/// No guardians configured -> `GuardianNotSet`. The nonce advances on success.
+pub fn require_guardian_auth(
+    env: &Env,
+    fn_name: &[u8],
+    args: Bytes,
+    signatures: Vec<(BytesN<32>, BytesN<64>)>,
+) -> Result<(), Error> {
+    let guardians: GuardianMultisig = env
+        .storage()
+        .instance()
+        .get(&DataKey::GuardianMultisig)
+        .ok_or(Error::GuardianNotSet)?;
+
+    // Fail closed on a corrupt zero threshold.
+    if guardians.threshold == 0 {
+        return Err(Error::GuardianNotSet);
+    }
+
+    let nonce: u64 = get_guardian_nonce(env);
+    let mut msg = Bytes::from_slice(env, &nonce.to_be_bytes());
+    msg.append(&Bytes::from_slice(env, fn_name));
+    msg.append(&args);
+    let msg_hash: BytesN<32> = env.crypto().sha256(&msg).into();
+
+    let mut seen: Vec<BytesN<32>> = Vec::new(env);
+    for i in 0..signatures.len() {
+        let (pub_key, sig) = signatures.get(i).unwrap();
+        if seen.contains(&pub_key) || !guardians.keys.contains(&pub_key) {
+            return Err(Error::Unauthorized);
+        }
+        // ed25519_verify panics on a bad signature, aborting the transaction.
+        env.crypto().ed25519_verify(&pub_key, &msg_hash.clone().into(), &sig);
+        seen.push_back(pub_key);
+    }
+
+    if seen.len() < guardians.threshold {
+        return Err(Error::InsufficientSignatures);
+    }
+
+    env.storage().instance().set(&DataKey::GuardianNonce, &(nonce + 1));
+    Ok(())
+}
+
+/// Current guardian nonce; off-chain signers include it in the signed message.
+pub fn get_guardian_nonce(env: &Env) -> u64 {
+    env.storage().instance().get(&DataKey::GuardianNonce).unwrap_or(0u64)
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
