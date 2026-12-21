@@ -9,6 +9,7 @@ import WeatherMap from './WeatherMap';
 import { WeatherChart } from './WeatherChart';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import { PHILIPPINE_REGIONS } from '../constants';
+import { CoverageStarts } from './CoverageStarts';
 
 export const FarmerDashboard = ({ 
   farms, profile, network, walletAddress, notificationHistory, 
@@ -195,6 +196,9 @@ export const FarmerDashboard = ({
                         LIVE
                       </div>
                   </div>
+                  {farm.isInsured && (
+                    <CoverageStarts walletAddress={walletAddress} farmId={farm.id} network={network} />
+                  )}
                   <div className="w-full h-48 rounded-xl overflow-hidden relative pointer-events-none border border-white/5">
                       <div className="absolute inset-0 z-[1000] flex items-center justify-center pointer-events-none">
                         <Crosshair className="text-white/60 drop-shadow-md" size={32} strokeWidth={1.5} />
