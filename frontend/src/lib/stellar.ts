@@ -27,6 +27,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { getRelayerConfig, hostFunctionOf, invokeWithPasskey, loadPasskeySession } from "./passkey";
 import { analytics, type TxAction, type TxEventContext, type TxStage, type VaultDepositInitiatedProps } from "./analytics";
+import { toStormAlert, type StormAlertInfo } from './stormLockout';
 
 export interface NetworkConfig {
   name: string;
@@ -478,6 +479,61 @@ export const getClaimEligibility = async (
     xdr.ScVal.scvSymbol(policy.region)
   );
   return { policyActive: true, consensusReached: damage !== undefined && damage !== null };
+};
+
+/** Read-only vault view via simulation (no wallet, no fee). */
+const readVault = async (network: 'testnet' | 'mainnet', method: string, ...args: xdr.ScVal[]) => {
+  const config = NETWORK_CONFIGS[network];
+  const server = new rpc.Server(config.sorobanRpcUrl);
+  const contract = new Contract(config.vaultContractId);
+  const dummyAccount = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
+  const tx = new TransactionBuilder(dummyAccount, { fee: '1000000', networkPassphrase: config.passphrase })
+    .addOperation(contract.call(method, ...args))
+    .setTimeout(300)
+    .build();
+  const result = await server.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed`);
+  return result.result?.retval ? scValToNative(result.result.retval) : undefined;
+};
+
+/**
+ * The active storm alert for a region (the vault hides expired ones), or null.
+ * Also null when the vault predates storm alerts (the method does not exist),
+ * so networks that have not been upgraded behave exactly as before.
+ */
+export const getStormAlert = async (
+  region: string,
+  network: 'testnet' | 'mainnet' = 'testnet'
+): Promise<StormAlertInfo | null> => {
+  try {
+    return toStormAlert(await readVault(network, 'get_storm_alert', xdr.ScVal.scvSymbol(sanitizeSymbol(region))));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * When a policy becomes payout-eligible (unix seconds), or null for policies
+ * bought before the waiting period existed, or when it cannot be read.
+ */
+export const getPolicyActiveFrom = async (
+  farmer: string,
+  farmId: string,
+  season: string = 'Wet Season 2026',
+  network: 'testnet' | 'mainnet' = 'testnet'
+): Promise<number | null> => {
+  try {
+    const v = await readVault(
+      network,
+      'get_policy_active_from',
+      Address.fromString(farmer).toScVal(),
+      xdr.ScVal.scvSymbol(sanitizeSymbol(farmId)),
+      xdr.ScVal.scvSymbol(sanitizeSymbol(season))
+    );
+    return v === undefined || v === null ? null : Number(v);
+  } catch {
+    return null;
+  }
 };
 
 export const getContractTvl = async (network: 'testnet' | 'mainnet' = 'testnet'): Promise<number> => {
