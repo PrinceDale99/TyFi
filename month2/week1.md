@@ -19,6 +19,7 @@ Branch `month2/week1-storm-lockout`. Nothing here touches mainnet: the oracle mo
 | Oracle | `functions/oracles/{phRegions,pagasaBulletin,stormAlerts}.ts`, `server.ts`, `package.json` | opt-in schedule (`STORM_ALERTS_ENABLED=1`), `DRY_RUN=1`, `SIMULATE_ALERT=<region>` or `none`; `npm run storm-alerts` |
 | Oracle tests | `functions/oracles/*.test.ts`, `oracles/fixtures/pagasa/` | 42 tests; the 19 parser tests run on real PAGASA bulletins (signals in force, lifted, no active cyclone) |
 | Frontend | `lib/stormLockout.ts`, `lib/stellar.ts`, `hooks/useStormAlert.ts`, `components/CoverageStarts.tsx`, `App.tsx`, `PayoutClaim.tsx`, `FarmerVerification.tsx`, `lib/passkey/errors.ts` | alert re-read every 60 s, no reload needed |
+| Add Farm fix | `frontend/src/lib/stroops.ts` (+ test, 17 cases), `App.tsx` | `expectedHarvestValue × 1.15` is XLM and usually not an integer, so `BigInt()` threw before any transaction was built. It is now converted to whole stroops with `Math.round` (the vault's premium unit, 7 decimals). Tested with 3622.4999, 3622.4999999999995, 114.99999999999999 and others. |
 | Rollout | `scripts/month2/{lib,week1_rollout,report}.mjs`, `contracts/deployments/month2-week1-testnet.json`, `contracts/deployments/current.json`, `contracts/DEPLOYMENTS.md` | |
 
 ## Testnet evidence
@@ -40,6 +41,9 @@ Before the upgrade the new build was checked to keep all 47 existing entry point
 | Oracle clears alert (SIMULATE=none) | oracle | [`8e9c3c7a…3fc7be`](https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be) |  |
 | Purchase after clear: user_1 | user_1 | [`74aae8c1…e4bde4`](https://stellar.expert/explorer/testnet/tx/74aae8c1020bc0ef941277475908e8021edf648eabf8c018d6a5cf8ae1e4bde4) | cover starts Dec 21, 2026, 6:36 PM PHT |
 | Purchase after clear: user_2 | user_2 | [`c9955865…2b7f23`](https://stellar.expert/explorer/testnet/tx/c995586574bf0dd29d0e08440f4c04899e8c0ce569a7a5c0e90f10e7992b7f23) | cover starts Dec 21, 2026, 6:36 PM PHT |
+| Restore archived passkey wallet: instance | user_3 | [`c7bfdaa3…72a34a`](https://stellar.expert/explorer/testnet/tx/c7bfdaa3451ca69016c8c62f519d06cca855cfc55820149ecffb8d89ea72a34a) | see finding below |
+| Restore archived passkey wallet: wasm | user_3 | [`4dd9b088…3b9d78`](https://stellar.expert/explorer/testnet/tx/4dd9b08805ea05b5189cbc57dd7a6299ce5f9b3321ae6662ccd2af26a13b9d78) | see finding below |
+| **Add Farm through the real UI** (0.1 ha, 253 XLM premium) | passkey wallet via relayer | [`337ba598…bd3b64`](https://stellar.expert/explorer/testnet/tx/337ba5982835f1c757400ea87db4abe2f29661c6b5e12bfde69cd2e2dfbd3b64) | farm FARM_8832, premium 253 XLM, cover starts Dec 21, 2026, 6:52 PM PHT |
 | Guardians set alert on Bicol_Region (2 of 3) | deployer account · 2 guardians | [`1393d4e4…7facdb`](https://stellar.expert/explorer/testnet/tx/1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb) |  |
 | Guardians clear it (2 of 3) | deployer account · 2 guardians | [`3894811a…3275fc`](https://stellar.expert/explorer/testnet/tx/3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc) |  |
 
@@ -51,6 +55,14 @@ Both attempts happened while the alert was active and were rejected by the vault
 |---|---|---|---|
 | user_1 (GBF7B4…I7KM) | W1_FARM_1 · Eastern_Visayas | **#18 RegionLockedOut** | rejected at simulation, so no transaction exists |
 | user_2 (GACVUJ…RV2J) | W1_FARM_2 · Eastern_Visayas | **#18 RegionLockedOut** | rejected at simulation, so no transaction exists |
+
+## Finding: unused passkey wallets get archived
+
+Reaching the real-UI run took one extra step. The passkey wallet from week 4 had not been used for weeks and its ledger entries had expired (lifetime 0). Its first purchase had to pay a one-time restore of the wallet instance and wasm, and the relayer refused it: `Fee 115715410 stroops exceeds the sponsor limit of 50000000` (the sponsor cap is 5 XLM). The same `subscribe` costs 0.075 XLM for an ordinary account, 11.65 XLM from the archived wallet, and 0.27 XLM once restored. I restored both entries myself (the two `restore` transactions above), after which the UI purchase went through.
+
+**Any returning Month 1 tester will hit this.** Count, read-only at ledger 6365234: of the **8 passkey wallets recorded in this repo's deployment logs, 7 are archived and 1 is live** (and the live one is the wallet restored here). That counts only wallets in `contracts/deployments/` and `scripts/week4/.state/`; real users' wallets cannot be enumerated from the repo, so the true number is unknown.
+
+Proposed fix (not built): the relayer detects archived wallet entries and restores them (`RestoreFootprint`) in a separate sponsor step with its own cap, and extends the wallet's TTL whenever the wallet is used.
 
 ## Tests
 
@@ -87,8 +99,8 @@ $ cd functions && npm test
 tests 85 | pass 85 | fail 0 | cancelled 0 | skipped 0
 
 $ cd frontend && npx vitest run
-Test Files  3 passed (3)
-Tests  28 passed (28)
+Test Files  4 passed (4)
+Tests  45 passed (45)
 ```
 
 `npm run build` in `frontend/` passes. `npm run lint` reports 317 errors repo-wide, the same count as `master` in the files this week touched (new files: 0); the existing ones are not fixed here.
@@ -113,6 +125,10 @@ Tests  28 passed (28)
 | [`real-2-active-alert-phone390.png`](screenshots/week1/real-2-active-alert-phone390.png) | State 2: active alert, button disabled, paused banner | 390 px phone | real testnet vault |
 | [`real-3-coverage-starts-desktop.png`](screenshots/week1/real-3-coverage-starts-desktop.png) | State 3: policy card shows "Coverage starts" | 1280 px desktop | real testnet vault |
 | [`real-3-coverage-starts-phone390.png`](screenshots/week1/real-3-coverage-starts-phone390.png) | State 3: policy card shows "Coverage starts" | 390 px phone | real testnet vault |
+| [`real-5-add-farm-card-desktop.png`](screenshots/week1/real-5-add-farm-card-desktop.png) | New policy card: "Coverage starts" (the older farm has no start time, so no line) | 1280 px desktop | real testnet vault |
+| [`real-5-add-farm-card-phone390.png`](screenshots/week1/real-5-add-farm-card-phone390.png) | New policy card: "Coverage starts" (the older farm has no start time, so no line) | 390 px phone | real testnet vault |
+| [`real-5-add-farm-form-desktop.png`](screenshots/week1/real-5-add-farm-form-desktop.png) | Real Add Farm form: 0.1 ha, valued at 220 XLM | 1280 px desktop | real testnet vault |
+| [`real-5-add-farm-result-desktop.png`](screenshots/week1/real-5-add-farm-result-desktop.png) | Real Add Farm: "Stellar ledger transaction confirmed!" | 1280 px desktop | real testnet vault |
 
 The `real-*` shots were taken against the upgraded testnet vault with a live alert / a real policy. The others use a mocked Soroban RPC and cover the error states, which need a rejected purchase. The "Coverage starts" line refreshes without a reload; the lock-out banner appeared 58 s after an alert was raised and cleared 60 s after it was lifted (60 s poll).
 
@@ -120,19 +136,20 @@ The `real-*` shots were taken against the upgraded testnet vault with a live ale
 
 - **Error #19 end to end.** Reaching it needs a payout claim against consensus that predates the policy, which needs a ZK/Noir weather proof on testnet. It is covered by unit tests and a message test only; no screenshot.
 - **Live PAGASA signals.** No cyclone was active on 2026-12-21, so the parser ran on archived real bulletins (fixtures) and on the live "no active cyclone" page; the on-chain alert used `SIMULATE_ALERT`.
-- **Passkey sign-in in a browser**, and wallet-kit signing of a real purchase from the UI.
+- **Physical biometrics and wallet-kit signing.** The real-UI purchase was signed by a Chrome virtual authenticator holding the saved passkey, through the real relayer. A phone's Face ID / fingerprint prompt and extension-wallet signing (Freighter etc.) were not exercised.
 - **Mainnet**, deliberately.
 
 ## Notes and deviations
 
 - **Deployer key.** The `deployer` account's master key was rotated out after a leak, so deployer-paid transactions are signed with the `deployer-v2` key. Before sending, the old key and every key in `init.cjs` history were compared with the vault's admin multisig key: no overlap.
 - **One red commit.** "claim_payout rejects consensus that predates the waiting period" fails 10 older tests (they buy and settle in the same ledger second); the next three commits fix them. History was not rewritten.
-- **Screenshot harness.** To reach the on-chain error path from the Add Farm form, the test browser rounds numbers passed to `BigInt`. That works around the bug below and is not in the app.
+- **Mocked error shots.** The `4-error-*` screenshots were taken before the stroops fix and used a test-browser workaround for the BigInt crash; the `real-5-*` shots need no workaround.
 - **Guardian clear can be re-asserted.** If PAGASA still lists a region, the oracle may set the alert again after a guardian clears it. Documented limitation.
 
 ## Deferred
 
-- **Add Farm fails for most valuations (existing bug).** `App.tsx` passes `expectedHarvestValue × 1.15` to `BigInt(...)`, which throws for non-integers (e.g. 3622.4999…). Needs a rounding decision, since it changes the premium.
+- **Same unit bug in onboarding.** `FarmerVerification.tsx` passes `installmentAmount` (XLM, shown to the farmer as "Pay X XLM") to `registerPolicyOnChain` without converting, so the vault receives it as stroops and charges about a ten-millionth of the price. Fixing it changes what onboarding charges, so it is left for a decision.
+- **Relayer and archived wallets** (proposed, not built): detect archived wallet entries and restore them in a separate, separately capped sponsor step, and extend wallet TTL on every use. See the finding above.
 - `AddFarmModal.tsx` is not mounted anywhere; the live modal is inline in `App.tsx`.
 - Per-signal thresholds (only "any TCWS signal 1–5" is implemented).
 - WebAuthn error name/message in the passkey-failure analytics event (optional item, not started).
