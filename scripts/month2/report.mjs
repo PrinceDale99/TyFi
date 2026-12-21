@@ -75,6 +75,8 @@ Branch \`month2/week1-storm-lockout\`. Nothing here touches mainnet: the oracle 
 
 ## Testnet evidence
 
+Waiting period set to 600 s (10 min) on testnet for demos; the contract default and intended setting is 72 h (259,200 s).
+
 Vault \`${log.vault}\` · new wasm \`${log.wasmHash.slice(0, 16)}…\` (${log.wasmSizeBytes.toLocaleString('en-US')} bytes) · **rollback wasm hash** \`${log.rollback_wasm_hash}\`
 
 Before the upgrade the new build was checked to keep all 47 existing entry points and add 11. After it, read-only checks passed: both Month 1 policies decode unchanged, \`get_waiting_period\` = 259200, no storm alert, no guardians.
@@ -121,7 +123,7 @@ Computed from the code and the live relayer config (\`welcomeFundingXlm: 5\`); t
 | same | 4 parts | 43 XLM | ~21.5 XLM |
 | 0.1 ha rice, valued 220 XLM | full | 12 XLM | ~6 XLM |
 
-A new testnet passkey wallet starts with 5 XLM, so most plans exceed it. Two things follow: the **balance guard** (button disabled, message states the shortfall; an unknown balance never blocks) and a **deployment change that is not in this PR**: set \`PASSKEY_WELCOME_XLM\` (allowed range 0–100) on the Render backend service (blueprint name \`tyfi-backend\`, serving \`tyfi-yzbn.onrender.com\`). The funder is the relayer's sponsor account \`GDUF46FC…JPKMJ7\`, which also pays relayer fees. At 100 XLM per wallet its balance (9,548 XLM when checked) covers about 95 wallets, about 85 if 1,000 XLM is kept for fees; \`PASSKEY_FUND_LIMIT_PER_HOUR\` (default 5 per IP) bounds how fast it can drain.
+A new testnet passkey wallet used to start with 5 XLM, so most plans exceeded it. Two things follow: the **balance guard** (button disabled, message states the shortfall; an unknown balance never blocks) and a **deployment change that is not in this PR**: \`PASSKEY_WELCOME_XLM\` (allowed range 0–100) was raised to 100 on the Render service \`tyfi-yzbn\` (checked: \`/api/passkey/config\` reports \`welcomeFundingXlm: 100\`). Wallets that already exist keep their balance; only new ones get the 100 XLM. The funder is the relayer's sponsor account \`GDUF46FC…JPKMJ7\`, which also pays relayer fees. At 100 XLM per wallet its balance (9,548 XLM when checked) covers about 95 wallets, about 85 if 1,000 XLM is kept for fees; \`PASSKEY_FUND_LIMIT_PER_HOUR\` (default 5 per IP) bounds how fast it can drain.
 
 ## Tests
 
@@ -149,6 +151,7 @@ The \`real-*\` shots were taken against the upgraded testnet vault with a live a
 
 ## Notes and deviations
 
+- **Done:** welcome funding raised to 100 testnet XLM on Render (service \`tyfi-yzbn\`, 2026-12-22).
 - **Deployer key.** The \`deployer\` account's master key was rotated out after a leak, so deployer-paid transactions are signed with the \`deployer-v2\` key. Before sending, the old key and every key in \`init.cjs\` history were compared with the vault's admin multisig key: no overlap.
 - **One red commit.** "claim_payout rejects consensus that predates the waiting period" fails 10 older tests (they buy and settle in the same ledger second); the next three commits fix them. History was not rewritten.
 - **Mocked error shots.** The \`4-error-*\` screenshots were taken before the stroops fix and used a test-browser workaround for the BigInt crash; the \`real-5-*\` shots need no workaround.
@@ -156,7 +159,6 @@ The \`real-*\` shots were taken against the upgraded testnet vault with a live a
 
 ## Deferred
 
-- **Raise \`PASSKEY_WELCOME_XLM\` on Render** (deployment setting, see above); until then most new testnet wallets see the balance guard.
 - **Relayer and archived wallets** (proposed, not built): detect archived wallet entries and restore them in a separate, separately capped sponsor step, and extend wallet TTL on every use. See the finding above.
 - \`AddFarmModal.tsx\` is not mounted anywhere; the live modal is inline in \`App.tsx\`.
 - Per-signal thresholds (only "any TCWS signal 1–5" is implemented).
