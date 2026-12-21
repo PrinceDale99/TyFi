@@ -1413,6 +1413,18 @@ impl TyphoonVault {
             return Err(Error::NoConsensus);
         }
 
+        // Waiting period: cover bought after the storm formed must not pay out.
+        // If either timestamp is missing the policy or the consensus predates
+        // this feature (written before the upgrade), so there is nothing to
+        // compare and the claim is allowed, as it was before.
+        let active_from: Option<u64> = env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone()));
+        let consensus_at: Option<u64> = env.storage().persistent().get(&DataKey::ConsensusAt(typhoon_id.clone(), policy.region.clone()));
+        if let (Some(active_from), Some(consensus_at)) = (active_from, consensus_at) {
+            if consensus_at < active_from {
+                return Err(Error::PolicyInWaitingPeriod);
+            }
+        }
+
         let damage_percentage: u32 = env.storage().persistent().get(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), policy.region.clone())).unwrap_or(0);
 
         let mut payout_percentage = damage_percentage.min(100); // Fallback to clamped damage percentage if no bands
