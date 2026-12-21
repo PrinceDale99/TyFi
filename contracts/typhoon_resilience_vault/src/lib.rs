@@ -659,6 +659,23 @@ impl TyphoonVault {
         Ok(())
     }
 
+    /// Set how long after purchase a policy stays ineligible for payouts
+    /// (admin multisig). 0 disables the wait (tests); capped at 30 days.
+    pub fn set_waiting_period(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
+        require_multisig_auth(&env, b"set_waiting_period", signatures)?;
+        if secs > MAX_WAITING_PERIOD_SECS {
+            return Err(Error::InvalidAmount);
+        }
+        env.storage().instance().set(&DataKey::WaitingPeriodSecs, &secs);
+        env.events().publish((Symbol::new(&env, "waiting_period_set"),), secs);
+        Ok(())
+    }
+
+    /// Current waiting period in seconds (72 h when never set).
+    pub fn get_waiting_period(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::WaitingPeriodSecs).unwrap_or(DEFAULT_WAITING_PERIOD_SECS)
+    }
+
     /// Set the consensus quorum threshold
     ///
     /// Signers must produce ed25519 signatures over:
