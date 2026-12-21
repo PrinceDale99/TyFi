@@ -159,6 +159,38 @@
         "w1_guardian_2"
       ],
       "at": "2026-12-21T10:26:33.145Z"
+    },
+    {
+      "step": "restore_wallet_instance",
+      "actor": "user_3",
+      "txHash": "c7bfdaa3451ca69016c8c62f519d06cca855cfc55820149ecffb8d89ea72a34a",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c7bfdaa3451ca69016c8c62f519d06cca855cfc55820149ecffb8d89ea72a34a",
+      "wallet": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+      "at": "2026-12-21T10:42:04.366Z"
+    },
+    {
+      "step": "restore_wallet_code",
+      "actor": "user_3",
+      "txHash": "4dd9b08805ea05b5189cbc57dd7a6299ce5f9b3321ae6662ccd2af26a13b9d78",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4dd9b08805ea05b5189cbc57dd7a6299ce5f9b3321ae6662ccd2af26a13b9d78",
+      "wasmHash": "5d59961865c3bc4a03db146e5a47e361b5eb7f5392fc379e3c2f0457e6dac4b1",
+      "at": "2026-12-21T10:42:14.506Z"
+    },
+    {
+      "step": "ui_add_farm",
+      "actor": "passkey wallet, through the real Add Farm form",
+      "txHash": "337ba5982835f1c757400ea87db4abe2f29661c6b5e12bfde69cd2e2dfbd3b64",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/337ba5982835f1c757400ea87db4abe2f29661c6b5e12bfde69cd2e2dfbd3b64",
+      "wallet": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+      "farmId": "FARM_8832",
+      "region": "Eastern_Visayas",
+      "farmSizeHa": 0.1,
+      "formPremiumXlm": 252.99999999999997,
+      "premiumStroops": "2530000000",
+      "policyActiveFrom": 1797850371,
+      "policyActiveFromIso": "2026-12-21T10:52:51.000Z",
+      "note": "Before the fix this value crashed in BigInt() and no transaction was built.",
+      "at": "2026-12-21T10:44:45.188Z"
     }
   ],
   "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
@@ -198,5 +230,23 @@
       "w1_guardian_2",
       "w1_guardian_3"
     ]
+  },
+  "archivedWalletFinding": {
+    "summary": "Passkey wallets unused for weeks are archived (ledger entry lifetime 0). The first call afterwards pays a one-time restore of the wallet instance and wasm, which the relayer refuses above its 5 XLM sponsor cap.",
+    "walletUsed": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+    "relayerRefusal": "Fee 115715410 stroops exceeds the sponsor limit of 50000000",
+    "simulatedResourceFeeStroops": {
+      "archived": 116469328,
+      "afterRestore": 2682238,
+      "plainAccountFarmer": 749405
+    },
+    "inventory": {
+      "checkedAtLedger": 6365234,
+      "scope": "passkey wallets recorded in contracts/deployments/*.json and scripts/week4/.state/*.json (users' own wallets are not enumerable from the repo)",
+      "passkeyWalletsFound": 8,
+      "archived": 7,
+      "live": 1,
+      "liveIsTheOneRestoredHere": true
+    }
   }
 }
