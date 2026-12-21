@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { FarmData, WeatherData } from '../types';
 import { claimPayoutOnChain } from '../lib/stellar';
+import { describeVaultError } from '../lib/stormLockout';
 import { useXlmToPhp } from '../hooks/useXlmToPhp';
 import { analyzeWeatherImpact, type AiPredictionResult } from '../services/aiService';
 import { calculateCombinedDamage } from '../utils/DamageCalculator';
@@ -39,6 +40,7 @@ const PayoutClaim: React.FC<PayoutClaimProps> = ({ isVerified, windSpeed, farmDa
   const { formatPhp } = useXlmToPhp();
   const [step, setStep]           = useState<'review' | 'processing' | 'success' | 'offline_queued' | 'rejected'>('review');
   const [txHash, setTxHash]       = useState('');
+  const [rejectReason, setRejectReason] = useState<string | null>(null);
   const [aiResult, setAiResult]   = useState<AiPredictionResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState(false);
@@ -135,6 +137,8 @@ const PayoutClaim: React.FC<PayoutClaimProps> = ({ isVerified, windSpeed, farmDa
       setStep('success');
     } catch (err) {
       console.error('Error executing claim payout:', err);
+      // #19: consensus predates the policy's waiting period.
+      setRejectReason(describeVaultError(err));
       setStep('rejected');
     }
   };
@@ -205,11 +209,12 @@ const PayoutClaim: React.FC<PayoutClaimProps> = ({ isVerified, windSpeed, farmDa
           </div>
           <h3 className="text-3xl font-black text-white mb-2">Payout Rejected</h3>
           <p className="text-rose-400/60 font-bold text-sm uppercase tracking-widest mb-8">
-            Oracle Consensus Failed
+            {rejectReason ? 'Not Eligible Yet' : 'Oracle Consensus Failed'}
           </p>
           <div className="bg-black/40 rounded-3xl p-6 border border-white/5 text-left mb-6">
-            <p className="text-sm text-slate-300 leading-relaxed">
-              The smart contract has rejected this claim. The decentralized oracle network and AI assessment verified that there are currently no active storms or sufficient damage thresholds met in your region.
+            <p data-testid="reject-reason" className="text-sm text-slate-300 leading-relaxed">
+              {rejectReason ??
+                "The smart contract has rejected this claim. The decentralized oracle network and AI assessment verified that there are currently no active storms or sufficient damage thresholds met in your region."}
             </p>
             <p className="text-xs text-slate-500 mt-4 italic font-bold">
               Attempting to bypass the protocol or manipulate weather data will automatically result in transaction failure to protect the vault's liquidity from hacking and exploitation.
