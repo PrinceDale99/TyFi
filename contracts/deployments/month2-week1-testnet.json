@@ -20,6 +20,45 @@
       "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
       "rollbackWasmHash": "86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b",
       "at": "2026-12-21T10:15:52.631Z"
+    },
+    {
+      "step": "set_guardians",
+      "actor": "deployer",
+      "txHash": "688490d0989385e3180f4d3d0eab9b6aecfa9692bdbfe3df3d9ce459d9c9c33b",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/688490d0989385e3180f4d3d0eab9b6aecfa9692bdbfe3df3d9ce459d9c9c33b",
+      "at": "2026-12-21T10:18:08.609Z"
+    },
+    {
+      "step": "set_waiting_period",
+      "actor": "deployer",
+      "txHash": "377a4b8bee92bfa52c4302ea28981335cebb9011f338e80902cfe21404352a31",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/377a4b8bee92bfa52c4302ea28981335cebb9011f338e80902cfe21404352a31",
+      "waitingSecs": 600,
+      "at": "2026-12-21T10:18:19.359Z"
+    },
+    {
+      "step": "verify_farmer_user_1",
+      "actor": "deployer",
+      "txHash": "0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276",
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "at": "2026-12-21T10:18:27.857Z"
+    },
+    {
+      "step": "verify_farmer_user_2",
+      "actor": "deployer",
+      "txHash": "7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9",
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "at": "2026-12-21T10:18:38.383Z"
+    },
+    {
+      "step": "verify_farmer_user_3",
+      "actor": "deployer",
+      "txHash": "fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
+      "farmer": "GDF27GNR2YXNWC26UC4KMSNU2ZUWIYF67UZNTOQCG3KDCPYMI6NQQB3R",
+      "at": "2026-12-21T10:18:48.986Z"
     }
   ],
   "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
@@ -46,5 +85,18 @@
     "guardians": "null",
     "ok": true,
     "at": "2026-12-21T10:15:55.847Z"
+  },
+  "guardians": {
+    "keys": [
+      "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+      "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+      "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+    ],
+    "threshold": 2,
+    "identities": [
+      "w1_guardian_1",
+      "w1_guardian_2",
+      "w1_guardian_3"
+    ]
   }
 }
