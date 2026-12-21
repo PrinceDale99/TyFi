@@ -1,0 +1,34 @@
+# Week 1 test output (run 2026-12-21, branch month2/week1-storm-lockout)
+
+$ cd contracts && CARGO_BUILD_JOBS=1 cargo test --workspace
+     Running unittests src\lib.rs (smart_wallet_factory)
+running 16 tests
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+     Running unittests src\lib.rs (smart_wallet)
+running 30 tests
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+     Running unittests src\lib.rs (tyfi_dao)
+running 21 tests
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+     Running unittests src\lib.rs (typhoon_resilience_vault)
+running 95 tests
+test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+     Running tests\test_admin_multisig.rs (test_admin_multisig)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests\test_dao_bridge.rs (test_dao_bridge)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+     Running tests\test_microloan.rs (test_microloan)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+     Running tests\test_multisig_auth.rs (test_multisig_auth)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+$ cd functions && npm test
+tests 85 | pass 85 | fail 0 | cancelled 0 | skipped 0
+
+$ cd frontend && npx vitest run
+Test Files  3 passed (3)
+Tests  28 passed (28)
