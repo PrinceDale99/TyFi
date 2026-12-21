@@ -1,0 +1,252 @@
+{
+  "network": "testnet",
+  "vault": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
+  "region": "Eastern_Visayas",
+  "rollback_wasm_hash": "86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b",
+  "steps": [
+    {
+      "step": "upload_wasm",
+      "actor": "deployer",
+      "txHash": "440f3147781a7f528aa892fe4e5bf8c740fe84fa6c9b56297ae77e5cb4a25543",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/440f3147781a7f528aa892fe4e5bf8c740fe84fa6c9b56297ae77e5cb4a25543",
+      "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "at": "2026-12-21T10:15:44.125Z"
+    },
+    {
+      "step": "upgrade_vault",
+      "actor": "deployer",
+      "txHash": "1cafa1ca2b01d6080a6555d57094c13856f68ee032599ed6ec74bdbd82346c96",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1cafa1ca2b01d6080a6555d57094c13856f68ee032599ed6ec74bdbd82346c96",
+      "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "rollbackWasmHash": "86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b",
+      "at": "2026-12-21T10:15:52.631Z"
+    },
+    {
+      "step": "set_guardians",
+      "actor": "deployer",
+      "txHash": "688490d0989385e3180f4d3d0eab9b6aecfa9692bdbfe3df3d9ce459d9c9c33b",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/688490d0989385e3180f4d3d0eab9b6aecfa9692bdbfe3df3d9ce459d9c9c33b",
+      "at": "2026-12-21T10:18:08.609Z"
+    },
+    {
+      "step": "set_waiting_period",
+      "actor": "deployer",
+      "txHash": "377a4b8bee92bfa52c4302ea28981335cebb9011f338e80902cfe21404352a31",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/377a4b8bee92bfa52c4302ea28981335cebb9011f338e80902cfe21404352a31",
+      "waitingSecs": 600,
+      "at": "2026-12-21T10:18:19.359Z"
+    },
+    {
+      "step": "verify_farmer_user_1",
+      "actor": "deployer",
+      "txHash": "0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276",
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "at": "2026-12-21T10:18:27.857Z"
+    },
+    {
+      "step": "verify_farmer_user_2",
+      "actor": "deployer",
+      "txHash": "7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9",
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "at": "2026-12-21T10:18:38.383Z"
+    },
+    {
+      "step": "verify_farmer_user_3",
+      "actor": "deployer",
+      "txHash": "fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
+      "farmer": "GDF27GNR2YXNWC26UC4KMSNU2ZUWIYF67UZNTOQCG3KDCPYMI6NQQB3R",
+      "at": "2026-12-21T10:18:48.986Z"
+    },
+    {
+      "step": "oracle_set_storm_alert",
+      "actor": "tyfi_zk_oracle (SIMULATE_ALERT=Eastern_Visayas)",
+      "txHash": "a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764",
+      "region": "Eastern_Visayas",
+      "alert": {
+        "expires_at": 1797891635,
+        "set_at": 1797848451,
+        "set_by": "GAOYA37UORCXQSC2TIYL3OHUV3GSRXQY2JACGJ5OV3UWCF2TGO74Z4RQ",
+        "typhoon_id": "SIMULATED"
+      },
+      "at": "2026-12-21T10:20:53.231Z"
+    },
+    {
+      "step": "subscribe_blocked_1",
+      "actor": "user_1",
+      "txHash": null,
+      "explorerUrl": null,
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "farmId": "W1_FARM_1",
+      "region": "Eastern_Visayas",
+      "rejectedAt": "simulation",
+      "contractError": 18,
+      "errorName": "RegionLockedOut",
+      "message": "❌ error: transaction simulation failed: HostError: Error(Contract, #18)",
+      "at": "2026-12-21T10:20:55.055Z"
+    },
+    {
+      "step": "subscribe_blocked_2",
+      "actor": "user_2",
+      "txHash": null,
+      "explorerUrl": null,
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "farmId": "W1_FARM_2",
+      "region": "Eastern_Visayas",
+      "rejectedAt": "simulation",
+      "contractError": 18,
+      "errorName": "RegionLockedOut",
+      "message": "❌ error: transaction simulation failed: HostError: Error(Contract, #18)",
+      "at": "2026-12-21T10:20:55.772Z"
+    },
+    {
+      "step": "oracle_clear_storm_alert",
+      "actor": "tyfi_zk_oracle (SIMULATE_ALERT=none)",
+      "txHash": "8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be",
+      "region": "Eastern_Visayas",
+      "at": "2026-12-21T10:25:54.543Z"
+    },
+    {
+      "step": "subscribe_after_clear_1",
+      "actor": "user_1",
+      "txHash": "74aae8c1020bc0ef941277475908e8021edf648eabf8c018d6a5cf8ae1e4bde4",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/74aae8c1020bc0ef941277475908e8021edf648eabf8c018d6a5cf8ae1e4bde4",
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "farmId": "W1_FARM_1",
+      "region": "Eastern_Visayas",
+      "premiumStroops": "200000000",
+      "policyActiveFrom": 1797849361,
+      "policyActiveFromIso": "2026-12-21T10:36:01.000Z",
+      "at": "2026-12-21T10:26:03.451Z"
+    },
+    {
+      "step": "subscribe_after_clear_2",
+      "actor": "user_2",
+      "txHash": "c995586574bf0dd29d0e08440f4c04899e8c0ce569a7a5c0e90f10e7992b7f23",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c995586574bf0dd29d0e08440f4c04899e8c0ce569a7a5c0e90f10e7992b7f23",
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "farmId": "W1_FARM_2",
+      "region": "Eastern_Visayas",
+      "premiumStroops": "200000000",
+      "policyActiveFrom": 1797849371,
+      "policyActiveFromIso": "2026-12-21T10:36:11.000Z",
+      "at": "2026-12-21T10:26:14.025Z"
+    },
+    {
+      "step": "guardian_set_storm_alert",
+      "actor": "deployer",
+      "txHash": "1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb",
+      "region": "Bicol_Region",
+      "signers": [
+        "w1_guardian_1",
+        "w1_guardian_2"
+      ],
+      "at": "2026-12-21T10:26:24.896Z"
+    },
+    {
+      "step": "guardian_clear_storm_alert",
+      "actor": "deployer",
+      "txHash": "3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc",
+      "region": "Bicol_Region",
+      "signers": [
+        "w1_guardian_1",
+        "w1_guardian_2"
+      ],
+      "at": "2026-12-21T10:26:33.145Z"
+    },
+    {
+      "step": "restore_wallet_instance",
+      "actor": "user_3",
+      "txHash": "c7bfdaa3451ca69016c8c62f519d06cca855cfc55820149ecffb8d89ea72a34a",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c7bfdaa3451ca69016c8c62f519d06cca855cfc55820149ecffb8d89ea72a34a",
+      "wallet": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+      "at": "2026-12-21T10:42:04.366Z"
+    },
+    {
+      "step": "restore_wallet_code",
+      "actor": "user_3",
+      "txHash": "4dd9b08805ea05b5189cbc57dd7a6299ce5f9b3321ae6662ccd2af26a13b9d78",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4dd9b08805ea05b5189cbc57dd7a6299ce5f9b3321ae6662ccd2af26a13b9d78",
+      "wasmHash": "5d59961865c3bc4a03db146e5a47e361b5eb7f5392fc379e3c2f0457e6dac4b1",
+      "at": "2026-12-21T10:42:14.506Z"
+    },
+    {
+      "step": "ui_add_farm",
+      "actor": "passkey wallet, through the real Add Farm form",
+      "txHash": "337ba5982835f1c757400ea87db4abe2f29661c6b5e12bfde69cd2e2dfbd3b64",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/337ba5982835f1c757400ea87db4abe2f29661c6b5e12bfde69cd2e2dfbd3b64",
+      "wallet": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+      "farmId": "FARM_8832",
+      "region": "Eastern_Visayas",
+      "farmSizeHa": 0.1,
+      "formPremiumXlm": 252.99999999999997,
+      "premiumStroops": "2530000000",
+      "policyActiveFrom": 1797850371,
+      "policyActiveFromIso": "2026-12-21T10:52:51.000Z",
+      "note": "Before the fix this value crashed in BigInt() and no transaction was built.",
+      "at": "2026-12-21T10:44:45.188Z"
+    }
+  ],
+  "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+  "wasmSizeBytes": 47698,
+  "preUpgradePolicies": {
+    "TYFI_COOP_FARM_01": "{\"farm_id\":\"TYFI_COOP_FARM_01\",\"is_active\":false,\"payout_amount\":\"2000000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}",
+    "TYFI_COOP_FARM_02": "{\"farm_id\":\"TYFI_COOP_FARM_02\",\"is_active\":false,\"payout_amount\":\"2500000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+  },
+  "postUpgradeChecks": {
+    "month1Policies": {
+      "TYFI_COOP_FARM_01": {
+        "decodes": true,
+        "unchanged": true,
+        "value": "{\"farm_id\":\"TYFI_COOP_FARM_01\",\"is_active\":false,\"payout_amount\":\"2000000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+      },
+      "TYFI_COOP_FARM_02": {
+        "decodes": true,
+        "unchanged": true,
+        "value": "{\"farm_id\":\"TYFI_COOP_FARM_02\",\"is_active\":false,\"payout_amount\":\"2500000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+      }
+    },
+    "waitingPeriodSecs": "259200",
+    "stormAlert": "null",
+    "guardians": "null",
+    "ok": true,
+    "at": "2026-12-21T10:15:55.847Z"
+  },
+  "guardians": {
+    "keys": [
+      "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+      "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+      "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+    ],
+    "threshold": 2,
+    "identities": [
+      "w1_guardian_1",
+      "w1_guardian_2",
+      "w1_guardian_3"
+    ]
+  },
+  "archivedWalletFinding": {
+    "summary": "Passkey wallets unused for weeks are archived (ledger entry lifetime 0). The first call afterwards pays a one-time restore of the wallet instance and wasm, which the relayer refuses above its 5 XLM sponsor cap.",
+    "walletUsed": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+    "relayerRefusal": "Fee 115715410 stroops exceeds the sponsor limit of 50000000",
+    "simulatedResourceFeeStroops": {
+      "archived": 116469328,
+      "afterRestore": 2682238,
+      "plainAccountFarmer": 749405
+    },
+    "inventory": {
+      "checkedAtLedger": 6365234,
+      "scope": "passkey wallets recorded in contracts/deployments/*.json and scripts/week4/.state/*.json (users' own wallets are not enumerable from the repo)",
+      "passkeyWalletsFound": 8,
+      "archived": 7,
+      "live": 1,
+      "liveIsTheOneRestoredHere": true
+    }
+  }
+}

@@ -24,6 +24,10 @@ import {
 } from 'lucide-react';
 import type { FarmData } from '../types';
 import { registerPolicyOnChain } from '../lib/stellar';
+import { describeVaultError } from '../lib/stormLockout';
+import { PremiumError, checkBalance, insufficientBalanceMessage, splitPremiumStroops } from '../lib/premium';
+import { useWalletBalance } from '../hooks/useWalletBalance';
+import { StrKey } from '@stellar/stellar-sdk';
 import { estimateCropMetrics } from '../services/aiService';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { registerForSubsidy } from '../services/firebaseService';
@@ -179,6 +183,18 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
   const installmentAmount = paymentPlan === 'full' ? finalPremium 
     : paymentPlan === '2-parts' ? Math.round(finalPremium / 2)
     : Math.round(finalPremium / 4);
+
+  // Can the wallet pay this plan? Unknown balances (demo wallets, offline) never block.
+  const { balance: walletBalance } = useWalletBalance(walletAddress, network);
+  const balanceCheck = needsSubsidy || isOffline || installmentAmount <= 0
+    ? null
+    : checkBalance({
+        premiumXlm: installmentAmount,
+        balanceXlm: walletBalance ? walletBalance.xlm : null,
+        network,
+        reserveXlm: StrKey.isValidContract(walletAddress) ? 0 : 1.5, // classic accounts keep a base reserve
+      });
+  const cannotAfford = !!balanceCheck && !balanceCheck.ok && !!walletBalance;
 
   // Current Farm being edited
   const [currentFarm, setCurrentFarm] = useState<{
@@ -392,13 +408,16 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
           }
           console.log('Farms registered for subsidy requests');
         } else {
-          // Original immediate payment flow
-          for (const farm of enrichedFarms) {
+          // Original immediate payment flow. installmentAmount is one plan price in XLM for
+          // ALL farms; the vault takes each premium in stroops, so split it across the farms
+          // in proportion to their harvest value (the shares add up to the plan price).
+          const premiums = splitPremiumStroops(installmentAmount, enrichedFarms.map(f => f.expectedHarvestValue || 0));
+          for (const [i, farm] of enrichedFarms.entries()) {
             await registerPolicyOnChain(
               walletAddress,
               farm.id || farm.farmName.replace(/\s+/g, '_'), // claims look the policy up by farm.id
               farm.region || 'Albay',
-              installmentAmount, // Pay the first installment
+              premiums[i], // this farm's share of the first installment, in stroops
               farm.season || 'Wet Season 2026',
               network
             );
@@ -419,6 +438,9 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       submissionSucceeded = true;
     } catch (error) {
       console.error('Failed to complete submission:', error);
+      // #4 not verified, #18 region locked out: tell the farmer why, not nothing.
+      const friendly = describeVaultError(error, enrichedFarms[0]?.region) ?? (error instanceof PremiumError ? error.message : null);
+      if (friendly) showToast(friendly, 'error');
     }
 
     if (submissionSucceeded) {
@@ -1320,6 +1342,12 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
               </button>
             </div>
 
+            {cannotAfford && balanceCheck && walletBalance && (
+              <div role="alert" data-testid="insufficient-balance" className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+                {insufficientBalanceMessage(balanceCheck, walletBalance.xlm, network)}
+              </div>
+            )}
+
             <div className="flex gap-4">
               <button 
                 onClick={() => setStep(2)}
@@ -1329,9 +1357,9 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
               </button>
               <button 
                 onClick={handleSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || cannotAfford}
                 className={`flex-1 py-5 rounded-2xl font-black text-xl transition-all transform tracking-tight uppercase italic ${
-                  isSubmitting 
+                  isSubmitting || cannotAfford
                     ? 'bg-slate-700 cursor-not-allowed' 
                     : (isMainnet 
                         ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-[0_20px_50px_rgba(16,185,129,0.3)] hover:scale-[1.01]' 

@@ -28,6 +28,7 @@
 
 use super::*;
 use soroban_sdk::{testutils::Address as _, Address, Env, Symbol, token};
+use crate::test::disable_waiting_period;
 
 // ---------------------------------------------------------------------------
 // Shared setup helpers (mirrors test.rs helpers; kept local to avoid coupling)
@@ -58,6 +59,7 @@ fn setup_security() -> (
     let empty_keys = soroban_sdk::vec![&env, soroban_sdk::BytesN::from_array(&env, &[7u8; 32])]; // placeholder admin key; unit tests never sign
     // quorum=1, testnet mode so multi-oracle consensus works
     client.initialize(&empty_keys, &1, &xlm_token, &1, &false, &oracle);
+    disable_waiting_period(&env, &contract_id);
 
     (env, client, contract_id, oracle, xlm_token, token_client, token_admin_client)
 }

@@ -32,7 +32,7 @@ export async function aggregateInternationalWeather(lat: number, lon: number): P
 }
 
 // Fetch real data from Open-Meteo (No API key required)
-async function fetchOpenMeteo(lat: number, lon: number): Promise<WeatherData> {
+export async function fetchOpenMeteo(lat: number, lon: number): Promise<WeatherData> {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m`;
     const response = await axios.get(url);
     const windSpeedKmh = response.data.current.wind_speed_10m;

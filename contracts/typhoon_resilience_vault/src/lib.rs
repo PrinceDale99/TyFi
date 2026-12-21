@@ -27,6 +27,10 @@ pub enum Error {
     CoverageCapExceeded = 15,
     ZkNotConfigured = 16,
     InvalidProof = 17,
+    RegionLockedOut = 18,        // subscribe rejected: region has an active storm alert
+    PolicyInWaitingPeriod = 19,  // claim rejected: consensus predates the policy's waiting period
+    AlertNotFound = 20,          // clear_storm_alert: no alert stored for the region
+    GuardianNotSet = 21,         // guardian action attempted before set_guardians
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,6 +38,25 @@ pub enum Error {
 pub struct AdminMultisig {
     pub keys: Vec<BytesN<32>>,
     pub threshold: u32,
+}
+
+/// Co-op guardian multisig. Separate from the admin multisig: it can only
+/// set/clear storm alerts and cancel held payouts, never move funds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GuardianMultisig {
+    pub keys: Vec<BytesN<32>>,
+    pub threshold: u32,
+}
+
+/// An active "approaching storm" lock-out for one region.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct StormAlert {
+    pub typhoon_id: Symbol,
+    pub set_at: u64,
+    pub expires_at: u64,
+    pub set_by: Address,
 }
 
 #[derive(Clone)]
@@ -70,6 +93,13 @@ pub enum DataKey {
     ZkVerifyingKey,                     // Groth16 VK for the weather_threshold circuit
     OracleZkKeyHash(Address),           // Poseidon(Ax, Ay) of the oracle's EdDSA signing key (U256)
     NoirVerifier,                       // UltraHonk verifier contract for the Noir weather circuit
+    // --- Month 2 / Week 1: approaching-storm lock-out (append-only) ---
+    StormAlert(Symbol),                 // region -> StormAlert (persistent)
+    WaitingPeriodSecs,                  // Policy waiting period in seconds (u64, instance); unset = 72h
+    PolicyActiveFrom(Address, Symbol, Symbol), // (farmer, farm_id, season) -> unix ts the policy becomes payout-eligible (u64)
+    ConsensusAt(Symbol, Symbol),        // (typhoon_id, region) -> unix ts consensus was reached (u64)
+    GuardianMultisig,                   // GuardianMultisig (instance)
+    GuardianNonce,                      // Monotonic nonce for guardian replay protection (u64, instance)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -112,6 +142,13 @@ const ZK_PUBLIC_INPUTS: u32 = 5;
 
 /// Maximum per-farmer outstanding loan principal as a fraction of pool (20% = 2000 bps)
 const MAX_FARMER_LOAN_BPS: i128 = 2_000;
+
+/// Default policy waiting period when `WaitingPeriodSecs` is unset: 72 hours.
+const DEFAULT_WAITING_PERIOD_SECS: u64 = 259_200;
+/// Upper bound the admin may set, so a typo cannot lock payouts out for good: 30 days.
+const MAX_WAITING_PERIOD_SECS: u64 = 2_592_000;
+/// A storm alert may be set at most 14 days ahead, so a stuck alert self-expires.
+const MAX_ALERT_DURATION_SECS: u64 = 1_209_600;
 
 pub fn bump_persistent(env: &Env, key: &DataKey) {
     env.storage().persistent().extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
@@ -225,6 +262,83 @@ pub fn require_multisig_auth(
     Ok(())
 }
 
+/// Require a valid guardian multisig authorization.
+///
+/// Signed message: `sha256( guardian_nonce_be_8 || fn_name || args )` where
+/// `args` is the XDR of the call's arguments, so unlike the admin multisig a
+/// guardian signature is bound to the exact call it approves (a signature for
+/// region X cannot be replayed for region Y).
+///
+/// Stricter than `require_multisig_auth`: a duplicate pubkey or a pubkey that
+/// is not a guardian is an error (`Unauthorized`), not silently skipped.
+/// Fewer than `threshold` signatures -> `InsufficientSignatures`.
+/// No guardians configured -> `GuardianNotSet`. The nonce advances on success.
+pub fn require_guardian_auth(
+    env: &Env,
+    fn_name: &[u8],
+    args: Bytes,
+    signatures: Vec<(BytesN<32>, BytesN<64>)>,
+) -> Result<(), Error> {
+    let guardians: GuardianMultisig = env
+        .storage()
+        .instance()
+        .get(&DataKey::GuardianMultisig)
+        .ok_or(Error::GuardianNotSet)?;
+
+    // Fail closed on a corrupt zero threshold.
+    if guardians.threshold == 0 {
+        return Err(Error::GuardianNotSet);
+    }
+
+    let nonce: u64 = get_guardian_nonce(env);
+    let mut msg = Bytes::from_slice(env, &nonce.to_be_bytes());
+    msg.append(&Bytes::from_slice(env, fn_name));
+    msg.append(&args);
+    let msg_hash: BytesN<32> = env.crypto().sha256(&msg).into();
+
+    let mut seen: Vec<BytesN<32>> = Vec::new(env);
+    for i in 0..signatures.len() {
+        let (pub_key, sig) = signatures.get(i).unwrap();
+        if seen.contains(&pub_key) || !guardians.keys.contains(&pub_key) {
+            return Err(Error::Unauthorized);
+        }
+        // ed25519_verify panics on a bad signature, aborting the transaction.
+        env.crypto().ed25519_verify(&pub_key, &msg_hash.clone().into(), &sig);
+        seen.push_back(pub_key);
+    }
+
+    if seen.len() < guardians.threshold {
+        return Err(Error::InsufficientSignatures);
+    }
+
+    env.storage().instance().set(&DataKey::GuardianNonce, &(nonce + 1));
+    Ok(())
+}
+
+/// Current guardian nonce; off-chain signers include it in the signed message.
+pub fn get_guardian_nonce(env: &Env) -> u64 {
+    env.storage().instance().get(&DataKey::GuardianNonce).unwrap_or(0u64)
+}
+
+/// Oracle authorisation shared by report submission and storm alerts.
+/// Mainnet accepts only the configured single oracle; testnet accepts any
+/// oracle flagged active via `set_oracle`.
+pub fn require_active_oracle(env: &Env, oracle: &Address) -> Result<(), Error> {
+    let is_mainnet: bool = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
+    if is_mainnet {
+        let single_oracle: Address = env.storage().instance().get(&DataKey::SingleOracle).ok_or(Error::NotInitialized)?;
+        if *oracle != single_oracle {
+            return Err(Error::Unauthorized);
+        }
+    } else {
+        let is_active: bool = env.storage().persistent().get(&DataKey::Oracle(oracle.clone())).unwrap_or(false);
+        if !is_active {
+            return Err(Error::Unauthorized);
+        }
+    }
+    Ok(())
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -312,6 +426,115 @@ impl TyphoonVault {
     /// which nonce to include in the message they sign.
     pub fn admin_nonce(env: Env) -> u64 {
         get_admin_nonce(&env)
+    }
+
+    // --- Guardian multisig ---
+
+    /// Set the guardian multisig (ADMIN multisig only).
+    ///
+    /// The admin signature is bound to the new keys and threshold: signers
+    /// sign `sha256( admin_nonce_be_8 || b"set_guardians" || sha256(xdr((keys, threshold))) )`,
+    /// so a captured signature cannot install different guardians.
+    pub fn set_guardians(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, keys: Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
+        let args_hash = env.crypto().sha256(&(keys.clone(), threshold).to_xdr(&env)).to_array();
+        let mut fn_name = [0u8; 13 + 32];
+        fn_name[..13].copy_from_slice(b"set_guardians");
+        fn_name[13..].copy_from_slice(&args_hash);
+        require_multisig_auth(&env, &fn_name, signatures)?;
+
+        validate_multisig(&keys, threshold)?;
+        // Duplicate keys would let one signer count once but inflate key-set size.
+        for i in 0..keys.len() {
+            for j in (i + 1)..keys.len() {
+                if keys.get(i).unwrap() == keys.get(j).unwrap() {
+                    return Err(Error::InvalidAmount);
+                }
+            }
+        }
+
+        env.storage().instance().set(&DataKey::GuardianMultisig, &GuardianMultisig { keys: keys.clone(), threshold });
+        env.events().publish((Symbol::new(&env, "guardians_set"),), (keys.len(), threshold));
+        Ok(())
+    }
+
+    pub fn get_guardians(env: Env) -> Option<GuardianMultisig> {
+        env.storage().instance().get(&DataKey::GuardianMultisig)
+    }
+
+    pub fn get_guardian_nonce(env: Env) -> u64 {
+        get_guardian_nonce(&env)
+    }
+
+    // --- Storm alerts (approaching-storm lock-out) ---
+
+    /// The active storm alert for a region, or None if there is none or it has
+    /// expired. Expired alerts are treated as absent everywhere.
+    pub fn get_storm_alert(env: Env, region: Symbol) -> Option<StormAlert> {
+        let alert: StormAlert = env.storage().persistent().get(&DataKey::StormAlert(region))?;
+        if alert.expires_at <= env.ledger().timestamp() {
+            return None;
+        }
+        Some(alert)
+    }
+
+    /// Oracle: raise a storm alert for a region. While it is active `subscribe`
+    /// rejects that region. `expires_at` must be in the future and at most 14
+    /// days ahead, so a forgotten alert cannot lock a region indefinitely.
+    /// Setting again overwrites (extends or shortens) the existing alert.
+    pub fn set_storm_alert(env: Env, oracle: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        oracle.require_auth();
+        require_active_oracle(&env, &oracle)?;
+        Self::store_storm_alert(&env, oracle, region, typhoon_id, expires_at)
+    }
+
+    /// Oracle: lift a region's storm alert. Fails with AlertNotFound when no
+    /// alert is stored; an expired-but-unremoved alert can still be cleared.
+    pub fn clear_storm_alert(env: Env, oracle: Address, region: Symbol) -> Result<(), Error> {
+        oracle.require_auth();
+        require_active_oracle(&env, &oracle)?;
+        Self::remove_storm_alert(&env, region)
+    }
+
+    /// Guardian backup: raise a storm alert. Needs the guardian threshold of
+    /// signatures over `sha256(guardian_nonce_be_8 || b"guardian_set_storm_alert"
+    /// || xdr((region, typhoon_id, expires_at)))`. Guardians hold no address, so
+    /// `set_by` records the vault contract itself. No effect on funds.
+    pub fn guardian_set_storm_alert(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        let args = (region.clone(), typhoon_id.clone(), expires_at).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_set_storm_alert", args, signatures)?;
+        let set_by = env.current_contract_address();
+        Self::store_storm_alert(&env, set_by, region, typhoon_id, expires_at)
+    }
+
+    /// Guardian backup: lift a storm alert. Signed message is
+    /// `sha256(guardian_nonce_be_8 || b"guardian_clear_storm_alert" || xdr((region,)))`.
+    pub fn guardian_clear_storm_alert(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, region: Symbol) -> Result<(), Error> {
+        let args = (region.clone(),).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_clear_storm_alert", args, signatures)?;
+        Self::remove_storm_alert(&env, region)
+    }
+
+    fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        let now = env.ledger().timestamp();
+        if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {
+            return Err(Error::InvalidAmount);
+        }
+        let key = DataKey::StormAlert(region.clone());
+        let alert = StormAlert { typhoon_id: typhoon_id.clone(), set_at: now, expires_at, set_by };
+        env.storage().persistent().set(&key, &alert);
+        bump_persistent(env, &key);
+        env.events().publish((Symbol::new(env, "storm_alert_set"), region), (typhoon_id, expires_at));
+        Ok(())
+    }
+
+    fn remove_storm_alert(env: &Env, region: Symbol) -> Result<(), Error> {
+        let key = DataKey::StormAlert(region.clone());
+        if !env.storage().persistent().has(&key) {
+            return Err(Error::AlertNotFound);
+        }
+        env.storage().persistent().remove(&key);
+        env.events().publish((Symbol::new(env, "storm_alert_cleared"), region), ());
+        Ok(())
     }
 
     // --- Governance & Admin Functions ---
@@ -434,6 +657,23 @@ impl TyphoonVault {
         env.storage().persistent().set(&DataKey::Verified(farmer.clone()), &is_verified);
         log!(&env, "Farmer verification status set", farmer, is_verified);
         Ok(())
+    }
+
+    /// Set how long after purchase a policy stays ineligible for payouts
+    /// (admin multisig). 0 disables the wait (tests); capped at 30 days.
+    pub fn set_waiting_period(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
+        require_multisig_auth(&env, b"set_waiting_period", signatures)?;
+        if secs > MAX_WAITING_PERIOD_SECS {
+            return Err(Error::InvalidAmount);
+        }
+        env.storage().instance().set(&DataKey::WaitingPeriodSecs, &secs);
+        env.events().publish((Symbol::new(&env, "waiting_period_set"),), secs);
+        Ok(())
+    }
+
+    /// Current waiting period in seconds (72 h when never set).
+    pub fn get_waiting_period(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::WaitingPeriodSecs).unwrap_or(DEFAULT_WAITING_PERIOD_SECS)
     }
 
     /// Set the consensus quorum threshold
@@ -867,6 +1107,14 @@ impl TyphoonVault {
             return Err(Error::NotVerified);
         }
 
+        // --- Approaching-storm lock-out ---
+        // Checked before any token transfer or storage write, so a rejected
+        // subscription moves no funds and does not consume the (farm_id,
+        // season) key. Expired alerts are ignored by get_storm_alert.
+        if Self::get_storm_alert(env.clone(), region.clone()).is_some() {
+            return Err(Error::RegionLockedOut);
+        }
+
         // --- Security Fix B: Policy re-subscription guard ---
         // A (farm_id, season) key is permanently consumed after first use.
         // Even a deactivated (paid-out) policy cannot be re-subscribed — the
@@ -937,6 +1185,14 @@ impl TyphoonVault {
             100,
             6_307_200
         );
+
+        // Payouts only count for consensus reached at or after this time. Stored
+        // separately from Policy so existing policies keep decoding.
+        let waiting = Self::get_waiting_period(env.clone());
+        let active_from = env.ledger().timestamp().saturating_add(waiting);
+        let active_key = DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone());
+        env.storage().persistent().set(&active_key, &active_from);
+        env.storage().persistent().extend_ttl(&active_key, 100, 6_307_200);
 
         // Add farm to farmer's list
         let mut farms: Vec<Symbol> = env.storage().persistent().get(&DataKey::FarmList(farmer.clone())).unwrap_or(Vec::new(&env));
@@ -1075,18 +1331,16 @@ impl TyphoonVault {
             return Err(Error::AlreadyInitialized);
         }
 
+        require_active_oracle(env, oracle)?;
+
         let is_mainnet = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
 
         if is_mainnet {
-            // Mainnet: Validate single authorized oracle
-            let single_oracle: Address = env.storage().instance().get(&DataKey::SingleOracle).ok_or(Error::NotInitialized)?;
-            if *oracle != single_oracle {
-                return Err(Error::Unauthorized);
-            }
-
             // Single authorized oracle immediately establishes absolute consensus
             env.storage().persistent().set(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), region.clone()), &damage_percentage);
             env.storage().persistent().set(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone()), &true);
+            env.storage().persistent().set(&DataKey::ConsensusAt(typhoon_id.clone(), region.clone()), &env.ledger().timestamp());
+            bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
             env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
             bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
 
@@ -1096,11 +1350,6 @@ impl TyphoonVault {
             );
         } else {
             // Testnet Sandbox: Multi-oracle quorum consensus
-            let is_active = env.storage().persistent().get(&DataKey::Oracle(oracle.clone())).unwrap_or(false);
-            if !is_active {
-                return Err(Error::Unauthorized);
-            }
-
             env.storage().persistent().set(&DataKey::Report(typhoon_id.clone(), region.clone(), oracle.clone()), &damage_percentage);
 
             let mut reported: Vec<Address> = env.storage().persistent().get(&DataKey::ReportedOracles(typhoon_id.clone(), region.clone())).unwrap_or(Vec::new(env));
@@ -1135,6 +1384,8 @@ impl TyphoonVault {
 
                 env.storage().persistent().set(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), region.clone()), &avg_damage);
                 env.storage().persistent().set(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone()), &true);
+                env.storage().persistent().set(&DataKey::ConsensusAt(typhoon_id.clone(), region.clone()), &env.ledger().timestamp());
+                bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
                 env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
                 bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
 
@@ -1160,6 +1411,18 @@ impl TyphoonVault {
         let consensus_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), policy.region.clone())).unwrap_or(false);
         if !consensus_reached {
             return Err(Error::NoConsensus);
+        }
+
+        // Waiting period: cover bought after the storm formed must not pay out.
+        // If either timestamp is missing the policy or the consensus predates
+        // this feature (written before the upgrade), so there is nothing to
+        // compare and the claim is allowed, as it was before.
+        let active_from: Option<u64> = env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone()));
+        let consensus_at: Option<u64> = env.storage().persistent().get(&DataKey::ConsensusAt(typhoon_id.clone(), policy.region.clone()));
+        if let (Some(active_from), Some(consensus_at)) = (active_from, consensus_at) {
+            if consensus_at < active_from {
+                return Err(Error::PolicyInWaitingPeriod);
+            }
         }
 
         let damage_percentage: u32 = env.storage().persistent().get(&DataKey::ConsensusDamagePercentage(typhoon_id.clone(), policy.region.clone())).unwrap_or(0);
@@ -1223,6 +1486,12 @@ impl TyphoonVault {
     }
 
     // --- Getters ---
+
+    /// When a policy becomes payout-eligible (unix seconds). None for policies
+    /// bought before the waiting period existed.
+    pub fn get_policy_active_from(env: Env, farmer: Address, farm_id: Symbol, season: Symbol) -> Option<u64> {
+        env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer, farm_id, season))
+    }
 
     /// Get all farms registered for a farmer
     pub fn get_farmer_farms(env: Env, farmer: Address) -> Vec<Symbol> {
@@ -1297,3 +1566,9 @@ mod test_zk;
 
 #[cfg(test)]
 mod test_noir;
+
+#[cfg(test)]
+mod test_guardian;
+
+#[cfg(test)]
+mod test_lockout;

@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node -r ts-node/register/transpile-only --test \"passkey/**/*.test.ts\" \"zk/**/*.test.ts\"",
+    "test": "node -r ts-node/register/transpile-only --test \"passkey/**/*.test.ts\" \"zk/**/*.test.ts\" \"oracles/**/*.test.ts\"",
     "dev": "ts-node server.ts",
     "start": "node --max-old-space-size=384 -r ts-node/register/transpile-only server.ts",
     "listener": "ts-node --transpile-only listener.ts",
+    "storm-alerts": "ts-node --transpile-only oracles/stormAlerts.ts",
     "build": "tsc || exit 0"
   },
   "keywords": [],
@@ -41,6 +42,7 @@
     "firebase-functions": "^7.2.5",
     "form-data": "^4.0.6",
     "jsonwebtoken": "^9.0.3",
+    "pdf-parse": "^1.1.1",
     "pdfkit": "^0.18.0",
     "posthog-node": "^5.55.2",
     "qrcode": "^1.5.4",
