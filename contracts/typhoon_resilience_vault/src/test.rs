@@ -5,6 +5,16 @@ use soroban_sdk::{testutils::Address as _, Address, Env, Symbol, token};
 // Setup helpers
 // ---------------------------------------------------------------------------
 
+/// Sets the policy waiting period to 0 directly in storage (bypassing the
+/// admin multisig). The pre-existing tests subscribe and settle in the same
+/// ledger second, so they run with no waiting period; the waiting-period
+/// behaviour itself is covered in test_lockout.rs.
+pub(crate) fn disable_waiting_period(env: &Env, contract_id: &Address) {
+    env.as_contract(contract_id, || {
+        env.storage().instance().set(&DataKey::WaitingPeriodSecs, &0u64);
+    });
+}
+
 /// Creates a minimal test environment with the vault initialized.
 ///
 /// Admin keys and threshold are irrelevant for these unit tests because we
@@ -29,6 +39,7 @@ fn setup() -> (Env, TyphoonVaultClient<'static>, Address, Address, Address, toke
     // quorum=1: a single oracle report is enough for these business-logic tests.
     let empty_keys = soroban_sdk::vec![&env, soroban_sdk::BytesN::from_array(&env, &[7u8; 32])]; // placeholder admin key; unit tests never sign
     client.initialize(&empty_keys, &1, &xlm_token, &1, &false, &oracle);
+    disable_waiting_period(&env, &contract_id);
 
     (env, client, contract_id, oracle, xlm_token, token_client, token_admin_client)
 }
@@ -84,6 +95,7 @@ fn test_successful_payout_with_subsidy() {
     // quorum=2: two distinct oracle reports needed before consensus is reached.
     let empty_keys = soroban_sdk::vec![&env, soroban_sdk::BytesN::from_array(&env, &[7u8; 32])]; // placeholder admin key; unit tests never sign
     client.initialize(&empty_keys, &1, &xlm_token, &2, &false, &oracle);
+    disable_waiting_period(&env, &contract_id);
 
     env.mock_all_auths();
 
@@ -326,6 +338,7 @@ fn test_mainnet_mode_strict_threshold() {
     // Initialize with is_mainnet_mode = true and oracle as the single oracle
     let empty_keys = soroban_sdk::vec![&env, soroban_sdk::BytesN::from_array(&env, &[7u8; 32])]; // placeholder admin key; unit tests never sign
     client.initialize(&empty_keys, &1, &xlm_token, &1, &true, &oracle);
+    disable_waiting_period(&env, &contract_id);
 
     env.mock_all_auths();
 
