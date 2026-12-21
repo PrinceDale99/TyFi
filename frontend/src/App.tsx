@@ -75,6 +75,7 @@ import { fetchWeather } from './services/weatherService';
 import type { WeatherData, FarmData, Claim } from "./types";
 import { describeVaultError, formatManila, lockoutMessage } from './lib/stormLockout';
 import { useStormAlert } from './hooks/useStormAlert';
+import { xlmToStroops } from './lib/stroops';
 import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpBalance, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
@@ -1338,7 +1339,7 @@ function App() {
           walletAddress,
           newFarm.id, // claim_payout looks the policy up by farm.id
           profileForm.region,
-          newFarm.totalCropValue,
+          xlmToStroops(newFarm.totalCropValue), // the vault takes the premium in stroops (7 decimals)
           'Wet Season 2026',
           network
         );
