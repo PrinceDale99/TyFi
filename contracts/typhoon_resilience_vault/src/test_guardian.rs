@@ -195,3 +195,138 @@ fn set_guardians_can_replace_existing_guardians() {
     client.set_guardians(&sigs, &second, &2);
     assert_eq!(client.get_guardians().unwrap().keys, second);
 }
+
+// --- require_guardian_auth ------------------------------------------------
+
+#[test]
+fn guardian_auth_fails_when_guardians_not_set() {
+    let env = Env::default();
+    let (_client, id, _) = vault(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"guardian_set_storm_alert", &args, &[&Key::new(11), &Key::new(12)]);
+    assert_eq!(call_helper(&env, &id, b"guardian_set_storm_alert", args, sigs), Err(Error::GuardianNotSet));
+}
+
+#[test]
+fn guardian_auth_accepts_two_of_three_and_advances_nonce() {
+    let env = Env::default();
+    let (client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"guardian_set_storm_alert", &args, &[&g[0], &g[2]]);
+    assert_eq!(call_helper(&env, &id, b"guardian_set_storm_alert", args, sigs), Ok(()));
+    assert_eq!(client.get_guardian_nonce(), 1);
+}
+
+#[test]
+fn guardian_auth_accepts_extra_valid_signatures() {
+    let env = Env::default();
+    let (_client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0], &g[1], &g[2]]);
+    assert_eq!(call_helper(&env, &id, b"f", args, sigs), Ok(()));
+}
+
+#[test]
+fn guardian_auth_one_signature_is_not_enough_and_nonce_stays() {
+    let env = Env::default();
+    let (client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0]]);
+    assert_eq!(call_helper(&env, &id, b"f", args, sigs), Err(Error::InsufficientSignatures));
+    assert_eq!(client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn guardian_auth_empty_signature_list_fails() {
+    let env = Env::default();
+    let (_client, id, _g) = vault_with_guardians(&env);
+    assert_eq!(
+        call_helper(&env, &id, b"f", args_for(&env, "REGION_X"), Vec::new(&env)),
+        Err(Error::InsufficientSignatures)
+    );
+}
+
+#[test]
+fn guardian_auth_rejects_duplicate_signer() {
+    // One guardian signing twice must not satisfy a 2-of-3 threshold.
+    let env = Env::default();
+    let (client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0], &g[0]]);
+    assert_eq!(call_helper(&env, &id, b"f", args, sigs), Err(Error::Unauthorized));
+    assert_eq!(client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn guardian_auth_rejects_key_outside_guardian_set() {
+    let env = Env::default();
+    let (_client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let outsider = Key::new(99);
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0], &outsider]);
+    assert_eq!(call_helper(&env, &id, b"f", args, sigs), Err(Error::Unauthorized));
+}
+
+#[test]
+fn guardian_auth_rejects_admin_keys() {
+    let env = Env::default();
+    let (_client, id, _g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&Key::new(1), &Key::new(2)]);
+    assert_eq!(call_helper(&env, &id, b"f", args, sigs), Err(Error::Unauthorized));
+}
+
+#[test]
+#[should_panic]
+fn guardian_auth_signature_for_region_x_cannot_be_replayed_for_region_y() {
+    let env = Env::default();
+    let (_client, id, g) = vault_with_guardians(&env);
+    let signed_for = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &signed_for, &[&g[0], &g[1]]);
+    let _ = call_helper(&env, &id, b"f", args_for(&env, "REGION_Y"), sigs);
+}
+
+#[test]
+#[should_panic]
+fn guardian_auth_signature_for_one_function_cannot_be_used_for_another() {
+    let env = Env::default();
+    let (_client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"guardian_set_storm_alert", &args, &[&g[0], &g[1]]);
+    let _ = call_helper(&env, &id, b"guardian_clear_storm_alert", args, sigs);
+}
+
+#[test]
+#[should_panic]
+fn guardian_auth_signatures_cannot_be_reused() {
+    let env = Env::default();
+    let (_client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0], &g[1]]);
+    assert_eq!(call_helper(&env, &id, b"f", args.clone(), sigs.clone()), Ok(()));
+    // Nonce is now 1; the same signatures were made over nonce 0.
+    let _ = call_helper(&env, &id, b"f", args, sigs);
+}
+
+#[test]
+fn guardian_auth_works_again_with_the_next_nonce() {
+    let env = Env::default();
+    let (client, id, g) = vault_with_guardians(&env);
+    let args = args_for(&env, "REGION_X");
+    for n in 0..3u64 {
+        let sigs = guardian_sigs(&env, n, b"f", &args, &[&g[1], &g[2]]);
+        assert_eq!(call_helper(&env, &id, b"f", args.clone(), sigs), Ok(()));
+    }
+    assert_eq!(client.get_guardian_nonce(), 3);
+}
+
+#[test]
+fn guardian_nonce_is_independent_of_admin_nonce() {
+    let env = Env::default();
+    let (client, id, g) = vault_with_guardians(&env);
+    let admin_nonce_before = client.admin_nonce();
+    let args = args_for(&env, "REGION_X");
+    let sigs = guardian_sigs(&env, 0, b"f", &args, &[&g[0], &g[1]]);
+    call_helper(&env, &id, b"f", args, sigs).unwrap();
+    assert_eq!(client.admin_nonce(), admin_nonce_before);
+}
