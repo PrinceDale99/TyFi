@@ -465,6 +465,18 @@ impl TyphoonVault {
         get_guardian_nonce(&env)
     }
 
+    // --- Storm alerts (approaching-storm lock-out) ---
+
+    /// The active storm alert for a region, or None if there is none or it has
+    /// expired. Expired alerts are treated as absent everywhere.
+    pub fn get_storm_alert(env: Env, region: Symbol) -> Option<StormAlert> {
+        let alert: StormAlert = env.storage().persistent().get(&DataKey::StormAlert(region))?;
+        if alert.expires_at <= env.ledger().timestamp() {
+            return None;
+        }
+        Some(alert)
+    }
+
     // --- Governance & Admin Functions ---
 
     /// Replace the admin key set and threshold.
