@@ -73,7 +73,8 @@ import UnifiedCopilot from './components/UnifiedCopilot';
 import LedgerStream from './components/LedgerStream';
 import { fetchWeather } from './services/weatherService';
 import type { WeatherData, FarmData, Claim } from "./types";
-import { describeVaultError } from './lib/stormLockout';
+import { describeVaultError, formatManila, lockoutMessage } from './lib/stormLockout';
+import { useStormAlert } from './hooks/useStormAlert';
 import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpBalance, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
@@ -409,6 +410,10 @@ function App() {
     uploadedValidId: '',
     isSeekingAssistance: false
   });
+
+  // While PAGASA has a wind signal over the farmer's region the vault rejects
+  // new policies there (#18). Re-read every minute while the modal is open.
+  const { alert: stormAlert } = useStormAlert(profileForm.region, network, isAddFarmModalOpen);
 
   const [newFarmForm, setNewFarmForm] = useState({
     farmName: '',
@@ -3961,6 +3966,22 @@ function App() {
                 </div>
               </div>
 
+              {stormAlert && (
+                <div
+                  role="alert"
+                  data-testid="storm-lockout"
+                  className="flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200"
+                >
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-bold break-words">{lockoutMessage(profileForm.region)}</p>
+                    <p className="mt-0.5 text-amber-200/70">
+                      You can insure this farm again once PAGASA lifts the wind signal (the pause ends by {formatManila(stormAlert.expiresAt)} at the latest). This page checks every minute.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="flex gap-3 pt-2 border-t border-white/5">
                 <button
@@ -3972,14 +3993,14 @@ function App() {
                 </button>
                 <button
                   type="submit"
-                  disabled={!modalUploadedLandDoc || !newFarmForm.farmName}
+                  disabled={!modalUploadedLandDoc || !newFarmForm.farmName || !!stormAlert}
                   className={`flex-1 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     isMainnet 
                       ? 'bg-emerald-500 hover:bg-emerald-400 shadow-emerald-500/20' 
                       : 'bg-sky-500 hover:bg-sky-400 shadow-sky-500/20'
                   }`}
                 >
-                  {!modalUploadedLandDoc ? 'Upload Land Document' : 'Insure Farm'}
+                  {stormAlert ? 'Cover paused' : !modalUploadedLandDoc ? 'Upload Land Document' : 'Insure Farm'}
                 </button>
               </div>
             </form>
