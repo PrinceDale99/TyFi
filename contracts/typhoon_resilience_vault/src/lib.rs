@@ -1186,6 +1186,14 @@ impl TyphoonVault {
             6_307_200
         );
 
+        // Payouts only count for consensus reached at or after this time. Stored
+        // separately from Policy so existing policies keep decoding.
+        let waiting = Self::get_waiting_period(env.clone());
+        let active_from = env.ledger().timestamp().saturating_add(waiting);
+        let active_key = DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone());
+        env.storage().persistent().set(&active_key, &active_from);
+        env.storage().persistent().extend_ttl(&active_key, 100, 6_307_200);
+
         // Add farm to farmer's list
         let mut farms: Vec<Symbol> = env.storage().persistent().get(&DataKey::FarmList(farmer.clone())).unwrap_or(Vec::new(&env));
         let mut exists = false;
@@ -1466,6 +1474,12 @@ impl TyphoonVault {
     }
 
     // --- Getters ---
+
+    /// When a policy becomes payout-eligible (unix seconds). None for policies
+    /// bought before the waiting period existed.
+    pub fn get_policy_active_from(env: Env, farmer: Address, farm_id: Symbol, season: Symbol) -> Option<u64> {
+        env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer, farm_id, season))
+    }
 
     /// Get all farms registered for a farmer
     pub fn get_farmer_farms(env: Env, farmer: Address) -> Vec<Symbol> {
