@@ -93,6 +93,13 @@ pub enum DataKey {
     ZkVerifyingKey,                     // Groth16 VK for the weather_threshold circuit
     OracleZkKeyHash(Address),           // Poseidon(Ax, Ay) of the oracle's EdDSA signing key (U256)
     NoirVerifier,                       // UltraHonk verifier contract for the Noir weather circuit
+    // --- Month 2 / Week 1: approaching-storm lock-out (append-only) ---
+    StormAlert(Symbol),                 // region -> StormAlert (persistent)
+    WaitingPeriodSecs,                  // Policy waiting period in seconds (u64, instance); unset = 72h
+    PolicyActiveFrom(Address, Symbol, Symbol), // (farmer, farm_id, season) -> unix ts the policy becomes payout-eligible (u64)
+    ConsensusAt(Symbol, Symbol),        // (typhoon_id, region) -> unix ts consensus was reached (u64)
+    GuardianMultisig,                   // GuardianMultisig (instance)
+    GuardianNonce,                      // Monotonic nonce for guardian replay protection (u64, instance)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
