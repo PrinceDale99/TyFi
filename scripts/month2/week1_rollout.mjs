@@ -2,7 +2,8 @@
 // TESTNET ONLY. Every stage sends transactions, so run them one at a time:
 //
 //   node scripts/month2/week1_rollout.mjs status        read-only, sends nothing
-//   node scripts/month2/week1_rollout.mjs upgrade       upload + upgrade the vault wasm
+//   node scripts/month2/week1_rollout.mjs upgrade       upload + upgrade the vault wasm, then run postcheck
+//   node scripts/month2/week1_rollout.mjs postcheck     read-only: Month 1 policies still decode, defaults hold
 //   node scripts/month2/week1_rollout.mjs guardians     set_guardians (2-of-3 test keys)
 //   node scripts/month2/week1_rollout.mjs waiting       set_waiting_period 600 s
 //   node scripts/month2/week1_rollout.mjs verify        verify_farmer for the demo farmers
@@ -32,9 +33,11 @@ const GUARDIAN_REGION = 'Bicol_Region'; //       separate region so the guardian
 const SEASON = 'Wet_Season_2026';
 const WAITING_SECS = 600;
 const PREMIUM_STROOPS = '200000000'; //          20 XLM, as in week 4
-const PREVIOUS_WASM_HASH = '86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b';
+const ROLLBACK_WASM_HASH = '86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b'; // live code before this week
+// Month 1 policies (week 4 co-op wallet) that must keep decoding after the upgrade.
+const MONTH1_POLICIES = { farmer: 'CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5', farmIds: ['TYFI_COOP_FARM_01', 'TYFI_COOP_FARM_02'], season: 'Wet_Season_2026' };
 
-const log = new TxLog(OUT, { network: 'testnet', vault: VAULT, region: REGION, previousWasmHash: PREVIOUS_WASM_HASH, steps: [] });
+const log = new TxLog(OUT, { network: 'testnet', vault: VAULT, region: REGION, rollback_wasm_hash: ROLLBACK_WASM_HASH, steps: [] });
 const unq = (s) => s.replace(/"/g, '');
 const farmId = (i) => `W1_FARM_${i + 1}`;
 const sendVault = (step, actor, fn, args, extra = {}) => {
@@ -63,6 +66,23 @@ function trySubscribe(identity, i, region = REGION) {
   return { ok: false, code: code ? Number(code) : null, message: res.stderr.trim().split('\n').slice(0, 3).join(' | ') };
 }
 
+const readMonth1Policies = () =>
+  Object.fromEntries(MONTH1_POLICIES.farmIds.map((f) => [f, view(VAULT, 'get_farm_policy', ['--farmer', MONTH1_POLICIES.farmer, '--farm_id', f, '--season', MONTH1_POLICIES.season])]));
+
+/** Read-only post-upgrade checks. Returns the results and whether every expectation held. */
+function postUpgradeChecks() {
+  const before = log.data.preUpgradePolicies ?? {};
+  const after = readMonth1Policies();
+  const results = {
+    month1Policies: Object.fromEntries(Object.keys(after).map((f) => [f, { decodes: after[f].startsWith('{'), unchanged: before[f] === after[f], value: after[f] }])),
+    waitingPeriodSecs: unq(view(VAULT, 'get_waiting_period')),
+    stormAlert: alertOf(),
+    guardians: view(VAULT, 'get_guardians'),
+  };
+  results.ok = Object.values(results.month1Policies).every((p) => p.decodes && p.unchanged) && results.waitingPeriodSecs === '259200' && results.stormAlert === 'null' && results.guardians === 'null';
+  return results;
+}
+
 const alertOf = (region = REGION) => view(VAULT, 'get_storm_alert', ['--region', region]);
 
 const stages = {
@@ -84,12 +104,26 @@ const stages = {
     log.data.wasmHash = wasmHash;
     log.data.wasmSizeBytes = fs.statSync(WASM).size;
     log.save();
+    if (!log.data.preUpgradePolicies) {
+      log.data.preUpgradePolicies = readMonth1Policies(); // baseline, read before anything is sent
+      log.save();
+    }
     if (!log.has('upload_wasm')) {
       log.record('upload_wasm', { hash: sendCli(ID.deployer, ['contract', 'upload', '--wasm', WASM, '--source', ID.deployer, ...NET]), actor: ID.deployer, wasmHash });
     }
     if (!log.has('upgrade_vault')) {
-      sendVault('upgrade_vault', ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', wasmHash], { wasmHash, previousWasmHash: PREVIOUS_WASM_HASH });
+      sendVault('upgrade_vault', ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', wasmHash], { wasmHash, rollbackWasmHash: ROLLBACK_WASM_HASH });
     }
+    stages.postcheck();
+  },
+
+  postcheck() {
+    const r = postUpgradeChecks();
+    log.data.postUpgradeChecks = { ...r, at: new Date().toISOString() };
+    log.save();
+    console.log(JSON.stringify(r, null, 2));
+    if (!r.ok) throw new Error(`POST-UPGRADE CHECK FAILED. Roll back by calling upgrade with ${ROLLBACK_WASM_HASH}.`);
+    console.log('post-upgrade checks: all passed');
   },
 
   guardians() {
