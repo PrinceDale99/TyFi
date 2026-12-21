@@ -949,5 +949,12 @@ if (require.main === module) {
       const { startEventListeners } = require('./listener') as typeof import('./listener');
       startEventListeners();
     }
+
+    // Storm-alert oracle: sets/clears vault lock-outs from PAGASA bulletins on a
+    // timer. Opt-in, and started here so it never runs inside a request handler.
+    if (process.env.STORM_ALERTS_ENABLED === '1') {
+      const { startStormAlertSchedule } = require('./oracles/stormAlerts') as typeof import('./oracles/stormAlerts');
+      startStormAlertSchedule();
+    }
   });
 }
