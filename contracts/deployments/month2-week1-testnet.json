@@ -1,0 +1,50 @@
+{
+  "network": "testnet",
+  "vault": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
+  "region": "Eastern_Visayas",
+  "rollback_wasm_hash": "86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b",
+  "steps": [
+    {
+      "step": "upload_wasm",
+      "actor": "deployer",
+      "txHash": "440f3147781a7f528aa892fe4e5bf8c740fe84fa6c9b56297ae77e5cb4a25543",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/440f3147781a7f528aa892fe4e5bf8c740fe84fa6c9b56297ae77e5cb4a25543",
+      "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "at": "2026-12-21T10:15:44.125Z"
+    },
+    {
+      "step": "upgrade_vault",
+      "actor": "deployer",
+      "txHash": "1cafa1ca2b01d6080a6555d57094c13856f68ee032599ed6ec74bdbd82346c96",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1cafa1ca2b01d6080a6555d57094c13856f68ee032599ed6ec74bdbd82346c96",
+      "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "rollbackWasmHash": "86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b",
+      "at": "2026-12-21T10:15:52.631Z"
+    }
+  ],
+  "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+  "wasmSizeBytes": 47698,
+  "preUpgradePolicies": {
+    "TYFI_COOP_FARM_01": "{\"farm_id\":\"TYFI_COOP_FARM_01\",\"is_active\":false,\"payout_amount\":\"2000000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}",
+    "TYFI_COOP_FARM_02": "{\"farm_id\":\"TYFI_COOP_FARM_02\",\"is_active\":false,\"payout_amount\":\"2500000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+  },
+  "postUpgradeChecks": {
+    "month1Policies": {
+      "TYFI_COOP_FARM_01": {
+        "decodes": true,
+        "unchanged": true,
+        "value": "{\"farm_id\":\"TYFI_COOP_FARM_01\",\"is_active\":false,\"payout_amount\":\"2000000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+      },
+      "TYFI_COOP_FARM_02": {
+        "decodes": true,
+        "unchanged": true,
+        "value": "{\"farm_id\":\"TYFI_COOP_FARM_02\",\"is_active\":false,\"payout_amount\":\"2500000000\",\"premium\":\"200000000\",\"region\":\"Eastern_Visayas\",\"season\":\"Wet_Season_2026\"}"
+      }
+    },
+    "waitingPeriodSecs": "259200",
+    "stormAlert": "null",
+    "guardians": "null",
+    "ok": true,
+    "at": "2026-12-21T10:15:55.847Z"
+  }
+}
