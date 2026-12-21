@@ -40,6 +40,25 @@ pub struct AdminMultisig {
     pub threshold: u32,
 }
 
+/// Co-op guardian multisig. Separate from the admin multisig: it can only
+/// set/clear storm alerts and cancel held payouts, never move funds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GuardianMultisig {
+    pub keys: Vec<BytesN<32>>,
+    pub threshold: u32,
+}
+
+/// An active "approaching storm" lock-out for one region.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct StormAlert {
+    pub typhoon_id: Symbol,
+    pub set_at: u64,
+    pub expires_at: u64,
+    pub set_by: Address,
+}
+
 #[derive(Clone)]
 #[contracttype]
 pub enum DataKey {
