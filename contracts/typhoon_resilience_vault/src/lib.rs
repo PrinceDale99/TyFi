@@ -27,6 +27,10 @@ pub enum Error {
     CoverageCapExceeded = 15,
     ZkNotConfigured = 16,
     InvalidProof = 17,
+    RegionLockedOut = 18,        // subscribe rejected: region has an active storm alert
+    PolicyInWaitingPeriod = 19,  // claim rejected: consensus predates the policy's waiting period
+    AlertNotFound = 20,          // clear_storm_alert: no alert stored for the region
+    GuardianNotSet = 21,         // guardian action attempted before set_guardians
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
