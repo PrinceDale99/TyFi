@@ -143,6 +143,13 @@ const ZK_PUBLIC_INPUTS: u32 = 5;
 /// Maximum per-farmer outstanding loan principal as a fraction of pool (20% = 2000 bps)
 const MAX_FARMER_LOAN_BPS: i128 = 2_000;
 
+/// Default policy waiting period when `WaitingPeriodSecs` is unset: 72 hours.
+const DEFAULT_WAITING_PERIOD_SECS: u64 = 259_200;
+/// Upper bound the admin may set, so a typo cannot lock payouts out for good: 30 days.
+const MAX_WAITING_PERIOD_SECS: u64 = 2_592_000;
+/// A storm alert may be set at most 14 days ahead, so a stuck alert self-expires.
+const MAX_ALERT_DURATION_SECS: u64 = 1_209_600;
+
 pub fn bump_persistent(env: &Env, key: &DataKey) {
     env.storage().persistent().extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
 }
