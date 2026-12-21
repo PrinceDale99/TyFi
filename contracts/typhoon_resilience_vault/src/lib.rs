@@ -495,6 +495,25 @@ impl TyphoonVault {
         Self::remove_storm_alert(&env, region)
     }
 
+    /// Guardian backup: raise a storm alert. Needs the guardian threshold of
+    /// signatures over `sha256(guardian_nonce_be_8 || b"guardian_set_storm_alert"
+    /// || xdr((region, typhoon_id, expires_at)))`. Guardians hold no address, so
+    /// `set_by` records the vault contract itself. No effect on funds.
+    pub fn guardian_set_storm_alert(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        let args = (region.clone(), typhoon_id.clone(), expires_at).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_set_storm_alert", args, signatures)?;
+        let set_by = env.current_contract_address();
+        Self::store_storm_alert(&env, set_by, region, typhoon_id, expires_at)
+    }
+
+    /// Guardian backup: lift a storm alert. Signed message is
+    /// `sha256(guardian_nonce_be_8 || b"guardian_clear_storm_alert" || xdr((region,)))`.
+    pub fn guardian_clear_storm_alert(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, region: Symbol) -> Result<(), Error> {
+        let args = (region.clone(),).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_clear_storm_alert", args, signatures)?;
+        Self::remove_storm_alert(&env, region)
+    }
+
     fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
         let now = env.ledger().timestamp();
         if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {
