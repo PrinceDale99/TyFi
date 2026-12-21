@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   FARMER_IDS, GUARDIAN_IDS, ID, NET, TxLog, VAULT, addressOf, adminSignaturesFor, adminSignaturesSetGuardians,
-  guardianSignatures, invoke, latestTx, rawPublicKey, root, secretOf, sendCli, stellar, symbolScVal, tupleXdr, u64ScVal, view,
+  guardianSignatures, invokeVault, latestTx, rawPublicKey, root, secretOf, stellar, uploadWasm, symbolScVal, tupleXdr, u64ScVal, view,
 } from './lib.mjs';
 
 const BUILT_WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
@@ -41,7 +41,7 @@ const log = new TxLog(OUT, { network: 'testnet', vault: VAULT, region: REGION, r
 const unq = (s) => s.replace(/"/g, '');
 const farmId = (i) => `W1_FARM_${i + 1}`;
 const sendVault = (step, actor, fn, args, extra = {}) => {
-  const r = invoke(VAULT, actor, fn, args);
+  const r = invokeVault(actor, fn, args);
   log.record(step, { hash: r.hash, actor, ...extra });
   return r;
 };
@@ -109,7 +109,7 @@ const stages = {
       log.save();
     }
     if (!log.has('upload_wasm')) {
-      log.record('upload_wasm', { hash: sendCli(ID.deployer, ['contract', 'upload', '--wasm', WASM, '--source', ID.deployer, ...NET]), actor: ID.deployer, wasmHash });
+      log.record('upload_wasm', { hash: uploadWasm(ID.deployer, WASM), actor: ID.deployer, wasmHash });
     }
     if (!log.has('upgrade_vault')) {
       sendVault('upgrade_vault', ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', wasmHash], { wasmHash, rollbackWasmHash: ROLLBACK_WASM_HASH });

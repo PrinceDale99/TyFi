@@ -3,7 +3,8 @@
 // in the Stellar CLI keystore; nothing here reads or writes a key file.
 import crypto from 'node:crypto';
 import { Keypair, xdr, nativeToScVal } from '@stellar/stellar-sdk';
-import { ID, VAULT, secretOf, view } from '../week4/lib.mjs';
+import { spawnSync } from 'node:child_process';
+import { ID, NET, VAULT, addressOf, latestTx, secretOf, view } from '../week4/lib.mjs';
 
 export * from '../week4/lib.mjs';
 
@@ -50,4 +51,28 @@ export function guardianSignatures(identities, fnName, argsXdr) {
   const nonce = BigInt(unquote(view(VAULT, 'get_guardian_nonce')));
   const digest = sha256(u64be(nonce), Buffer.from(fnName), argsXdr);
   return JSON.stringify(identities.map((id) => pair(id, digest)));
+}
+
+/**
+ * The `deployer` account's master key was rotated out after a leak (weight 0);
+ * its signer is now the `deployer-v2` key. Transactions whose source is
+ * `deployer` therefore use --source-account <G...> --sign-with-key deployer-v2.
+ * Any other source is passed through as a normal CLI identity.
+ */
+export const DEPLOYER_SIGNER = process.env.DEPLOYER_SIGNER || 'deployer-v2';
+const sourceArgs = (identity) =>
+  identity === ID.deployer ? ['--source-account', addressOf(identity), '--sign-with-key', DEPLOYER_SIGNER] : ['--source', identity];
+
+/** Sends a vault invocation from `identity` and returns { hash, result }. */
+export function invokeVault(identity, fn, args = []) {
+  const res = spawnSync('stellar', ['contract', 'invoke', '--id', VAULT, ...sourceArgs(identity), ...NET, '--send=yes', '--', fn, ...args], { encoding: 'utf8' });
+  if (res.status !== 0) throw new Error(`${fn} failed:\n${res.stderr}`);
+  return { hash: latestTx(addressOf(identity)), result: res.stdout.trim() };
+}
+
+/** Uploads a wasm from `identity`; returns the tx hash. */
+export function uploadWasm(identity, wasmPath) {
+  const res = spawnSync('stellar', ['contract', 'upload', '--wasm', wasmPath, ...sourceArgs(identity), ...NET], { encoding: 'utf8' });
+  if (res.status !== 0) throw new Error(`upload failed:\n${res.stderr}`);
+  return latestTx(addressOf(identity));
 }
