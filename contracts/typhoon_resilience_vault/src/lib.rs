@@ -402,6 +402,43 @@ impl TyphoonVault {
         get_admin_nonce(&env)
     }
 
+    // --- Guardian multisig ---
+
+    /// Set the guardian multisig (ADMIN multisig only).
+    ///
+    /// The admin signature is bound to the new keys and threshold: signers
+    /// sign `sha256( admin_nonce_be_8 || b"set_guardians" || sha256(xdr((keys, threshold))) )`,
+    /// so a captured signature cannot install different guardians.
+    pub fn set_guardians(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, keys: Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
+        let args_hash = env.crypto().sha256(&(keys.clone(), threshold).to_xdr(&env)).to_array();
+        let mut fn_name = [0u8; 13 + 32];
+        fn_name[..13].copy_from_slice(b"set_guardians");
+        fn_name[13..].copy_from_slice(&args_hash);
+        require_multisig_auth(&env, &fn_name, signatures)?;
+
+        validate_multisig(&keys, threshold)?;
+        // Duplicate keys would let one signer count once but inflate key-set size.
+        for i in 0..keys.len() {
+            for j in (i + 1)..keys.len() {
+                if keys.get(i).unwrap() == keys.get(j).unwrap() {
+                    return Err(Error::InvalidAmount);
+                }
+            }
+        }
+
+        env.storage().instance().set(&DataKey::GuardianMultisig, &GuardianMultisig { keys: keys.clone(), threshold });
+        env.events().publish((Symbol::new(&env, "guardians_set"),), (keys.len(), threshold));
+        Ok(())
+    }
+
+    pub fn get_guardians(env: Env) -> Option<GuardianMultisig> {
+        env.storage().instance().get(&DataKey::GuardianMultisig)
+    }
+
+    pub fn get_guardian_nonce(env: Env) -> u64 {
+        get_guardian_nonce(&env)
+    }
+
     // --- Governance & Admin Functions ---
 
     /// Replace the admin key set and threshold.
