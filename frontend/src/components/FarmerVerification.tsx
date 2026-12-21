@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { FarmData } from '../types';
 import { registerPolicyOnChain } from '../lib/stellar';
+import { describeVaultError } from '../lib/stormLockout';
 import { estimateCropMetrics } from '../services/aiService';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { registerForSubsidy } from '../services/firebaseService';
@@ -419,6 +420,9 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       submissionSucceeded = true;
     } catch (error) {
       console.error('Failed to complete submission:', error);
+      // #4 not verified, #18 region locked out: tell the farmer why, not nothing.
+      const friendly = describeVaultError(error, enrichedFarms[0]?.region);
+      if (friendly) showToast(friendly, 'error');
     }
 
     if (submissionSucceeded) {
