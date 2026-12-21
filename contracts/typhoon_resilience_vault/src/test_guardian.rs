@@ -10,21 +10,21 @@ use ed25519_dalek::{Signer, SigningKey};
 use sha2::{Digest, Sha256};
 use soroban_sdk::{testutils::Address as _, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec};
 
-struct Key(SigningKey);
+pub(crate) struct Key(SigningKey);
 
 impl Key {
-    fn new(seed: u8) -> Self {
+    pub(crate) fn new(seed: u8) -> Self {
         Key(SigningKey::from_bytes(&[seed; 32]))
     }
-    fn public(&self, env: &Env) -> BytesN<32> {
+    pub(crate) fn public(&self, env: &Env) -> BytesN<32> {
         BytesN::from_array(env, self.0.verifying_key().as_bytes())
     }
-    fn sign(&self, env: &Env, digest: [u8; 32]) -> (BytesN<32>, BytesN<64>) {
+    pub(crate) fn sign(&self, env: &Env, digest: [u8; 32]) -> (BytesN<32>, BytesN<64>) {
         (self.public(env), BytesN::from_array(env, &self.0.sign(&digest).to_bytes()))
     }
 }
 
-fn digest(nonce: u64, fn_name: &[u8], args: &[u8]) -> [u8; 32] {
+pub(crate) fn digest(nonce: u64, fn_name: &[u8], args: &[u8]) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(nonce.to_be_bytes());
     h.update(fn_name);
@@ -38,7 +38,7 @@ fn xdr_bytes(b: &Bytes) -> std::vec::Vec<u8> {
     out
 }
 
-fn keys_vec(env: &Env, keys: &[&Key]) -> Vec<BytesN<32>> {
+pub(crate) fn keys_vec(env: &Env, keys: &[&Key]) -> Vec<BytesN<32>> {
     let mut v = Vec::new(env);
     for k in keys {
         v.push_back(k.public(env));
@@ -91,7 +91,7 @@ fn args_for(env: &Env, region: &str) -> Bytes {
     (Symbol::new(env, region), Symbol::new(env, "YOLANDA"), 9_999u64).to_xdr(env)
 }
 
-fn guardian_sigs(env: &Env, nonce: u64, fn_name: &[u8], args: &Bytes, signers: &[&Key]) -> Vec<(BytesN<32>, BytesN<64>)> {
+pub(crate) fn guardian_sigs(env: &Env, nonce: u64, fn_name: &[u8], args: &Bytes, signers: &[&Key]) -> Vec<(BytesN<32>, BytesN<64>)> {
     let d = digest(nonce, fn_name, &xdr_bytes(args));
     let mut sigs = Vec::new(env);
     for s in signers {

@@ -21,7 +21,7 @@ pub(crate) fn disable_waiting_period(env: &Env, contract_id: &Address) {
 /// bypass the multisig entirely by writing directly to contract storage via
 /// `env.as_contract()`.  Real multisig auth is exercised in the integration
 /// tests under `tests/`.
-fn setup() -> (Env, TyphoonVaultClient<'static>, Address, Address, Address, token::Client<'static>, token::StellarAssetClient<'static>) {
+pub(crate) fn setup() -> (Env, TyphoonVaultClient<'static>, Address, Address, Address, token::Client<'static>, token::StellarAssetClient<'static>) {
     let env = Env::default();
     let contract_id = env.register_contract(None, TyphoonVault);
     let client = TyphoonVaultClient::new(&env, &contract_id);
@@ -47,7 +47,7 @@ fn setup() -> (Env, TyphoonVaultClient<'static>, Address, Address, Address, toke
 /// Directly marks a farmer as verified in storage, bypassing multisig.
 /// This is the correct unit-test pattern: we are testing business logic,
 /// not the auth layer (which has its own integration tests).
-fn set_farmer_verified(env: &Env, contract_id: &Address, farmer: &Address, verified: bool) {
+pub(crate) fn set_farmer_verified(env: &Env, contract_id: &Address, farmer: &Address, verified: bool) {
     env.as_contract(contract_id, || {
         env.storage()
             .persistent()
@@ -56,7 +56,7 @@ fn set_farmer_verified(env: &Env, contract_id: &Address, farmer: &Address, verif
 }
 
 /// Directly marks an oracle as active in storage, bypassing multisig.
-fn set_oracle_active(env: &Env, contract_id: &Address, oracle: &Address, active: bool) {
+pub(crate) fn set_oracle_active(env: &Env, contract_id: &Address, oracle: &Address, active: bool) {
     env.as_contract(contract_id, || {
         env.storage()
             .persistent()
