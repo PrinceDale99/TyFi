@@ -1,4 +1,4 @@
-**Pull request: _link added when it is opened_**
+**Pull request: https://github.com/PrinceDale99/TyFi/pull/13**
 
 # Month 2 · Week 1: "Approaching Storm" lock-out (Stellar Testnet only)
 
