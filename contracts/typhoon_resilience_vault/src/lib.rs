@@ -477,6 +477,47 @@ impl TyphoonVault {
         Some(alert)
     }
 
+    /// Oracle: raise a storm alert for a region. While it is active `subscribe`
+    /// rejects that region. `expires_at` must be in the future and at most 14
+    /// days ahead, so a forgotten alert cannot lock a region indefinitely.
+    /// Setting again overwrites (extends or shortens) the existing alert.
+    pub fn set_storm_alert(env: Env, oracle: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        oracle.require_auth();
+        require_active_oracle(&env, &oracle)?;
+        Self::store_storm_alert(&env, oracle, region, typhoon_id, expires_at)
+    }
+
+    /// Oracle: lift a region's storm alert. Fails with AlertNotFound when no
+    /// alert is stored; an expired-but-unremoved alert can still be cleared.
+    pub fn clear_storm_alert(env: Env, oracle: Address, region: Symbol) -> Result<(), Error> {
+        oracle.require_auth();
+        require_active_oracle(&env, &oracle)?;
+        Self::remove_storm_alert(&env, region)
+    }
+
+    fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
+        let now = env.ledger().timestamp();
+        if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {
+            return Err(Error::InvalidAmount);
+        }
+        let key = DataKey::StormAlert(region.clone());
+        let alert = StormAlert { typhoon_id: typhoon_id.clone(), set_at: now, expires_at, set_by };
+        env.storage().persistent().set(&key, &alert);
+        bump_persistent(env, &key);
+        env.events().publish((Symbol::new(env, "storm_alert_set"), region), (typhoon_id, expires_at));
+        Ok(())
+    }
+
+    fn remove_storm_alert(env: &Env, region: Symbol) -> Result<(), Error> {
+        let key = DataKey::StormAlert(region.clone());
+        if !env.storage().persistent().has(&key) {
+            return Err(Error::AlertNotFound);
+        }
+        env.storage().persistent().remove(&key);
+        env.events().publish((Symbol::new(env, "storm_alert_cleared"), region), ());
+        Ok(())
+    }
+
     // --- Governance & Admin Functions ---
 
     /// Replace the admin key set and threshold.
