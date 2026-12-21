@@ -47,7 +47,7 @@ pub(crate) fn keys_vec(env: &Env, keys: &[&Key]) -> Vec<BytesN<32>> {
 }
 
 /// Vault with a 2-of-3 admin multisig (seeds 1..=3). Returns client, id, admin keys.
-fn vault(env: &Env) -> (TyphoonVaultClient<'static>, Address, [Key; 3]) {
+pub(crate) fn vault(env: &Env) -> (TyphoonVaultClient<'static>, Address, [Key; 3]) {
     let admins = [Key::new(1), Key::new(2), Key::new(3)];
     let id = env.register_contract(None, TyphoonVault);
     let client = TyphoonVaultClient::new(env, &id);

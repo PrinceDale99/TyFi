@@ -423,3 +423,210 @@ fn oracle_and_guardian_alerts_share_one_lockout() {
     f.client.guardian_clear_storm_alert(&sigs, &sym(&f.env, "Luzon"));
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
 }
+
+// =============================================================================
+// Waiting period (tests 8 and 9)
+// =============================================================================
+
+fn set_wait(f: &Fx, secs: u64) {
+    f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::WaitingPeriodSecs, &secs));
+}
+
+fn at(f: &Fx, ts: u64) {
+    f.env.ledger().with_mut(|l| l.timestamp = ts);
+}
+
+fn consensus(f: &Fx, typhoon: &str, region: &str) {
+    f.client.submit_weather_report(&f.oracle, &sym(&f.env, typhoon), &sym(&f.env, region), &100, &150);
+}
+
+fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
+    f.client
+        .try_claim_payout(&f.farmer, &sym(&f.env, farm), &sym(&f.env, season), &sym(&f.env, typhoon))
+        .map(|r| r.unwrap())
+}
+
+fn active_from(f: &Fx, farm: &str, season: &str) -> Option<u64> {
+    f.client.get_policy_active_from(&f.farmer, &sym(&f.env, farm), &sym(&f.env, season))
+}
+
+#[test]
+fn default_waiting_period_is_72_hours_when_unset() {
+    let f = fx();
+    f.env.as_contract(&f.id, || f.env.storage().instance().remove(&DataKey::WaitingPeriodSecs));
+    assert_eq!(f.client.get_waiting_period(), 259_200);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(active_from(&f, "Farm1", "Wet2026"), Some(T0 + 259_200));
+}
+
+#[test]
+fn subscribe_records_active_from_now_plus_waiting_period() {
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(active_from(&f, "Farm1", "Wet2026"), Some(T0 + 600));
+    assert!(active_from(&f, "Farm2", "Wet2026").is_none());
+}
+
+#[test]
+fn consensus_before_active_from_is_in_waiting_period() {
+    // Policy bought at T0 with a 600 s wait; the storm resolves at T0+300.
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    at(&f, T0 + 300);
+    consensus(&f, "YOLANDA", "Luzon");
+    at(&f, T0 + 5_000); // claiming later does not help: it is consensus time that counts
+    let before = f.token.balance(&f.farmer);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
+    assert_eq!(f.token.balance(&f.farmer), before);
+    let p = f.client.get_farm_policy(&f.farmer, &sym(&f.env, "Farm1"), &sym(&f.env, "Wet2026")).unwrap();
+    assert!(p.is_active, "a refused claim must leave the policy active");
+}
+
+#[test]
+fn buying_cover_after_the_storm_formed_is_useless() {
+    // Consensus at T0+100; farmer only buys at T0+200 (an alert was missed).
+    let f = fx();
+    set_wait(&f, 600);
+    at(&f, T0 + 100);
+    consensus(&f, "YOLANDA", "Luzon");
+    at(&f, T0 + 200);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
+}
+
+#[test]
+fn consensus_after_active_from_pays() {
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    at(&f, T0 + 601);
+    consensus(&f, "YOLANDA", "Luzon");
+    let before = f.token.balance(&f.farmer);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+    assert_eq!(f.token.balance(&f.farmer), before + 1_000);
+}
+
+#[test]
+fn consensus_exactly_at_active_from_pays() {
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    at(&f, T0 + 600);
+    consensus(&f, "YOLANDA", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn zero_waiting_period_pays_in_the_same_second() {
+    let f = fx();
+    set_wait(&f, 0);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    consensus(&f, "YOLANDA", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn waiting_period_does_not_stop_a_later_storm_paying_the_same_policy() {
+    // Typhoon A resolves inside the wait and is refused; typhoon B afterwards pays.
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    at(&f, T0 + 100);
+    consensus(&f, "AGATON", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "AGATON"), Err(Ok(Error::PolicyInWaitingPeriod)));
+    at(&f, T0 + 700);
+    consensus(&f, "BASYANG", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "BASYANG"), Ok(1_000));
+}
+
+#[test]
+fn legacy_policy_without_active_from_still_pays() {
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    // Simulate a policy written before the upgrade: no PolicyActiveFrom key.
+    f.env.as_contract(&f.id, || {
+        f.env.storage().persistent().remove(&DataKey::PolicyActiveFrom(f.farmer.clone(), sym(&f.env, "Farm1"), sym(&f.env, "Wet2026")))
+    });
+    assert!(active_from(&f, "Farm1", "Wet2026").is_none());
+    at(&f, T0 + 10);
+    consensus(&f, "YOLANDA", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn legacy_consensus_without_consensus_at_still_pays() {
+    let f = fx();
+    set_wait(&f, 600);
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    at(&f, T0 + 10);
+    consensus(&f, "YOLANDA", "Luzon");
+    // Simulate consensus recorded before the upgrade: no ConsensusAt key.
+    f.env.as_contract(&f.id, || {
+        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")))
+    });
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn consensus_at_is_recorded_once_with_the_ledger_time() {
+    let f = fx();
+    at(&f, T0 + 42);
+    consensus(&f, "YOLANDA", "Luzon");
+    let ts: Option<u64> = f.env.as_contract(&f.id, || {
+        f.env.storage().persistent().get(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")))
+    });
+    assert_eq!(ts, Some(T0 + 42));
+}
+
+// --- admin: set_waiting_period (real signatures) -----------------------------------
+
+use crate::test_guardian::{digest, vault};
+
+fn wait_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key]) -> Sigs {
+    let d = digest(client.admin_nonce(), b"set_waiting_period", &[]);
+    let mut sigs = Vec::new(env);
+    for s in signers {
+        sigs.push_back(s.sign(env, d));
+    }
+    sigs
+}
+
+#[test]
+fn admin_sets_waiting_period_with_threshold_signatures() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    assert_eq!(client.get_waiting_period(), 259_200);
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &600);
+    assert_eq!(client.get_waiting_period(), 600);
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[1], &admins[2]]), &0);
+    assert_eq!(client.get_waiting_period(), 0);
+}
+
+#[test]
+fn set_waiting_period_needs_the_admin_threshold() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let one = wait_sigs(&env, &client, &[&admins[0]]);
+    assert_eq!(client.try_set_waiting_period(&one, &600), Err(Ok(Error::InsufficientSignatures)));
+    // Guardian keys are not admins.
+    let g = guardians();
+    let by_guardians = wait_sigs(&env, &client, &[&g[0], &g[1]]);
+    assert_eq!(client.try_set_waiting_period(&by_guardians, &600), Err(Ok(Error::InsufficientSignatures)));
+    assert_eq!(client.get_waiting_period(), 259_200);
+}
+
+#[test]
+fn set_waiting_period_is_capped_at_30_days() {
+    let env = Env::default();
+    let (client, _id, admins) = vault(&env);
+    let max = 30 * DAY;
+    assert_eq!(
+        client.try_set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &(max + 1)),
+        Err(Ok(Error::InvalidAmount))
+    );
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &max);
+    assert_eq!(client.get_waiting_period(), max);
+}
