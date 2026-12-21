@@ -59,6 +59,48 @@
       "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
       "farmer": "GDF27GNR2YXNWC26UC4KMSNU2ZUWIYF67UZNTOQCG3KDCPYMI6NQQB3R",
       "at": "2026-12-21T10:18:48.986Z"
+    },
+    {
+      "step": "oracle_set_storm_alert",
+      "actor": "tyfi_zk_oracle (SIMULATE_ALERT=Eastern_Visayas)",
+      "txHash": "a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764",
+      "region": "Eastern_Visayas",
+      "alert": {
+        "expires_at": 1797891635,
+        "set_at": 1797848451,
+        "set_by": "GAOYA37UORCXQSC2TIYL3OHUV3GSRXQY2JACGJ5OV3UWCF2TGO74Z4RQ",
+        "typhoon_id": "SIMULATED"
+      },
+      "at": "2026-12-21T10:20:53.231Z"
+    },
+    {
+      "step": "subscribe_blocked_1",
+      "actor": "user_1",
+      "txHash": null,
+      "explorerUrl": null,
+      "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+      "farmId": "W1_FARM_1",
+      "region": "Eastern_Visayas",
+      "rejectedAt": "simulation",
+      "contractError": 18,
+      "errorName": "RegionLockedOut",
+      "message": "❌ error: transaction simulation failed: HostError: Error(Contract, #18)",
+      "at": "2026-12-21T10:20:55.055Z"
+    },
+    {
+      "step": "subscribe_blocked_2",
+      "actor": "user_2",
+      "txHash": null,
+      "explorerUrl": null,
+      "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+      "farmId": "W1_FARM_2",
+      "region": "Eastern_Visayas",
+      "rejectedAt": "simulation",
+      "contractError": 18,
+      "errorName": "RegionLockedOut",
+      "message": "❌ error: transaction simulation failed: HostError: Error(Contract, #18)",
+      "at": "2026-12-21T10:20:55.772Z"
     }
   ],
   "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
