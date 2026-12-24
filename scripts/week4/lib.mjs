@@ -80,6 +80,24 @@ export function adminSigs(fnName) {
   return JSON.stringify([[admin.rawPublicKey().toString('hex'), admin.sign(digest).toString('hex')]]);
 }
 
+/**
+ * Waits until a storm's payout can be claimed. Every consensus is held for the
+ * vault's dispute window first; fails at once if the guardians cancelled it.
+ */
+export async function waitUntilClaimable(typhoonId, region) {
+  const key = ['--typhoon_id', typhoonId, '--region', region];
+  let announced = false;
+  while (view(VAULT, 'is_claimable', key) !== 'true') {
+    const hold = JSON.parse(view(VAULT, 'get_consensus_hold', key));
+    if (!hold) throw new Error(`No consensus for ${typhoonId} in ${region}`);
+    if (hold.cancelled) throw new Error(`The guardians cancelled ${typhoonId} in ${region}`);
+    const left = Number(hold.release_at) - Date.now() / 1000;
+    if (!announced) console.log(`  held until ${new Date(Number(hold.release_at) * 1000).toISOString()} (~${Math.max(0, Math.ceil(left / 60))} min)`);
+    announced = true;
+    await new Promise((r) => setTimeout(r, Math.min(60, Math.max(5, left)) * 1000));
+  }
+}
+
 /** Append-only step log persisted as JSON. */
 export class TxLog {
   constructor(file, header) {
