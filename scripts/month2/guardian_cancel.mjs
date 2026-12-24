@@ -4,9 +4,11 @@
 //
 // Signers are stellar CLI identities. The default is the first two team test
 // guardians; override with GUARDIANS=id1,id2. SOURCE (default: deployer) only
-// pays the fee and has no authority. --dry-run checks everything on-chain by
-// simulation and sends nothing.
-import { GUARDIAN_IDS, ID, VAULT, cancelHoldArgs, explorerTx, guardianSignatures, invokeVault, view } from './lib.mjs';
+// pays the fee and has no authority. --dry-run simulates the call against the
+// live vault and sends nothing. It also works with no hold to cancel: the vault
+// checks signatures and nonce first, so error 24 or 25 means they were accepted.
+import { spawnSync } from 'node:child_process';
+import { GUARDIAN_IDS, ID, NET, VAULT, cancelHoldArgs, explorerTx, guardianSignatures, invokeVault, view } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -25,11 +27,11 @@ const show = (label, h) => console.log(`${label}:`, JSON.stringify(h), h ? `(rel
 
 const before = readHold();
 show('Hold before', before);
-if (!before) {
+if (!before && !dryRun) {
   console.error('Nothing to cancel: this typhoon and region have no hold (contract error 24).');
   process.exit(1);
 }
-if (before.cancelled || Date.now() / 1000 >= Number(before.release_at)) {
+if (!dryRun && (before.cancelled || Date.now() / 1000 >= Number(before.release_at))) {
   console.error('Too late: the hold is already cancelled or released (contract error 25).');
   process.exit(1);
 }
@@ -39,8 +41,15 @@ const signatures = guardianSignatures(guardians, 'guardian_cancel_hold', cancelH
 const call = ['--signatures', signatures, ...key];
 
 if (dryRun) {
-  view(VAULT, 'guardian_cancel_hold', call); // throws if the vault would refuse it
-  console.log('Dry run: the vault would accept this cancel. Nothing was sent.');
+  const res = spawnSync('stellar', ['contract', 'invoke', '--id', VAULT, '--source', source, ...NET, '--send=no', '--', 'guardian_cancel_hold', ...call], { encoding: 'utf8' });
+  const code = Number(res.stderr.match(/Error\(Contract, #(\d+)\)/)?.[1]);
+  if (res.status === 0) console.log('Dry run: the vault would accept this cancel. Nothing was sent.');
+  else if (code === 24) console.log('Dry run: signatures and nonce accepted, but there is no hold to cancel (error 24). Nothing was sent.');
+  else if (code === 25) console.log('Dry run: signatures and nonce accepted, but the hold is already cancelled or released (error 25). Nothing was sent.');
+  else {
+    console.error(`Dry run: the vault refused the call.\n${res.stderr.trim().split('\n').slice(0, 4).join('\n')}`);
+    process.exit(1);
+  }
 } else {
   const { hash } = invokeVault(source, 'guardian_cancel_hold', call);
   console.log(`Cancelled: ${explorerTx(hash)}`);
