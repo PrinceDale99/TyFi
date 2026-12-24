@@ -216,6 +216,8 @@ oracleRouter.post('/api/v1/scraper-update', async (req, res) => {
 // payout band, and submits the proof to the vault's on-chain verifier.
 // proofSystem "groth16" (default): Circom circuit, submit_weather_report_zk.
 // proofSystem "noir": Noir circuit (UltraHonk), submit_weather_report_noir.
+// PUBLIC: anyone can submit a report here. Access control and a rate limit are
+// required before mainnet (docs/INTEGRATION_GUIDE.md, section 1.6).
 // ==========================================
 oracleRouter.post('/api/v1/weather-trigger', async (req, res) => {
   const { network = 'testnet', proofSystem = 'groth16' } = req.body;

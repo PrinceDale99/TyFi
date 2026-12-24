@@ -177,6 +177,12 @@ Response from a live testnet run
 | 502 | proving or submission failed (e.g. consensus already reached for that typhoon/region) |
 | 503 | `ORACLE_SECRET_KEY` is not configured |
 
+**This endpoint is a public testnet sandbox: anyone can submit a report through
+it.** The testnet vault also reaches consensus with a single report (quorum 1),
+which is a testnet setting. The dispute window (below) limits the damage of a
+false report but does not authenticate the caller. Before mainnet this endpoint
+needs both access control and a rate limit; neither is built yet.
+
 #### Every payout is held before it can be claimed
 
 Any consensus, from a plain, Groth16 or Noir report, is held for the vault's
