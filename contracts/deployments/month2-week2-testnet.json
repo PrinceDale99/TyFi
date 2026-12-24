@@ -4,7 +4,27 @@
   "region": "Eastern_Visayas",
   "rollback_wasm_hash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
   "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
-  "steps": [],
+  "steps": [
+    {
+      "step": "upload_wasm",
+      "actor": "deployer",
+      "txHash": "89d4f86b21794300ae8031be8617ea6bcaea44c975d930d9e7c957d31b2c5942",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/89d4f86b21794300ae8031be8617ea6bcaea44c975d930d9e7c957d31b2c5942",
+      "ledger": 6413840,
+      "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
+      "at": "2026-12-24T06:14:22.559Z"
+    },
+    {
+      "step": "upgrade_vault",
+      "actor": "deployer",
+      "txHash": "5846d77d0b1b5bfef55ae45389415125477d070cccd30beb260085e1d2fdf6cc",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5846d77d0b1b5bfef55ae45389415125477d070cccd30beb260085e1d2fdf6cc",
+      "ledger": 6413843,
+      "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
+      "rollbackWasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "at": "2026-12-24T06:14:36.830Z"
+    }
+  ],
   "baseline": {
     "wasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
     "policies": {
@@ -101,5 +121,178 @@
       }
     },
     "at": "2026-12-24T06:14:08.523Z"
+  },
+  "wasmSizeBytes": 53096,
+  "checks": {
+    "ok": true,
+    "rows": [
+      {
+        "name": "live code",
+        "before": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+        "after": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
+        "ok": true
+      },
+      {
+        "name": "policy TYFI_COOP_FARM_01",
+        "before": {
+          "farm_id": "TYFI_COOP_FARM_01",
+          "is_active": false,
+          "payout_amount": "2000000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "after": {
+          "farm_id": "TYFI_COOP_FARM_01",
+          "is_active": false,
+          "payout_amount": "2000000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "ok": true
+      },
+      {
+        "name": "policy TYFI_COOP_FARM_02",
+        "before": {
+          "farm_id": "TYFI_COOP_FARM_02",
+          "is_active": false,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "after": {
+          "farm_id": "TYFI_COOP_FARM_02",
+          "is_active": false,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "ok": true
+      },
+      {
+        "name": "policy W1_FARM_1",
+        "before": {
+          "farm_id": "W1_FARM_1",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "after": {
+          "farm_id": "W1_FARM_1",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "ok": true
+      },
+      {
+        "name": "policy W1_FARM_2",
+        "before": {
+          "farm_id": "W1_FARM_2",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "after": {
+          "farm_id": "W1_FARM_2",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "ok": true
+      },
+      {
+        "name": "guardians",
+        "before": {
+          "keys": [
+            "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+            "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+            "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+          ],
+          "threshold": 2
+        },
+        "after": {
+          "keys": [
+            "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+            "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+            "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+          ],
+          "threshold": 2
+        },
+        "ok": true
+      },
+      {
+        "name": "waitingPeriodSecs",
+        "before": "600",
+        "after": "600",
+        "ok": true
+      },
+      {
+        "name": "quorum",
+        "before": 1,
+        "after": 1,
+        "ok": true
+      },
+      {
+        "name": "payoutBands",
+        "before": null,
+        "after": null,
+        "ok": true
+      },
+      {
+        "name": "vaultBalanceStroops",
+        "before": "786501250002",
+        "after": "786501250002",
+        "ok": true
+      },
+      {
+        "name": "other instance storage (15 entries)",
+        "before": "baseline",
+        "after": "identical",
+        "ok": true
+      },
+      {
+        "name": "old consensus ODETTE_2026",
+        "before": {
+          "damage": 85
+        },
+        "after": {
+          "damage": 85,
+          "hold": null,
+          "claimable": true
+        },
+        "ok": true
+      },
+      {
+        "name": "old consensus KRISTINE_2026",
+        "before": {
+          "damage": 85
+        },
+        "after": {
+          "damage": 85,
+          "hold": null,
+          "claimable": true
+        },
+        "ok": true
+      },
+      {
+        "name": "dispute window (s)",
+        "before": "(not in old code)",
+        "after": "86400",
+        "ok": true
+      }
+    ],
+    "at": "2026-12-24T06:14:48.445Z"
   }
 }
