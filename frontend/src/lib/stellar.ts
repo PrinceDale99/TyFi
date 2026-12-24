@@ -28,6 +28,7 @@ import {
 import { getRelayerConfig, hostFunctionOf, invokeWithPasskey, loadPasskeySession } from "./passkey";
 import { analytics, type TxAction, type TxEventContext, type TxStage, type VaultDepositInitiatedProps } from "./analytics";
 import { toStormAlert, type StormAlertInfo } from './stormLockout';
+import { isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
 
 export interface NetworkConfig {
   name: string;
@@ -433,11 +434,9 @@ export const claimPayoutOnChain = async (
   }
 };
 
-export interface ClaimEligibility {
+export interface ClaimEligibility extends ConsensusStatus {
   /** An active (unpaid) policy exists on-chain for this farm and season. */
   policyActive: boolean;
-  /** The vault has oracle consensus for this typhoon in the policy's region. */
-  consensusReached: boolean;
 }
 
 /**
@@ -451,34 +450,43 @@ export const getClaimEligibility = async (
   season: string = 'Wet Season 2026',
   network: 'testnet' | 'mainnet' = 'testnet'
 ): Promise<ClaimEligibility> => {
-  const config = NETWORK_CONFIGS[network];
-  const server = new rpc.Server(config.sorobanRpcUrl);
-  const contract = new Contract(config.vaultContractId);
-  const dummyAccount = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
-  const read = async (method: string, ...args: xdr.ScVal[]) => {
-    const tx = new TransactionBuilder(dummyAccount, { fee: '1000000', networkPassphrase: config.passphrase })
-      .addOperation(contract.call(method, ...args))
-      .setTimeout(300)
-      .build();
-    const result = await server.simulateTransaction(tx);
-    if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed`);
-    return result.result?.retval ? scValToNative(result.result.retval) : undefined;
-  };
-
-  const policy = await read(
+  const policy = await readVault(
+    network,
     'get_farm_policy',
     Address.fromString(farmer).toScVal(),
     xdr.ScVal.scvSymbol(sanitizeSymbol(farmId)),
     xdr.ScVal.scvSymbol(sanitizeSymbol(season))
   ) as { is_active?: boolean; region?: string } | undefined;
-  if (!policy?.is_active || !policy.region) return { policyActive: false, consensusReached: false };
+  if (!policy?.is_active || !policy.region) return { policyActive: false, consensusReached: false, claimable: false, hold: null };
 
-  const damage = await read(
-    'get_consensus_damage_percentage',
-    xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)),
-    xdr.ScVal.scvSymbol(policy.region)
-  );
-  return { policyActive: true, consensusReached: damage !== undefined && damage !== null };
+  return { policyActive: true, ...(await getConsensusStatus(typhoonId, policy.region, network)) };
+};
+
+/**
+ * Whether a storm's payout is held, cancelled or open to claim in a region.
+ * A vault that predates holds (no `is_claimable`) behaves as before: claimable
+ * as soon as consensus is reached. Any other failure throws, so a network
+ * problem is never mistaken for an open claim.
+ */
+export const getConsensusStatus = async (
+  typhoonId: string,
+  region: string,
+  network: 'testnet' | 'mainnet' = 'testnet'
+): Promise<ConsensusStatus> => {
+  const args = [xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)), xdr.ScVal.scvSymbol(sanitizeSymbol(region))];
+  const damage = await readVault(network, 'get_consensus_damage_percentage', ...args);
+  const consensusReached = damage !== undefined && damage !== null;
+  if (!consensusReached) return { consensusReached, claimable: false, hold: null };
+  try {
+    const [claimable, hold] = await Promise.all([
+      readVault(network, 'is_claimable', ...args),
+      readVault(network, 'get_consensus_hold', ...args),
+    ]);
+    return { consensusReached, claimable: claimable === true, hold: toConsensusHold(hold) };
+  } catch (e) {
+    if (isMissingFunctionError(e)) return { consensusReached, claimable: true, hold: null };
+    throw e;
+  }
 };
 
 /** Read-only vault view via simulation (no wallet, no fee). */
@@ -492,7 +500,7 @@ const readVault = async (network: 'testnet' | 'mainnet', method: string, ...args
     .setTimeout(300)
     .build();
   const result = await server.simulateTransaction(tx);
-  if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed`);
+  if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed: ${rpc.Api.isSimulationError(result) ? result.error : 'needs restore'}`);
   return result.result?.retval ? scValToNative(result.result.retval) : undefined;
 };
 
