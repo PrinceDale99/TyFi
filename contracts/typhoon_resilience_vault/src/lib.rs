@@ -1649,3 +1649,6 @@ mod test_guardian;
 
 #[cfg(test)]
 mod test_lockout;
+
+#[cfg(test)]
+mod test_circuit_breaker;

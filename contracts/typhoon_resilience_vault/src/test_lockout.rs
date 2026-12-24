@@ -7,22 +7,22 @@ use soroban_sdk::{
     token, Address, Env, Symbol,
 };
 
-const T0: u64 = 1_000_000;
+pub(crate) const T0: u64 = 1_000_000;
 const DAY: u64 = 86_400;
 
-struct Fx {
-    env: Env,
-    client: TyphoonVaultClient<'static>,
-    id: Address,
-    oracle: Address,
-    farmer: Address,
-    token: token::Client<'static>,
-    minter: token::StellarAssetClient<'static>,
+pub(crate) struct Fx {
+    pub env: Env,
+    pub client: TyphoonVaultClient<'static>,
+    pub id: Address,
+    pub oracle: Address,
+    pub farmer: Address,
+    pub token: token::Client<'static>,
+    pub minter: token::StellarAssetClient<'static>,
 }
 
 /// Verified farmer with 1_000 XLM, an active oracle, a funded pool, and the
 /// ledger clock at T0. The waiting period is 0 (setup() default for tests).
-fn fx() -> Fx {
+pub(crate) fn fx() -> Fx {
     let (env, client, id, oracle, _xlm, token, minter) = setup();
     env.mock_all_auths();
     env.ledger().with_mut(|l| l.timestamp = T0);
@@ -36,7 +36,7 @@ fn fx() -> Fx {
     Fx { env, client, id, oracle, farmer, token, minter }
 }
 
-fn sym(env: &Env, s: &str) -> Symbol {
+pub(crate) fn sym(env: &Env, s: &str) -> Symbol {
     Symbol::new(env, s)
 }
 
@@ -44,7 +44,7 @@ fn set_alert(f: &Fx, region: &str, secs_ahead: u64) {
     f.client.set_storm_alert(&f.oracle, &sym(&f.env, region), &sym(&f.env, "YOLANDA"), &(T0 + secs_ahead));
 }
 
-fn subscribe(f: &Fx, farm: &str, region: &str, season: &str) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+pub(crate) fn subscribe(f: &Fx, farm: &str, region: &str, season: &str) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
     f.client
         .try_subscribe(&f.farmer, &sym(&f.env, farm), &sym(&f.env, region), &sym(&f.env, season), &100)
         .map(|r| r.unwrap())
@@ -248,11 +248,11 @@ fn unverified_farmer_still_fails_with_not_verified() {
 use crate::test_guardian::{guardian_sigs, keys_vec, Key};
 use soroban_sdk::{xdr::ToXdr, Bytes, BytesN, Vec};
 
-type Sigs = Vec<(BytesN<32>, BytesN<64>)>;
+pub(crate) type Sigs = Vec<(BytesN<32>, BytesN<64>)>;
 
 /// Installs a guardian set straight into storage; the real admin path for
 /// set_guardians is covered in test_guardian.rs.
-fn install_guardians(f: &Fx, keys: &[&Key], threshold: u32) {
+pub(crate) fn install_guardians(f: &Fx, keys: &[&Key], threshold: u32) {
     let ms = GuardianMultisig { keys: keys_vec(&f.env, keys), threshold };
     f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::GuardianMultisig, &ms));
 }
@@ -279,7 +279,7 @@ fn g_set(f: &Fx, sigs: &Sigs, region: &str, expires_at: u64) -> bool {
         .is_ok()
 }
 
-fn guardians() -> [Key; 3] {
+pub(crate) fn guardians() -> [Key; 3] {
     [Key::new(11), Key::new(12), Key::new(13)]
 }
 
@@ -428,24 +428,24 @@ fn oracle_and_guardian_alerts_share_one_lockout() {
 // Waiting period (tests 8 and 9)
 // =============================================================================
 
-fn set_wait(f: &Fx, secs: u64) {
+pub(crate) fn set_wait(f: &Fx, secs: u64) {
     f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::WaitingPeriodSecs, &secs));
 }
 
-fn at(f: &Fx, ts: u64) {
+pub(crate) fn at(f: &Fx, ts: u64) {
     f.env.ledger().with_mut(|l| l.timestamp = ts);
 }
 
-fn consensus(f: &Fx, typhoon: &str, region: &str) {
+pub(crate) fn consensus(f: &Fx, typhoon: &str, region: &str) {
     f.client.submit_weather_report(&f.oracle, &sym(&f.env, typhoon), &sym(&f.env, region), &100, &150);
 }
 
 /// Lets the dispute window end. The clock moves only after consensus is recorded.
-fn release(f: &Fx, typhoon: &str, region: &str) {
+pub(crate) fn release(f: &Fx, typhoon: &str, region: &str) {
     pass_dispute_window(&f.env, &f.client, &sym(&f.env, typhoon), &sym(&f.env, region));
 }
 
-fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
+pub(crate) fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
     f.client
         .try_claim_payout(&f.farmer, &sym(&f.env, farm), &sym(&f.env, season), &sym(&f.env, typhoon))
         .map(|r| r.unwrap())
