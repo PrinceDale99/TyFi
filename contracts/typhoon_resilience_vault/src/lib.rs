@@ -1463,12 +1463,12 @@ impl TyphoonVault {
             return Err(Error::InvalidAmount);
         }
 
+        require_active_oracle(env, oracle)?;
+
         let already_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone())).unwrap_or(false);
         if already_reached {
             return Err(Error::AlreadyInitialized);
         }
-
-        require_active_oracle(env, oracle)?;
 
         let is_mainnet = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
 
