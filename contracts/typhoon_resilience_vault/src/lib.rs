@@ -119,6 +119,7 @@ pub enum DataKey {
     GuardianNonce,                      // Monotonic nonce for guardian replay protection (u64, instance)
     // --- Month 2 / Week 2: payout circuit breaker (append-only) ---
     ConsensusHold(Symbol, Symbol),      // (typhoon_id, region) -> ConsensusHold (persistent)
+    DisputeWindowSecs,                  // Dispute window in seconds (u64, instance); unset = 24h
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -168,6 +169,13 @@ const DEFAULT_WAITING_PERIOD_SECS: u64 = 259_200;
 const MAX_WAITING_PERIOD_SECS: u64 = 2_592_000;
 /// A storm alert may be set at most 14 days ahead, so a stuck alert self-expires.
 const MAX_ALERT_DURATION_SECS: u64 = 1_209_600;
+
+/// Default dispute window when `DisputeWindowSecs` is unset: 24 hours.
+const DEFAULT_DISPUTE_WINDOW_SECS: u64 = 86_400;
+/// Dispute window bounds on every network: it can never be switched off, and
+/// can never hold a payout for more than 7 days.
+const MIN_DISPUTE_WINDOW_SECS: u64 = 60;
+const MAX_DISPUTE_WINDOW_SECS: u64 = 604_800;
 
 pub fn bump_persistent(env: &Env, key: &DataKey) {
     env.storage().persistent().extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
