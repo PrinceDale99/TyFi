@@ -371,6 +371,18 @@ fn dispute_window(env: &Env) -> u64 {
     env.storage().instance().get(&DataKey::DisputeWindowSecs).unwrap_or(DEFAULT_DISPUTE_WINDOW_SECS)
 }
 
+/// Hold a consensus that was just reached: claims stay blocked until
+/// `release_at`, then open by themselves (`claim_gate` compares timestamps).
+fn create_hold(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Error> {
+    let now = env.ledger().timestamp();
+    let release_at = now.checked_add(dispute_window(env)).ok_or(Error::Overflow)?;
+    let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+    env.storage().persistent().set(&key, &ConsensusHold { release_at, cancelled: false, created_at: now, released: false });
+    bump_persistent(env, &key);
+    env.events().publish((Symbol::new(env, "hold_created"), typhoon_id.clone(), region.clone()), release_at);
+    Ok(())
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -1375,6 +1387,7 @@ impl TyphoonVault {
             bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
             env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
             bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
+            create_hold(env, typhoon_id, region)?;
 
             env.events().publish(
                 (Symbol::new(env, "consensus_reached"), typhoon_id.clone(), region.clone()),
@@ -1420,7 +1433,8 @@ impl TyphoonVault {
                 bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
                 env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
                 bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
-    
+                create_hold(env, typhoon_id, region)?;
+
                 env.events().publish(
                     (Symbol::new(env, "consensus_reached"), typhoon_id.clone(), region.clone()),
                     avg_damage
