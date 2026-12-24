@@ -1521,7 +1521,7 @@ function App() {
           }
         } catch (err: any) {
           console.error("Payout trigger error:", err);
-          addNotification(`Payout Failed: ${err.message || "Could not execute smart contract or fiat bridge."}`, 'warning');
+          addNotification(`Payout Failed: ${(describeVaultError(err) ?? err.message) || "Could not execute smart contract or fiat bridge."}`, 'warning');
         }
       };
       return processClaim();
