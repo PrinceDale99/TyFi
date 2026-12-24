@@ -52,6 +52,13 @@ export function adminSignaturesSetGuardians(keysHex, threshold) {
   return adminSignaturesFor(boundFnName('set_guardians', tupleXdr(xdr.ScVal.scvVec(keysHex.map(bytesScVal)), u32ScVal(threshold))));
 }
 
+/** Arguments bound by `set_dispute_window` and `guardian_cancel_hold`. */
+export const disputeWindowArgs = (secs) => tupleXdr(u64ScVal(secs));
+export const cancelHoldArgs = (typhoonId, region) => tupleXdr(symbolScVal(typhoonId), symbolScVal(region));
+
+/** `set_dispute_window` binds (secs,) the same way. */
+export const adminSignaturesDisputeWindow = (secs) => adminSignaturesFor(boundFnName('set_dispute_window', disputeWindowArgs(secs)));
+
 /** Guardian multisig: sha256(guardian_nonce_be || fn_name || args_xdr), one pair per signer. */
 export function guardianSignatures(identities, fnName, argsXdr) {
   const nonce = BigInt(unquote(view(VAULT, 'get_guardian_nonce')));
