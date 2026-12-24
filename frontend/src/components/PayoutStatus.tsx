@@ -4,6 +4,8 @@ import type { WeatherData, FarmData } from '../types';
 import { useXlmToPhp } from '../hooks/useXlmToPhp';
 import { calculateCombinedDamage } from '../utils/DamageCalculator';
 import { getClaimEligibility, type ClaimEligibility } from '../lib/stellar';
+import { payoutPhase } from '../lib/payoutHold';
+import { PayoutHoldNotice } from './PayoutHoldNotice';
 
 interface PayoutStatusProps {
   weather: WeatherData | null;
@@ -34,10 +36,15 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
     }));
   }, [farms]);
 
+  // Forget old answers when the question changes, but not on a refresh: a held
+  // payout re-reads the vault every few seconds and must not flicker.
+  React.useEffect(() => {
+    setEligibility({});
+  }, [walletAddress, farms, typhoonId, network]);
+
   React.useEffect(() => {
     if (!walletAddress) return;
     let cancelled = false;
-    setEligibility({});
     for (const farm of farms) {
       if (farm.hasClaimed) continue;
       getClaimEligibility(walletAddress, farm.id, typhoonId, 'Wet Season 2026', network)
@@ -112,11 +119,14 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
           const onChain = walletAddress ? eligibility[farm.id] : undefined;
           // With a wallet connected the vault decides: no claim without an active
           // on-chain policy and oracle consensus for this typhoon in its region.
+          const phase = onChain?.policyActive ? payoutPhase(onChain) : null;
+          const hold = phase === 'held' || phase === 'cancelled' ? onChain?.hold : null;
           const blockedReason = !walletAddress ? null
             : onChain === undefined ? 'Checking the vault…'
             : onChain === null ? 'Could not reach the vault. Try again shortly.'
             : !onChain.policyActive ? 'Not insured on-chain for this season'
-            : !onChain.consensusReached ? `Waiting for oracle consensus on ${typhoonId}`
+            : phase === 'no-consensus' ? `Waiting for oracle consensus on ${typhoonId}`
+            : phase !== 'open' ? 'This payout cannot be claimed yet'
             : null;
           return (
             <div key={farm.id} className="glass-panel hover:border-white/10 transition-colors">
@@ -157,6 +167,8 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
                   Processing Claim...
                   <Loader2 size={18} className="animate-spin" />
                 </button>
+              ) : farmTriggered && hold ? (
+                <PayoutHoldNotice hold={hold} onRefresh={() => setEligibilityRefresh(n => n + 1)} />
               ) : farmTriggered && blockedReason ? (
                 <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5">
                   <AlertCircle size={16} className="text-amber-400" />
