@@ -580,6 +580,7 @@ fn legacy_consensus_without_consensus_at_still_pays() {
         f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
         f.env.storage().persistent().remove(&DataKey::ConsensusHold(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
     });
+    assert!(f.client.is_claimable(&sym(&f.env, "YOLANDA"), &sym(&f.env, "Luzon")));
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 

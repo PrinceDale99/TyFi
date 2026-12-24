@@ -383,6 +383,22 @@ fn create_hold(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Er
     Ok(())
 }
 
+/// The one rule deciding whether a consensus can be claimed, shared by
+/// `claim_payout` and `is_claimable`. Consensus reached before holds existed
+/// has no hold and stays claimable.
+fn claim_gate(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Error> {
+    let reached: bool = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone())).unwrap_or(false);
+    if !reached {
+        return Err(Error::NoConsensus);
+    }
+    let hold: Option<ConsensusHold> = env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id.clone(), region.clone()));
+    match hold {
+        Some(h) if h.cancelled => Err(Error::PayoutCancelled),
+        Some(h) if env.ledger().timestamp() < h.release_at => Err(Error::PayoutHeld),
+        _ => Ok(()),
+    }
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -1454,10 +1470,8 @@ impl TyphoonVault {
             return Err(Error::PolicyNotActive);
         }
 
-        let consensus_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), policy.region.clone())).unwrap_or(false);
-        if !consensus_reached {
-            return Err(Error::NoConsensus);
-        }
+        // Consensus reached, not cancelled, and past its dispute window.
+        claim_gate(&env, &typhoon_id, &policy.region)?;
 
         // Waiting period: cover bought after the storm formed must not pay out.
         // If either timestamp is missing the policy or the consensus predates
@@ -1537,6 +1551,12 @@ impl TyphoonVault {
     /// consensus reached before holds existed.
     pub fn get_consensus_hold(env: Env, typhoon_id: Symbol, region: Symbol) -> Option<ConsensusHold> {
         env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id, region))
+    }
+
+    /// Whether `claim_payout` would accept this consensus now. It does not
+    /// check the farmer's own policy or waiting period.
+    pub fn is_claimable(env: Env, typhoon_id: Symbol, region: Symbol) -> bool {
+        claim_gate(&env, &typhoon_id, &region).is_ok()
     }
 
     /// Dispute window applied to new consensus, in seconds (24 h when never set).
