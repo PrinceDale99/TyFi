@@ -583,6 +583,28 @@ impl TyphoonVault {
         Self::remove_storm_alert(&env, region)
     }
 
+    /// Guardian circuit breaker: cancel a held consensus before it releases.
+    /// Signed message is `sha256(guardian_nonce_be_8 || b"guardian_cancel_hold"
+    /// || xdr((typhoon_id, region)))`.
+    ///
+    /// Only flips the hold's `cancelled` flag: no token moves and no policy
+    /// changes. Once the window has ended the guardians have no say.
+    pub fn guardian_cancel_hold(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, typhoon_id: Symbol, region: Symbol) -> Result<(), Error> {
+        let args = (typhoon_id.clone(), region.clone()).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_cancel_hold", args, signatures)?;
+
+        let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+        let mut hold: ConsensusHold = env.storage().persistent().get(&key).ok_or(Error::HoldNotFound)?;
+        if hold.cancelled || env.ledger().timestamp() >= hold.release_at {
+            return Err(Error::HoldNotCancellable);
+        }
+        hold.cancelled = true;
+        env.storage().persistent().set(&key, &hold);
+        bump_persistent(&env, &key);
+        env.events().publish((Symbol::new(&env, "hold_cancelled"), typhoon_id, region), env.ledger().timestamp());
+        Ok(())
+    }
+
     fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
         let now = env.ledger().timestamp();
         if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {

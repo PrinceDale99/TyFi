@@ -5,9 +5,9 @@ extern crate std;
 
 use super::*;
 use crate::test::{pass_dispute_window, set_oracle_active};
-use crate::test_guardian::{digest, vault, xdr_bytes, Key};
+use crate::test_guardian::{digest, guardian_sigs, vault, xdr_bytes, Key};
 use crate::test_lockout::*;
-use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env, Vec};
+use soroban_sdk::{testutils::{Address as _, Events, Ledger}, vec, Address, Env, Vec};
 
 const DAY: u64 = 86_400;
 const WEEK: u64 = 7 * DAY;
@@ -213,4 +213,144 @@ fn changing_the_window_never_moves_an_existing_hold() {
     assert_eq!(hold(&f, "YOLANDA", "Luzon"), before);
     at(&f, T0 + 600);
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000), "a longer window must not delay it");
+}
+
+// --- guardian cancel -----------------------------------------------------------
+
+const CANCEL: &[u8] = b"guardian_cancel_hold";
+
+fn cancel_sigs(f: &Fx, signers: &[&Key], typhoon: &str, region: &str) -> Sigs {
+    let args = (sym(&f.env, typhoon), sym(&f.env, region)).to_xdr(&f.env);
+    guardian_sigs(&f.env, f.client.get_guardian_nonce(), CANCEL, &args, signers)
+}
+
+type CallResult = Result<(), Result<Error, soroban_sdk::InvokeError>>;
+
+fn cancel(f: &Fx, sigs: &Sigs, typhoon: &str, region: &str) -> CallResult {
+    f.client.try_guardian_cancel_hold(sigs, &sym(&f.env, typhoon), &sym(&f.env, region)).map(|r| r.unwrap())
+}
+
+/// `insured()` plus 2-of-3 guardians and a held YOLANDA consensus in Luzon.
+fn held() -> (Fx, [Key; 3]) {
+    let f = insured();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    consensus(&f, "YOLANDA", "Luzon");
+    (f, g)
+}
+
+#[test]
+fn two_guardians_cancel_a_hold_and_nothing_else_changes() {
+    let (f, g) = held();
+    let money = |f: &Fx| (
+        f.token.balance(&f.farmer),
+        f.token.balance(&f.id),
+        f.client.get_total_reinsurance_deposited(),
+        f.client.get_total_outstanding_coverage(),
+        f.client.get_subsidy_balance(),
+    );
+    let policy = |f: &Fx| f.client.get_farm_policy(&f.farmer, &sym(&f.env, "Farm1"), &sym(&f.env, "Wet2026"));
+    let (money_before, policy_before) = (money(&f), policy(&f));
+
+    at(&f, T0 + 599); // last second of the window
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &[&g[0], &g[2]], "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Ok(()));
+    assert_eq!(
+        f.env.events().all(),
+        vec![&f.env, (
+            f.id.clone(),
+            (Symbol::new(&f.env, "hold_cancelled"), sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")).into_val(&f.env),
+            (T0 + 599).into_val(&f.env),
+        )],
+        "one event, and no token transfer"
+    );
+    assert_eq!(
+        hold(&f, "YOLANDA", "Luzon"),
+        Some(ConsensusHold { release_at: T0 + 600, cancelled: true, created_at: T0, released: false })
+    );
+
+    // Unclaimable now, after the window, and long after it.
+    for ts in [T0 + 599, T0 + 600, T0 + 365 * DAY] {
+        at(&f, ts);
+        assert!(!claimable(&f, "YOLANDA", "Luzon"));
+        assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutCancelled)));
+    }
+    assert_eq!((money(&f), policy(&f)), (money_before, policy_before));
+    assert!(policy_active(&f, "Farm1"));
+}
+
+#[test]
+fn cancel_needs_two_distinct_guardians() {
+    let (f, g) = held();
+    let outsider = Key::new(99);
+    let mut dup = cancel_sigs(&f, &[&g[0]], "YOLANDA", "Luzon");
+    dup.push_back(dup.get(0).unwrap());
+    let cases: [(&str, Sigs, Error); 4] = [
+        ("none", Vec::new(&f.env), Error::InsufficientSignatures),
+        ("one", cancel_sigs(&f, &[&g[0]], "YOLANDA", "Luzon"), Error::InsufficientSignatures),
+        ("duplicate", dup, Error::Unauthorized),
+        ("outsider", cancel_sigs(&f, &[&g[0], &outsider], "YOLANDA", "Luzon"), Error::Unauthorized),
+    ];
+    for (name, sigs, err) in cases {
+        assert_eq!(cancel(&f, &sigs, "YOLANDA", "Luzon"), Err(Ok(err)), "{name}");
+    }
+    assert!(!hold(&f, "YOLANDA", "Luzon").unwrap().cancelled);
+    assert_eq!(f.client.get_guardian_nonce(), 0);
+}
+
+#[test]
+fn cancel_without_guardians_configured_is_rejected() {
+    let f = insured();
+    consensus(&f, "YOLANDA", "Luzon");
+    let g = guardians();
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &[&g[0], &g[1]], "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Err(Ok(Error::GuardianNotSet)));
+}
+
+#[test]
+fn guardians_have_no_power_once_the_window_ends() {
+    let (f, g) = held();
+    at(&f, T0 + 600);
+    let sigs = cancel_sigs(&f, &[&g[0], &g[1]], "YOLANDA", "Luzon");
+    assert_eq!(cancel(&f, &sigs, "YOLANDA", "Luzon"), Err(Ok(Error::HoldNotCancellable)));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn cancel_reports_missing_and_already_cancelled_holds() {
+    let (f, g) = held();
+    let two = [&g[0], &g[1]];
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &two, "ODETTE", "Luzon"), "ODETTE", "Luzon"), Err(Ok(Error::HoldNotFound)));
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &two, "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Ok(()));
+    // Freshly signed with the new nonce, so this is not the replay case.
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &two, "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Err(Ok(Error::HoldNotCancellable)));
+}
+
+#[test]
+fn cancel_signatures_are_bound_to_typhoon_and_region() {
+    let (f, g) = held();
+    for (t, r) in [("ODETTE", "Luzon"), ("YOLANDA", "Visayas"), ("ODETTE", "Visayas")] {
+        consensus(&f, t, r);
+    }
+    let sigs = cancel_sigs(&f, &[&g[0], &g[1]], "YOLANDA", "Luzon");
+    for (t, r) in [("ODETTE", "Luzon"), ("YOLANDA", "Visayas"), ("ODETTE", "Visayas")] {
+        assert!(cancel(&f, &sigs, t, r).is_err(), "{t}/{r}");
+        assert!(!hold(&f, t, r).unwrap().cancelled);
+    }
+    assert_eq!(cancel(&f, &sigs, "YOLANDA", "Luzon"), Ok(()), "still valid for the call they were made for");
+}
+
+#[test]
+fn cancel_signatures_cannot_be_replayed() {
+    let (f, g) = held();
+    let sigs = cancel_sigs(&f, &[&g[0], &g[1]], "YOLANDA", "Luzon");
+    assert_eq!(cancel(&f, &sigs, "YOLANDA", "Luzon"), Ok(()));
+    assert_eq!(f.client.get_guardian_nonce(), 1);
+    // Reset the flag by hand: only the spent nonce can now stop the replay.
+    f.env.as_contract(&f.id, || {
+        let key = DataKey::ConsensusHold(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon"));
+        let mut h: ConsensusHold = f.env.storage().persistent().get(&key).unwrap();
+        h.cancelled = false;
+        f.env.storage().persistent().set(&key, &h);
+    });
+    assert!(cancel(&f, &sigs, "YOLANDA", "Luzon").is_err());
+    assert!(!hold(&f, "YOLANDA", "Luzon").unwrap().cancelled);
 }
