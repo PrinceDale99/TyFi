@@ -8,8 +8,8 @@
     "typhoon_resilience_vault": {
       "status": "active",
       "address": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
-      "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
-      "previousWasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
+      "wasmHash": "662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4",
+      "previousWasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
       "source": "contracts/typhoon_resilience_vault",
       "deployedAt": "2026-09-30",
       "lastUpgradedAt": "2026-12-24",
