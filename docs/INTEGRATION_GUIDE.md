@@ -193,9 +193,10 @@ deployed testnet DAO does not have the matching proposal type yet.
 | Call | Result |
 |---|---|
 | `get_consensus_hold(typhoon_id, region)` | `{ release_at, cancelled, created_at, released }`, or none |
-| `is_claimable(typhoon_id, region)` | the same check `claim_payout` applies |
+| `is_claimable(typhoon_id, region)` | whether the storm is open for claims in that region. It does not check the policy, so it stays true for old storms that newer policies cannot claim. To check one policy, simulate `claim_payout` |
 | `claim_payout` during the window | error #22 `PayoutHeld` |
 | `claim_payout` after a guardian cancel | error #23 `PayoutCancelled` |
+| `claim_payout` for a storm reported before the policy's cover started | error #19 `PolicyInWaitingPeriod` |
 
 Claims open by themselves at `release_at`. `finalize_hold` is optional: anyone
 may call it after the window to emit `hold_released` once.
