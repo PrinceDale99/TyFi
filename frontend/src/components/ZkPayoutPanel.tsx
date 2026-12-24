@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, Loader2, Lock, ShieldCheck, Wind, XCircle } from 'lucide-react';
 import type { FarmData } from '../types';
-import { claimPayoutOnChain, isUserRejection } from '../lib/stellar';
+import { claimPayoutOnChain, getConsensusStatus, isUserRejection } from '../lib/stellar';
+import { payoutPhase, type ConsensusStatus } from '../lib/payoutHold';
+import { describeVaultError } from '../lib/stormLockout';
+import { PayoutHoldNotice } from './PayoutHoldNotice';
 import { explorerTxUrl, getClaimedPayoutStroops, requestZkWeatherProof, type ZkWeatherResult } from '../lib/zkOracle';
 
 /** Season the app subscribes policies under (registerPolicyOnChain default). */
@@ -37,13 +40,37 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
   const [verified, setVerified] = useState<ZkWeatherResult | null>(null);
   const [claim, setClaim] = useState<{ txHash: string; xlm: number | null } | null>(null);
 
+  // undefined = still checking, null = the check failed
+  const [status, setStatus] = useState<ConsensusStatus | null | undefined>(undefined);
+
   const farm = farms.find(f => f.id === farmId) ?? farms[0];
+
+  // The verified report is held for the dispute window; the vault says when it opens.
+  const refreshStatus = useCallback(() => {
+    if (!verified) return;
+    getConsensusStatus(verified.typhoonId, verified.region, 'testnet')
+      .then(setStatus)
+      .catch(e => {
+        console.error('Could not read the payout hold:', e);
+        setStatus(null);
+      });
+  }, [verified]);
+  useEffect(() => refreshStatus(), [refreshStatus]);
+  // Keep trying after a failed read (RPC hiccup), or the claim button never appears.
+  useEffect(() => {
+    if (status !== null) return;
+    const retry = window.setInterval(refreshStatus, 5_000);
+    return () => window.clearInterval(retry);
+  }, [status, refreshStatus]);
+  const phase = status ? payoutPhase(status) : null;
+  const hold = phase === 'held' || phase === 'cancelled' ? status?.hold : null;
 
   const prove = async () => {
     if (!farm) return;
     setStage('proving');
     setError(null);
     setVerified(null);
+    setStatus(undefined);
     setClaim(null);
     try {
       const result = await requestZkWeatherProof({ typhoonId, region: farm.region, windSpeed, damagePercentage: damage });
@@ -68,7 +95,7 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
       setStage('paid');
       if (xlm !== null) onPaid?.(farm, xlm, txHash);
     } catch (e: any) {
-      setError(isUserRejection(e) ? 'Claim cancelled in your wallet.' : e.message);
+      setError(isUserRejection(e) ? 'Claim cancelled in your wallet.' : describeVaultError(e) ?? e.message);
       setStage('verified');
     }
   };
@@ -181,10 +208,13 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
             <p className="text-xs text-amber-300">This proof is for {verified.region}; the selected farm is in {sym(farm.region)}.</p>
           )}
 
-          {stage !== 'paid' && (
-            <button onClick={claimPayout} disabled={busy || !walletAddress}
+          {stage !== 'paid' && hold && <PayoutHoldNotice hold={hold} onRefresh={refreshStatus} />}
+          {stage !== 'paid' && !hold && (
+            <button onClick={claimPayout} disabled={busy || !walletAddress || phase !== 'open'}
               className="w-full md:w-auto px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase tracking-widest disabled:opacity-50 flex items-center justify-center gap-2">
-              {stage === 'claiming' ? <><Loader2 size={14} className="animate-spin" /> Claiming…</> : `3 · Claim payout for ${farm.farmName}`}
+              {stage === 'claiming' ? <><Loader2 size={14} className="animate-spin" /> Claiming…</> : status === undefined ? 'Checking the vault…'
+                : status === null ? 'Could not reach the vault, retrying…'
+                : `3 · Claim payout for ${farm.farmName}`}
             </button>
           )}
           {!walletAddress && <p className="text-xs text-slate-400">Connect a wallet to claim.</p>}
