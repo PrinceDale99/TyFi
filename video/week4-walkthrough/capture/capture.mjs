@@ -269,7 +269,10 @@ async function zk() {
       await sleep(2500);
       await cursorTo(page, await byText(page, 'div', 'Public inputs (rebuilt by the contract)'));
       await sleep(5000);
-      await click(page, await byText(page, 'button', 'Claim payout'));
+      // The payout is held for the vault's dispute window; the claim button
+      // appears by itself afterwards. Use a short window when recording.
+      const windowMs = Number(view(VAULT, 'get_dispute_window').replace(/"/g, '')) * 1000;
+      await click(page, await byText(page, 'button', 'Claim payout', windowMs + 60_000));
       await waitText(page, 'Paid by the vault contract');
       await sleep(5000);
     });
