@@ -1,7 +1,7 @@
 //! Approaching-storm lock-out, policy waiting period and guardian backup.
 
 use super::*;
-use crate::test::{set_farmer_verified, set_oracle_active, setup};
+use crate::test::{pass_dispute_window, set_farmer_verified, set_oracle_active, setup};
 use soroban_sdk::{
     testutils::{Address as _, Ledger},
     token, Address, Env, Symbol,
@@ -440,6 +440,11 @@ fn consensus(f: &Fx, typhoon: &str, region: &str) {
     f.client.submit_weather_report(&f.oracle, &sym(&f.env, typhoon), &sym(&f.env, region), &100, &150);
 }
 
+/// Lets the dispute window end. The clock moves only after consensus is recorded.
+fn release(f: &Fx, typhoon: &str, region: &str) {
+    pass_dispute_window(&f.env, &f.client, &sym(&f.env, typhoon), &sym(&f.env, region));
+}
+
 fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
     f.client
         .try_claim_payout(&f.farmer, &sym(&f.env, farm), &sym(&f.env, season), &sym(&f.env, typhoon))
@@ -476,7 +481,7 @@ fn consensus_before_active_from_is_in_waiting_period() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 300);
     consensus(&f, "YOLANDA", "Luzon");
-    at(&f, T0 + 5_000); // claiming later does not help: it is consensus time that counts
+    release(&f, "YOLANDA", "Luzon"); // claiming later does not help: it is consensus time that counts
     let before = f.token.balance(&f.farmer);
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
     assert_eq!(f.token.balance(&f.farmer), before);
@@ -493,6 +498,7 @@ fn buying_cover_after_the_storm_formed_is_useless() {
     consensus(&f, "YOLANDA", "Luzon");
     at(&f, T0 + 200);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
 }
 
@@ -503,6 +509,7 @@ fn consensus_after_active_from_pays() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 601);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     let before = f.token.balance(&f.farmer);
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
     assert_eq!(f.token.balance(&f.farmer), before + 1_000);
@@ -515,15 +522,17 @@ fn consensus_exactly_at_active_from_pays() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 600);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
 #[test]
-fn zero_waiting_period_pays_in_the_same_second() {
+fn zero_waiting_period_pays_for_consensus_in_the_same_second() {
     let f = fx();
     set_wait(&f, 0);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
@@ -535,9 +544,10 @@ fn waiting_period_does_not_stop_a_later_storm_paying_the_same_policy() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 100);
     consensus(&f, "AGATON", "Luzon");
-    assert_eq!(claim(&f, "Farm1", "Wet2026", "AGATON"), Err(Ok(Error::PolicyInWaitingPeriod)));
     at(&f, T0 + 700);
     consensus(&f, "BASYANG", "Luzon");
+    release(&f, "BASYANG", "Luzon"); // the later of the two windows
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "AGATON"), Err(Ok(Error::PolicyInWaitingPeriod)));
     assert_eq!(claim(&f, "Farm1", "Wet2026", "BASYANG"), Ok(1_000));
 }
 
@@ -553,6 +563,7 @@ fn legacy_policy_without_active_from_still_pays() {
     assert!(active_from(&f, "Farm1", "Wet2026").is_none());
     at(&f, T0 + 10);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
@@ -563,9 +574,11 @@ fn legacy_consensus_without_consensus_at_still_pays() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 10);
     consensus(&f, "YOLANDA", "Luzon");
-    // Simulate consensus recorded before the upgrade: no ConsensusAt key.
+    // Simulate consensus recorded before the upgrades: no ConsensusAt and no
+    // ConsensusHold key. With no hold it is claimable at once.
     f.env.as_contract(&f.id, || {
-        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")))
+        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
+        f.env.storage().persistent().remove(&DataKey::ConsensusHold(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
     });
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
