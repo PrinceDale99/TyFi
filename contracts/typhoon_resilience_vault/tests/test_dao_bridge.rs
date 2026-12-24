@@ -321,6 +321,40 @@ fn test_e2e_register_oracle_via_dao_bridge() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
+fn test_e2e_update_dispute_window_via_dao_bridge() {
+    let env = Env::default();
+    let f = setup_bridge(&env);
+    assert_eq!(f.vault.get_dispute_window(), 86_400);
+
+    let prop_id = f.dao.create_proposal(
+        &f.dao_admin,
+        &String::from_str(&env, "Shorten the dispute window to 2 hours"),
+        &ActionType::UpdateDisputeWindow,
+        &7_200u32,
+        &Symbol::new(&env, ""),
+        &Address::generate(&env),
+        &0u32,
+        &50u64,
+    );
+    f.dao.vote(&f.lp_voter, &prop_id, &true);
+    f.env.ledger().with_mut(|l| l.sequence_number += 60);
+    f.dao.execute_proposal(&prop_id);
+    f.env.ledger().with_mut(|l| l.sequence_number += 8700);
+
+    f.dao.grant_role(&f.dao_admin, &f.dao_admin, &DaoRole::Executor);
+    f.dao.finalize_proposal(&f.dao_admin, &prop_id);
+    assert_eq!(f.vault.get_dispute_window(), 7_200);
+}
+
+#[test]
+#[should_panic]
+fn test_vault_rejects_unauthorized_direct_update_dispute_window() {
+    let env = Env::default();
+    let vault = setup_unauthorized_vault(&env);
+    vault.dao_update_dispute_window(&600);
+}
+
+#[test]
 #[should_panic]
 fn test_bridge_replay_protection_blocks_double_finalization() {
     let env = Env::default();
