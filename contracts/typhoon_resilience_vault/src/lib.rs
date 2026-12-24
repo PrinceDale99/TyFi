@@ -31,6 +31,10 @@ pub enum Error {
     PolicyInWaitingPeriod = 19,  // claim rejected: consensus predates the policy's waiting period
     AlertNotFound = 20,          // clear_storm_alert: no alert stored for the region
     GuardianNotSet = 21,         // guardian action attempted before set_guardians
+    PayoutHeld = 22,             // consensus is inside its dispute window
+    PayoutCancelled = 23,        // the guardians cancelled this consensus
+    HoldNotFound = 24,           // no hold stored for this typhoon and region
+    HoldNotCancellable = 25,     // hold already cancelled, or already released
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
