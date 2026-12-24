@@ -63,6 +63,19 @@ pub struct StormAlert {
     pub set_by: Address,
 }
 
+/// The dispute window of one consensus. Fixed when consensus is reached: a
+/// later change of the window length never moves `release_at`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ConsensusHold {
+    pub release_at: u64,
+    pub cancelled: bool,
+    pub created_at: u64,
+    /// Set by `finalize_hold` so `hold_released` is emitted once. Informational:
+    /// claims never read it.
+    pub released: bool,
+}
+
 #[derive(Clone)]
 #[contracttype]
 pub enum DataKey {
@@ -104,6 +117,8 @@ pub enum DataKey {
     ConsensusAt(Symbol, Symbol),        // (typhoon_id, region) -> unix ts consensus was reached (u64)
     GuardianMultisig,                   // GuardianMultisig (instance)
     GuardianNonce,                      // Monotonic nonce for guardian replay protection (u64, instance)
+    // --- Month 2 / Week 2: payout circuit breaker (append-only) ---
+    ConsensusHold(Symbol, Symbol),      // (typhoon_id, region) -> ConsensusHold (persistent)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
