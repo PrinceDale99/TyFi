@@ -366,6 +366,11 @@ pub fn require_active_oracle(env: &Env, oracle: &Address) -> Result<(), Error> {
     Ok(())
 }
 
+/// Length of the dispute window applied to new consensus, in seconds.
+fn dispute_window(env: &Env) -> u64 {
+    env.storage().instance().get(&DataKey::DisputeWindowSecs).unwrap_or(DEFAULT_DISPUTE_WINDOW_SECS)
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -1415,7 +1420,7 @@ impl TyphoonVault {
                 bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
                 env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
                 bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
-
+    
                 env.events().publish(
                     (Symbol::new(env, "consensus_reached"), typhoon_id.clone(), region.clone()),
                     avg_damage
@@ -1513,6 +1518,17 @@ impl TyphoonVault {
     }
 
     // --- Getters ---
+
+    /// The dispute window of a consensus. None before consensus, and for
+    /// consensus reached before holds existed.
+    pub fn get_consensus_hold(env: Env, typhoon_id: Symbol, region: Symbol) -> Option<ConsensusHold> {
+        env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id, region))
+    }
+
+    /// Dispute window applied to new consensus, in seconds (24 h when never set).
+    pub fn get_dispute_window(env: Env) -> u64 {
+        dispute_window(&env)
+    }
 
     /// When a policy becomes payout-eligible (unix seconds). None for policies
     /// bought before the waiting period existed.
