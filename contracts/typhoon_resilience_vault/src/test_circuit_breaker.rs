@@ -230,6 +230,10 @@ fn cancel(f: &Fx, sigs: &Sigs, typhoon: &str, region: &str) -> CallResult {
     f.client.try_guardian_cancel_hold(sigs, &sym(&f.env, typhoon), &sym(&f.env, region)).map(|r| r.unwrap())
 }
 
+fn finalize(f: &Fx, typhoon: &str, region: &str) -> CallResult {
+    f.client.try_finalize_hold(&sym(&f.env, typhoon), &sym(&f.env, region)).map(|r| r.unwrap())
+}
+
 /// `insured()` plus 2-of-3 guardians and a held YOLANDA consensus in Luzon.
 fn held() -> (Fx, [Key; 3]) {
     let f = insured();
@@ -353,4 +357,54 @@ fn cancel_signatures_cannot_be_replayed() {
     });
     assert!(cancel(&f, &sigs, "YOLANDA", "Luzon").is_err());
     assert!(!hold(&f, "YOLANDA", "Luzon").unwrap().cancelled);
+}
+
+// --- finalize_hold ---------------------------------------------------------------
+
+#[test]
+fn finalize_announces_the_release_once_and_only_after_the_window() {
+    let (f, _g) = held();
+    f.env.set_auths(&[]); // permissionless: no authorization of any kind
+    assert_eq!(finalize(&f, "ODETTE", "Luzon"), Err(Ok(Error::HoldNotFound)));
+    at(&f, T0 + 599);
+    assert_eq!(finalize(&f, "YOLANDA", "Luzon"), Err(Ok(Error::PayoutHeld)));
+    assert!(!hold(&f, "YOLANDA", "Luzon").unwrap().released);
+
+    at(&f, T0 + 700);
+    assert_eq!(finalize(&f, "YOLANDA", "Luzon"), Ok(()));
+    assert_eq!(
+        f.env.events().all(),
+        vec![&f.env, (
+            f.id.clone(),
+            (Symbol::new(&f.env, "hold_released"), sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")).into_val(&f.env),
+            (T0 + 600).into_val(&f.env),
+        )]
+    );
+    assert_eq!(finalize(&f, "YOLANDA", "Luzon"), Ok(()));
+    assert_eq!(f.env.events().all(), vec![&f.env], "the second call is silent");
+
+    f.env.mock_all_auths();
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+#[test]
+fn finalize_refuses_a_cancelled_hold() {
+    let (f, g) = held();
+    assert_eq!(cancel(&f, &cancel_sigs(&f, &[&g[0], &g[1]], "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Ok(()));
+    for ts in [T0, T0 + 600] {
+        at(&f, ts);
+        assert_eq!(finalize(&f, "YOLANDA", "Luzon"), Err(Ok(Error::PayoutCancelled)));
+    }
+}
+
+#[test]
+fn claims_ignore_the_released_flag() {
+    let (f, _g) = held();
+    f.env.as_contract(&f.id, || {
+        let key = DataKey::ConsensusHold(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon"));
+        let mut h: ConsensusHold = f.env.storage().persistent().get(&key).unwrap();
+        h.released = true;
+        f.env.storage().persistent().set(&key, &h);
+    });
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)));
 }

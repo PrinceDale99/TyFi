@@ -605,6 +605,26 @@ impl TyphoonVault {
         Ok(())
     }
 
+    /// Announce that a hold's window has ended (anyone may call). Emits
+    /// `hold_released` once per hold, for indexers; a repeat call succeeds
+    /// silently. Claims open without it.
+    pub fn finalize_hold(env: Env, typhoon_id: Symbol, region: Symbol) -> Result<(), Error> {
+        let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+        let mut hold: ConsensusHold = env.storage().persistent().get(&key).ok_or(Error::HoldNotFound)?;
+        if hold.cancelled {
+            return Err(Error::PayoutCancelled);
+        }
+        if env.ledger().timestamp() < hold.release_at {
+            return Err(Error::PayoutHeld);
+        }
+        if !hold.released {
+            hold.released = true;
+            env.storage().persistent().set(&key, &hold);
+            env.events().publish((Symbol::new(&env, "hold_released"), typhoon_id, region), hold.release_at);
+        }
+        Ok(())
+    }
+
     fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
         let now = env.ledger().timestamp();
         if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {
