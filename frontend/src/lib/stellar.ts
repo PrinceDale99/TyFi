@@ -28,7 +28,7 @@ import {
 import { getRelayerConfig, hostFunctionOf, invokeWithPasskey, loadPasskeySession } from "./passkey";
 import { analytics, type TxAction, type TxEventContext, type TxStage, type VaultDepositInitiatedProps } from "./analytics";
 import { toStormAlert, type StormAlertInfo } from './stormLockout';
-import { isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
+import { claimRefusal, heldRefusal, isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
 
 export interface NetworkConfig {
   name: string;
@@ -437,11 +437,15 @@ export const claimPayoutOnChain = async (
 export interface ClaimEligibility extends ConsensusStatus {
   /** An active (unpaid) policy exists on-chain for this farm and season. */
   policyActive: boolean;
+  /** Why the vault would refuse this policy even though the storm is held or open; null when it would not. */
+  refusal: string | null;
 }
 
 /**
- * Mirrors the checks `claim_payout` makes before paying, so the UI only offers
- * a claim the contract will accept (PolicyNotActive / NoConsensus otherwise).
+ * Whether the vault would pay this policy for this storm, so the UI only
+ * offers a claim the contract will accept. `is_claimable` knows the storm but
+ * not the policy, so once a storm is open the claim itself is simulated: the
+ * real on-chain rule, with nothing signed or sent.
  */
 export const getClaimEligibility = async (
   farmer: string,
@@ -450,16 +454,27 @@ export const getClaimEligibility = async (
   season: string = 'Wet Season 2026',
   network: 'testnet' | 'mainnet' = 'testnet'
 ): Promise<ClaimEligibility> => {
-  const policy = await readVault(
-    network,
-    'get_farm_policy',
+  const policyArgs = [
     Address.fromString(farmer).toScVal(),
     xdr.ScVal.scvSymbol(sanitizeSymbol(farmId)),
-    xdr.ScVal.scvSymbol(sanitizeSymbol(season))
-  ) as { is_active?: boolean; region?: string } | undefined;
-  if (!policy?.is_active || !policy.region) return { policyActive: false, consensusReached: false, claimable: false, hold: null };
+    xdr.ScVal.scvSymbol(sanitizeSymbol(season)),
+  ];
+  const policy = await readVault(network, 'get_farm_policy', ...policyArgs) as { is_active?: boolean; region?: string } | undefined;
+  if (!policy?.is_active || !policy.region) return { policyActive: false, refusal: null, consensusReached: false, claimable: false, hold: null };
 
-  return { policyActive: true, ...(await getConsensusStatus(typhoonId, policy.region, network)) };
+  const status = await getConsensusStatus(typhoonId, policy.region, network);
+  let refusal: string | null = null;
+  if (status.claimable) {
+    try {
+      await readVault(network, 'claim_payout', ...policyArgs, xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)));
+    } catch (e) {
+      refusal = claimRefusal(e);
+      if (refusal === null) throw e; // could not ask the vault: not the same as a refusal
+    }
+  } else if (status.hold && !status.hold.cancelled) {
+    refusal = heldRefusal(status.hold, await getPolicyActiveFrom(farmer, farmId, season, network));
+  }
+  return { policyActive: true, refusal, ...status };
 };
 
 /**
