@@ -303,5 +303,139 @@
       }
     ],
     "at": "2026-12-24T06:20:32.504Z"
+  },
+  "oldStormFix": {
+    "wasmHash": "662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4",
+    "rollbackWasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
+    "baseline": {
+      "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
+      "policies": {
+        "TYFI_COOP_FARM_01": {
+          "farm_id": "TYFI_COOP_FARM_01",
+          "is_active": false,
+          "payout_amount": "2000000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "TYFI_COOP_FARM_02": {
+          "farm_id": "TYFI_COOP_FARM_02",
+          "is_active": false,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "W1_FARM_1": {
+          "farm_id": "W1_FARM_1",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        },
+        "W1_FARM_2": {
+          "farm_id": "W1_FARM_2",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        }
+      },
+      "guardians": {
+        "keys": [
+          "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+          "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+          "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+        ],
+        "threshold": 2
+      },
+      "waitingPeriodSecs": "600",
+      "quorum": 1,
+      "payoutBands": null,
+      "disputeWindowSecs": "600",
+      "guardianNonce": "2",
+      "vaultBalanceStroops": "786501250002",
+      "legacyConsensusDamage": {
+        "ODETTE_2026": 85,
+        "KRISTINE_2026": 85
+      },
+      "instanceStorage": {
+        "AdminMultisig": {
+          "keys": [
+            "b86604caf8e86ba6c629125b188dbed86da9d901d3bb68c66e93bc440edc0a23"
+          ],
+          "threshold": 1
+        },
+        "AdminNonce": "23",
+        "DaoAddress": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
+        "DisputeWindowSecs": "600",
+        "GuardianMultisig": {
+          "keys": [
+            "55a83f9e8d85e3268b606664d16e3e31982ead1c74f8463825a2099ff24afaae",
+            "33dc8cc312e15046b06180b092748613bb0d73ecd3e8b2fad618e70cdee67832",
+            "68c22c75052138d961f79e315d597126c2015577d0b26b2d8af0fa75c4796bf4"
+          ],
+          "threshold": 2
+        },
+        "GuardianNonce": "2",
+        "IsMainnetMode": false,
+        "NoirVerifier": "CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6",
+        "QuorumThreshold": 1,
+        "SingleOracle": "GA4M2FME27D2IG7W5AFMZCVUJ2U67PIIYIRGJNSAUCFY6NZHYE7KSVSV",
+        "SubsidyBalance": "143435000000",
+        "TotalOutstandingCoverage": "36625000000",
+        "TotalReinsuranceDeposited": "642675000002",
+        "TotalReinsuranceShares": "643450008578",
+        "WaitingPeriodSecs": "600",
+        "XlmToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "ZkVerifyingKey": {
+          "alpha": "291f76bc37375754fbc3f3bf1d33b7ccfbb9ffbae0e8bab501bf3f5b898e37fb1ad94afc7f7497544ceccdf2f319f89e5a203d8be9ee83690f148beb2bd4bdbe",
+          "beta": "19ea90bcc71e9039a9aeeb491b555b02816193aebd2b1341e2005fa25af6b6302174151349f0255765133f2dbff94c88050db89a6376c9b6817e5a612b13f96609b9bc783dd2425919b9bc386a6d800160064336fcb8133c6ec8353c40878415158a65440f04454e91d59944063e349f89578a034c9730e5acdaf2e4adbb487d",
+          "delta": "043f9be5700d2533cc24e302aae13ae20fd20c904b797801dfe30ad8a3666a8c06f184610aac93abe3748ddc4d3f964d6b93c0279273697b6a313a21b6b51ec017c912e5af2c4dd59d297451be21912704b7d01e0779e4158e0ae2c72a2e5b7c21fac620a8312f4ee21c470c04521450b6eb3cd8979c1150e219f9e02c86f64a",
+          "gamma": "198e9393920d483a7260bfb731fb5d25f1aa493335a9e71297e485b7aef312c21800deef121f1e76426a00665e5c4479674322d4f75edadd46debd5cd992f6ed090689d0585ff075ec9e99ad690c3395bc4b313370b38ef355acdadcd122975b12c85ea5db8c6deb4aab71808dcb408fe3d1e7690c43d37b4ce6cc0166fa7daa",
+          "ic": [
+            "1f5d559df90cb58ad1d01860740158b77081dda57b7d968976cb1b5b52bee06c25c79a66d5919927ba8b07e64ad40adccac2c0060ed549a0cbe50a9a7d3dc2dd",
+            "261c582df997cf4b3f031e15315de10dbac7f0391c63d6b03f0a56f87757ab2b2899d47bbaba44a6359eab84325374acb66af650ab06d636dbe0b5e33dad4731",
+            "11fac42458076fa9aa14223f78fe743ba911250112f2053eadf2f602f7a596ef2fe68a99a3ab9d30f7c40537f4ca544a5cb2c3989d9a233cdd19807d50064006",
+            "278f419011cbfba416f67c831a01e0b019a01e9089e605b1bde07b165544d8fa14903f794a6010d94431b65406f1beacab550e7e08b745bb7d2ec202fda0a2ef",
+            "2c38c5495b643572f404b3b7f5a991fa69bb8551823ac3b93a5a53da4342c12507417638a02fb179754d6811fda376b8ee30d73f172c43426c04ad380ada732e",
+            "25de4bb35661d14228503ccad1152b946da7c3b9993b52d03bda20dc742a8ced04a285ef100c4f1b6f2860a377d054c0680ab87de322c1f165432b1c3c05a1a9"
+          ]
+        }
+      },
+      "oldStormClaims": [
+        {
+          "identity": "user_1",
+          "farmId": "W1_FARM_1",
+          "typhoonId": "ODETTE_2026",
+          "contractError": null,
+          "wouldPayStroops": "2125000000"
+        },
+        {
+          "identity": "user_1",
+          "farmId": "W1_FARM_1",
+          "typhoonId": "KRISTINE_2026",
+          "contractError": null,
+          "wouldPayStroops": "2125000000"
+        },
+        {
+          "identity": "user_2",
+          "farmId": "W1_FARM_2",
+          "typhoonId": "ODETTE_2026",
+          "contractError": null,
+          "wouldPayStroops": "2125000000"
+        },
+        {
+          "identity": "user_2",
+          "farmId": "W1_FARM_2",
+          "typhoonId": "KRISTINE_2026",
+          "contractError": null,
+          "wouldPayStroops": "2125000000"
+        }
+      ],
+      "at": "2026-12-24T06:46:01.966Z"
+    }
   }
 }
