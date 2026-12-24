@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountdown, heldMessage, isMissingFunctionError, payoutPhase, toConsensusHold } from './payoutHold';
+import { claimRefusal, formatCountdown, heldMessage, heldRefusal, isMissingFunctionError, payoutPhase, toConsensusHold } from './payoutHold';
 import { describeVaultError } from './stormLockout';
 import { describePasskeyError } from './passkey/errors';
 import { PasskeyAuthorizationError } from './passkey/authorize';
 
-const hold = { releaseAt: 1_000, cancelled: false };
+const hold = { releaseAt: 1_000, createdAt: 400, cancelled: false };
 
 describe('payoutPhase', () => {
   it.each([
@@ -25,8 +25,9 @@ describe('payoutPhase', () => {
 
 describe('toConsensusHold', () => {
   it('decodes the contract struct', () => {
-    expect(toConsensusHold({ release_at: 1_798_000_000n, cancelled: false, created_at: 1n, released: false })).toEqual({
+    expect(toConsensusHold({ release_at: 1_798_000_000n, cancelled: false, created_at: 1_797_999_400n, released: false })).toEqual({
       releaseAt: 1_798_000_000,
+      createdAt: 1_797_999_400,
       cancelled: false,
     });
     expect(toConsensusHold({ release_at: 5n, cancelled: true })?.cancelled).toBe(true);
@@ -35,6 +36,29 @@ describe('toConsensusHold', () => {
   it('is null for None and malformed values', () => {
     for (const v of [undefined, null, 5, 'x', {}, { release_at: 0n }, { release_at: 'soon' }]) {
       expect(toConsensusHold(v)).toBeNull();
+    }
+  });
+});
+
+describe('heldRefusal', () => {
+  it('uses the contract rule: consensus before the cover started is refused', () => {
+    expect(heldRefusal(hold, 401)).toMatch(/not covered/);
+    expect(heldRefusal(hold, 400)).toBeNull(); // the same second is covered
+    expect(heldRefusal(hold, 399)).toBeNull();
+  });
+  it('never refuses a Month 1 policy, which has no start time', () => {
+    expect(heldRefusal(hold, null)).toBeNull();
+  });
+});
+
+describe('claimRefusal', () => {
+  it('explains a vault refusal and has a fallback for other contract errors', () => {
+    expect(claimRefusal(new Error('claim_payout simulation failed: HostError: Error(Contract, #19)'))).toMatch(/not covered/);
+    expect(claimRefusal(new Error('HostError: Error(Contract, #8)'))).toBeTruthy();
+  });
+  it('is null when the vault did not answer', () => {
+    for (const e of [new Error('fetch failed'), new Error('HostError: Error(WasmVm, MissingValue)'), undefined]) {
+      expect(claimRefusal(e)).toBeNull();
     }
   });
 });

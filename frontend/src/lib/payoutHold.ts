@@ -2,18 +2,20 @@
  * Pure helpers for the payout dispute window (vault circuit breaker). No
  * network or React in here, so they are unit-tested directly.
  */
-import { formatManila } from './stormLockout';
+import { describeVaultError, formatManila, WAITING_PERIOD_MESSAGE } from './stormLockout';
 
 export interface ConsensusHoldInfo {
   /** Unix seconds when claims open. Fixed when consensus is reached. */
   releaseAt: number;
+  /** Unix seconds when consensus was reached. */
+  createdAt: number;
   cancelled: boolean;
 }
 
 /** What the vault says about one storm in one region. */
 export interface ConsensusStatus {
   consensusReached: boolean;
-  /** `is_claimable`: the same rule `claim_payout` applies. */
+  /** `is_claimable`: open for claims in this region. Says nothing about one farmer's policy. */
   claimable: boolean;
   /** null when the consensus has no hold (reached before holds existed). */
   hold: ConsensusHoldInfo | null;
@@ -37,7 +39,22 @@ export const toConsensusHold = (native: unknown): ConsensusHoldInfo | null => {
   const h = native as Record<string, unknown>;
   const releaseAt = Number(h.release_at);
   if (!Number.isFinite(releaseAt) || releaseAt <= 0) return null;
-  return { releaseAt, cancelled: h.cancelled === true };
+  return { releaseAt, createdAt: Number(h.created_at), cancelled: h.cancelled === true };
+};
+
+/**
+ * Why a held storm will never pay this policy, or null. Same comparison as
+ * `claim_payout`, made early so the farmer is not shown a countdown to a
+ * claim that will be refused. `activeFrom` is null for Month 1 policies.
+ */
+export const heldRefusal = (hold: ConsensusHoldInfo, activeFrom: number | null): string | null =>
+  activeFrom !== null && hold.createdAt < activeFrom ? WAITING_PERIOD_MESSAGE : null;
+
+/** The reason when the vault itself refused a simulated claim; null for any other failure (network, RPC). */
+export const claimRefusal = (error: unknown): string | null => {
+  const text = String((error as { message?: unknown })?.message ?? error ?? '');
+  if (!/Error\(Contract, #\d+\)/.test(text)) return null;
+  return describeVaultError(error) ?? 'The vault would refuse this claim right now';
 };
 
 /** True when a simulation failed because the deployed vault lacks the function (not upgraded yet). */

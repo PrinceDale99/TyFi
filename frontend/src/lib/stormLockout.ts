@@ -21,7 +21,7 @@ export const VAULT_ERROR_PAYOUT_CANCELLED = 23;
 export const lockoutMessage = (region: string): string =>
   `Cover is paused in ${region.replace(/_/g, ' ')} while a typhoon is approaching`;
 
-const WAITING_PERIOD_MESSAGE =
+export const WAITING_PERIOD_MESSAGE =
   'This storm was reported before this policy’s cover started, so it is not covered. Cover only counts for storms reported after the waiting period ends.';
 
 /**
