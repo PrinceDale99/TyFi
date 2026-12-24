@@ -1755,3 +1755,6 @@ mod test_lockout;
 
 #[cfg(test)]
 mod test_circuit_breaker;
+
+#[cfg(test)]
+mod test_vectors;

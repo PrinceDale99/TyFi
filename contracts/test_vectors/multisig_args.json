@@ -1,0 +1,42 @@
+{
+  "$comment": "Signed messages that bind their arguments, checked by both contracts/typhoon_resilience_vault/src/test_vectors.rs and scripts/month2/lib.test.mjs. Seeds are 32 repeated bytes: public test keys, never real ones.",
+  "guardian_cancel_hold": {
+    "typhoon_id": "YOLANDA",
+    "region": "Luzon",
+    "nonce": 0,
+    "fn_name": "guardian_cancel_hold",
+    "args_xdr": "0000001000000001000000020000000f00000007594f4c414e4441000000000f000000054c757a6f6e000000",
+    "digest": "675cd1b06055ce8c9682d20baee0ceeac64aed386bbbc1fcf1d9539146e34b44",
+    "signers": [
+      {
+        "seed_byte": 11,
+        "public_key": "66be7e332c7a453332bd9d0a7f7db055f5c5ef1a06ada66d98b39fb6810c473a",
+        "signature": "6e66ce6e6bd37c32f485cf717dce7a604b52d9f2d0f998685346480da0bc61c098d79b79675949429519b347be673adf5bc8cd37b6a3b61bc4bc317da3535d05"
+      },
+      {
+        "seed_byte": 12,
+        "public_key": "0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d",
+        "signature": "6e5b4802bab9669a54d6a6890ba2549ce5b9fe3ef1165ab06e1b92bc7c96e9e57edbd1b559ca5e05be761e5dfff2dbcec8490896116f6168fd3b9bde58e2330a"
+      }
+    ]
+  },
+  "set_dispute_window": {
+    "secs": 600,
+    "nonce": 0,
+    "fn_name": "set_dispute_window",
+    "args_xdr": "000000100000000100000001000000050000000000000258",
+    "digest": "f13b2ed492578f8f607e85c945f0d98dd333ab4b43d253d88b99fb13441dab48",
+    "signers": [
+      {
+        "seed_byte": 1,
+        "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+        "signature": "8869bb7031eb753f90c6000e252a1ed68c432e3837d508c30be4d64852364bed51efbf586acc4a19489e7a527c674f2490281232d0aa5cfb96775cc70eaa9600"
+      },
+      {
+        "seed_byte": 2,
+        "public_key": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+        "signature": "6164f2ea97643f4209ca86981cc81bbd8981c55058c09f05929fe03295cf058720bf68104d2f4b790433544a77b3a8b4b7b28e28a994304e800c0bad648c5804"
+      }
+    ]
+  }
+}
