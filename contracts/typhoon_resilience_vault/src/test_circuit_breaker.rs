@@ -173,3 +173,44 @@ fn set_dispute_window_needs_the_admin_threshold() {
     let by_guardians = window_sigs(&env, &client, &[&g[0], &g[1]], 600);
     assert_eq!(client.try_set_dispute_window(&by_guardians, &600), Err(Ok(Error::InsufficientSignatures)));
 }
+
+#[test]
+fn the_dao_setter_needs_the_dao_and_keeps_the_bounds() {
+    let env = Env::default();
+    let (client, id, _a) = vault(&env);
+    env.mock_all_auths();
+    assert_eq!(client.try_dao_update_dispute_window(&600), Err(Ok(Error::Unauthorized)), "no DAO configured");
+
+    let dao = Address::generate(&env);
+    env.as_contract(&id, || env.storage().instance().set(&DataKey::DaoAddress, &dao));
+    env.set_auths(&[]);
+    assert!(client.try_dao_update_dispute_window(&600).is_err(), "caller is not the DAO");
+    assert_eq!(client.get_dispute_window(), DAY);
+
+    env.mock_all_auths();
+    client.dao_update_dispute_window(&600);
+    assert_eq!(env.auths()[0].0, dao, "it is the DAO's authorization that was required");
+    assert_eq!(client.get_dispute_window(), 600);
+    for bad in [59, WEEK + 1] {
+        assert_eq!(client.try_dao_update_dispute_window(&bad), Err(Ok(Error::InvalidAmount)));
+    }
+}
+
+#[test]
+fn changing_the_window_never_moves_an_existing_hold() {
+    let f = insured();
+    consensus(&f, "YOLANDA", "Luzon");
+    let before = hold(&f, "YOLANDA", "Luzon");
+    let dao = Address::generate(&f.env);
+    f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::DaoAddress, &dao));
+
+    f.client.dao_update_dispute_window(&60);
+    assert_eq!(hold(&f, "YOLANDA", "Luzon"), before);
+    at(&f, T0 + 60);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)), "a shorter window must not release it early");
+
+    f.client.dao_update_dispute_window(&WEEK);
+    assert_eq!(hold(&f, "YOLANDA", "Luzon"), before);
+    at(&f, T0 + 600);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000), "a longer window must not delay it");
+}

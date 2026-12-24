@@ -847,6 +847,15 @@ impl TyphoonVault {
         Ok(())
     }
 
+    /// DAO ONLY: Update the dispute window for future consensus, 60 s to 7 days.
+    pub fn dao_update_dispute_window(env: Env, secs: u64) -> Result<(), Error> {
+        let dao: Address = env.storage().instance().get(&DataKey::DaoAddress).ok_or(Error::Unauthorized)?;
+        dao.require_auth();
+        store_dispute_window(&env, secs)?;
+        env.events().publish((Symbol::new(&env, "dao_dispute_window_set"),), secs);
+        Ok(())
+    }
+
     /// DAO ONLY: Register or deactivate a weather oracle via DAO governance.
     /// Unlike set_oracle (admin multisig), this path is governed by token-weighted vote.
     pub fn dao_set_oracle(env: Env, oracle: Address, active: bool) -> Result<(), Error> {
