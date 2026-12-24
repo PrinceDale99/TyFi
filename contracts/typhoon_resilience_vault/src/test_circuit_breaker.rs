@@ -5,10 +5,12 @@ extern crate std;
 
 use super::*;
 use crate::test::{pass_dispute_window, set_oracle_active};
+use crate::test_guardian::{digest, vault, xdr_bytes, Key};
 use crate::test_lockout::*;
-use soroban_sdk::{testutils::Address as _, Address};
+use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env, Vec};
 
 const DAY: u64 = 86_400;
+const WEEK: u64 = 7 * DAY;
 
 fn set_window(f: &Fx, secs: u64) {
     f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::DisputeWindowSecs, &secs));
@@ -113,4 +115,61 @@ fn mainnet_mode_single_oracle_consensus_is_held_too() {
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)));
     pass_dispute_window(&f.env, &f.client, &sym(&f.env, "YOLANDA"), &sym(&f.env, "Luzon"));
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
+
+// --- dispute window setters ----------------------------------------------------
+
+/// Admin signatures for `set_dispute_window`, bound to `secs`.
+fn window_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key], secs: u64) -> Sigs {
+    let mut fn_name = b"set_dispute_window".to_vec();
+    fn_name.extend_from_slice(&digest_of_args(env, secs));
+    let d = digest(client.admin_nonce(), &fn_name, &[]);
+    let mut sigs = Vec::new(env);
+    for s in signers {
+        sigs.push_back(s.sign(env, d));
+    }
+    sigs
+}
+
+fn digest_of_args(env: &Env, secs: u64) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(xdr_bytes(&(secs,).to_xdr(env))).into()
+}
+
+#[test]
+fn admin_sets_the_window_within_60_seconds_and_7_days() {
+    let env = Env::default();
+    let (client, _id, a) = vault(&env);
+    let try_set = |secs: u64| client.try_set_dispute_window(&window_sigs(&env, &client, &[&a[0], &a[1]], secs), &secs);
+    for bad in [0, 59, WEEK + 1, u64::MAX] {
+        assert_eq!(try_set(bad), Err(Ok(Error::InvalidAmount)), "{bad}");
+    }
+    assert_eq!(client.get_dispute_window(), DAY);
+    for good in [60, 600, WEEK] {
+        assert_eq!(try_set(good), Ok(Ok(())), "{good}");
+        assert_eq!(client.get_dispute_window(), good);
+    }
+}
+
+#[test]
+fn a_window_signature_is_bound_to_its_value() {
+    let env = Env::default();
+    let (client, _id, a) = vault(&env);
+    let for_a_day = window_sigs(&env, &client, &[&a[0], &a[1]], DAY);
+    assert!(client.try_set_dispute_window(&for_a_day, &60).is_err(), "signed for a day, sent as 60 s");
+    assert_eq!(client.get_dispute_window(), DAY);
+    assert_eq!(client.admin_nonce(), 0, "a rejected call must not use the nonce");
+    client.set_dispute_window(&for_a_day, &DAY);
+    assert!(client.try_set_dispute_window(&for_a_day, &DAY).is_err(), "replay");
+}
+
+#[test]
+fn set_dispute_window_needs_the_admin_threshold() {
+    let env = Env::default();
+    let (client, _id, a) = vault(&env);
+    let one = window_sigs(&env, &client, &[&a[0]], 600);
+    assert_eq!(client.try_set_dispute_window(&one, &600), Err(Ok(Error::InsufficientSignatures)));
+    let g = guardians();
+    let by_guardians = window_sigs(&env, &client, &[&g[0], &g[1]], 600);
+    assert_eq!(client.try_set_dispute_window(&by_guardians, &600), Err(Ok(Error::InsufficientSignatures)));
 }

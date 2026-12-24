@@ -371,6 +371,15 @@ fn dispute_window(env: &Env) -> u64 {
     env.storage().instance().get(&DataKey::DisputeWindowSecs).unwrap_or(DEFAULT_DISPUTE_WINDOW_SECS)
 }
 
+/// Store a new dispute window. Only consensus reached afterwards uses it.
+fn store_dispute_window(env: &Env, secs: u64) -> Result<(), Error> {
+    if !(MIN_DISPUTE_WINDOW_SECS..=MAX_DISPUTE_WINDOW_SECS).contains(&secs) {
+        return Err(Error::InvalidAmount);
+    }
+    env.storage().instance().set(&DataKey::DisputeWindowSecs, &secs);
+    Ok(())
+}
+
 /// Hold a consensus that was just reached: claims stay blocked until
 /// `release_at`, then open by themselves (`claim_gate` compares timestamps).
 fn create_hold(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Error> {
@@ -734,6 +743,23 @@ impl TyphoonVault {
     /// Current waiting period in seconds (72 h when never set).
     pub fn get_waiting_period(env: Env) -> u64 {
         env.storage().instance().get(&DataKey::WaitingPeriodSecs).unwrap_or(DEFAULT_WAITING_PERIOD_SECS)
+    }
+
+    /// Set the dispute window for future consensus (admin multisig), 60 s to 7 days.
+    ///
+    /// The signature is bound to `secs`, like `set_guardians`: signers sign
+    /// `sha256( admin_nonce_be_8 || b"set_dispute_window" || sha256(xdr((secs,))) )`,
+    /// so a signature for one window cannot be used to set a shorter one.
+    pub fn set_dispute_window(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
+        let args_hash = env.crypto().sha256(&(secs,).to_xdr(&env)).to_array();
+        let mut fn_name = [0u8; 18 + 32];
+        fn_name[..18].copy_from_slice(b"set_dispute_window");
+        fn_name[18..].copy_from_slice(&args_hash);
+        require_multisig_auth(&env, &fn_name, signatures)?;
+
+        store_dispute_window(&env, secs)?;
+        env.events().publish((Symbol::new(&env, "dispute_window_set"),), secs);
+        Ok(())
     }
 
     /// Set the consensus quorum threshold
