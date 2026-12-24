@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ExternalLink, Loader2, Lock, ShieldCheck, Wind, XCircle } from 'lucide-react';
 import type { FarmData } from '../types';
-import { claimPayoutOnChain, getConsensusStatus, isUserRejection } from '../lib/stellar';
-import { payoutPhase, type ConsensusStatus } from '../lib/payoutHold';
+import { claimPayoutOnChain, getClaimEligibility, isUserRejection, type ClaimEligibility } from '../lib/stellar';
+import { payoutPhase } from '../lib/payoutHold';
 import { describeVaultError } from '../lib/stormLockout';
 import { PayoutHoldNotice } from './PayoutHoldNotice';
 import { explorerTxUrl, getClaimedPayoutStroops, requestZkWeatherProof, type ZkWeatherResult } from '../lib/zkOracle';
@@ -40,21 +40,32 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
   const [verified, setVerified] = useState<ZkWeatherResult | null>(null);
   const [claim, setClaim] = useState<{ txHash: string; xlm: number | null } | null>(null);
 
-  // undefined = still checking, null = the check failed
-  const [status, setStatus] = useState<ConsensusStatus | null | undefined>(undefined);
-
   const farm = farms.find(f => f.id === farmId) ?? farms[0];
 
-  // The verified report is held for the dispute window; the vault says when it opens.
+  // The vault's answer, kept with the question it answers so that switching
+  // farm or wallet never shows the previous policy's result.
+  // undefined = still checking, null = the check failed
+  const [answer, setAnswer] = useState<{ key: string; value: ClaimEligibility | null } | null>(null);
+  const latestRequest = useRef(0);
+  const policyFarmId = farm?.id;
+  const key = [walletAddress, policyFarmId, verified?.txHash].join('|');
+  const status = answer?.key === key ? answer.value : undefined;
+
+  // The verified report is held for the dispute window; the vault says when it
+  // opens, and whether this farm's policy covers it.
   const refreshStatus = useCallback(() => {
-    if (!verified) return;
-    getConsensusStatus(verified.typhoonId, verified.region, 'testnet')
-      .then(setStatus)
+    if (!verified || !walletAddress || !policyFarmId) return;
+    const request = ++latestRequest.current;
+    const settle = (value: ClaimEligibility | null) => {
+      if (request === latestRequest.current) setAnswer({ key, value });
+    };
+    getClaimEligibility(walletAddress, policyFarmId, verified.typhoonId, POLICY_SEASON, 'testnet')
+      .then(settle)
       .catch(e => {
-        console.error('Could not read the payout hold:', e);
-        setStatus(null);
+        console.error('Could not check the claim:', e);
+        settle(null);
       });
-  }, [verified]);
+  }, [verified, walletAddress, policyFarmId, key]);
   useEffect(() => refreshStatus(), [refreshStatus]);
   // Keep trying after a failed read (RPC hiccup), or the claim button never appears.
   useEffect(() => {
@@ -62,15 +73,15 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
     const retry = window.setInterval(refreshStatus, 5_000);
     return () => window.clearInterval(retry);
   }, [status, refreshStatus]);
+  const blocked = !status ? null : !status.policyActive ? 'Not insured on-chain for this season' : status.refusal;
   const phase = status ? payoutPhase(status) : null;
-  const hold = phase === 'held' || phase === 'cancelled' ? status?.hold : null;
+  const hold = !blocked && (phase === 'held' || phase === 'cancelled') ? status?.hold : null;
 
   const prove = async () => {
     if (!farm) return;
     setStage('proving');
     setError(null);
     setVerified(null);
-    setStatus(undefined);
     setClaim(null);
     try {
       const result = await requestZkWeatherProof({ typhoonId, region: farm.region, windSpeed, damagePercentage: damage });
@@ -209,8 +220,9 @@ export const ZkPayoutPanel: React.FC<Props> = ({ farms, walletAddress, addNotifi
           )}
 
           {stage !== 'paid' && hold && <PayoutHoldNotice hold={hold} onRefresh={refreshStatus} />}
-          {stage !== 'paid' && !hold && (
-            <button onClick={claimPayout} disabled={busy || !walletAddress || phase !== 'open'}
+          {stage !== 'paid' && blocked && <p data-testid="claim-blocked" className="text-xs font-bold text-amber-300">{blocked}</p>}
+          {stage !== 'paid' && !hold && !blocked && walletAddress && (
+            <button onClick={claimPayout} disabled={busy || phase !== 'open'}
               className="w-full md:w-auto px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase tracking-widest disabled:opacity-50 flex items-center justify-center gap-2">
               {stage === 'claiming' ? <><Loader2 size={14} className="animate-spin" /> Claiming…</> : status === undefined ? 'Checking the vault…'
                 : status === null ? 'Could not reach the vault, retrying…'
