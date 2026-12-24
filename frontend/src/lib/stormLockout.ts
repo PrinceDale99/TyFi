@@ -22,7 +22,7 @@ export const lockoutMessage = (region: string): string =>
   `Cover is paused in ${region.replace(/_/g, ' ')} while a typhoon is approaching`;
 
 const WAITING_PERIOD_MESSAGE =
-  'This policy is still in its waiting period, so this storm is not covered. Cover only counts for storms that form after the waiting period ends.';
+  'This storm was reported before this policy’s cover started, so it is not covered. Cover only counts for storms reported after the waiting period ends.';
 
 /**
  * Turns a vault error surfaced as "Error(Contract, #N)" into a readable
