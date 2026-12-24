@@ -1,0 +1,61 @@
+/**
+ * Pure helpers for the payout dispute window (vault circuit breaker). No
+ * network or React in here, so they are unit-tested directly.
+ */
+import { formatManila } from './stormLockout';
+
+export interface ConsensusHoldInfo {
+  /** Unix seconds when claims open. Fixed when consensus is reached. */
+  releaseAt: number;
+  cancelled: boolean;
+}
+
+/** What the vault says about one storm in one region. */
+export interface ConsensusStatus {
+  consensusReached: boolean;
+  /** `is_claimable`: the same rule `claim_payout` applies. */
+  claimable: boolean;
+  /** null when the consensus has no hold (reached before holds existed). */
+  hold: ConsensusHoldInfo | null;
+}
+
+export type PayoutPhase = 'no-consensus' | 'held' | 'cancelled' | 'open';
+
+/**
+ * The state to show. `claimable` comes from the chain and wins: the local
+ * clock only drives the countdown and never opens a claim on its own.
+ */
+export const payoutPhase = (s: ConsensusStatus): PayoutPhase => {
+  if (s.claimable) return 'open';
+  if (!s.consensusReached) return 'no-consensus';
+  return s.hold?.cancelled ? 'cancelled' : 'held';
+};
+
+/** Decodes the vault's ConsensusHold struct (scValToNative output); null for None or anything unexpected. */
+export const toConsensusHold = (native: unknown): ConsensusHoldInfo | null => {
+  if (!native || typeof native !== 'object') return null;
+  const h = native as Record<string, unknown>;
+  const releaseAt = Number(h.release_at);
+  if (!Number.isFinite(releaseAt) || releaseAt <= 0) return null;
+  return { releaseAt, cancelled: h.cancelled === true };
+};
+
+/** True when a simulation failed because the deployed vault lacks the function (not upgraded yet). */
+export const isMissingFunctionError = (error: unknown): boolean =>
+  /Error\(WasmVm, MissingValue\)/.test(String((error as { message?: unknown })?.message ?? error ?? ''));
+
+export const HOLD_CANCELLED_MESSAGE = 'This storm report was cancelled by the co-op guardians';
+export const heldMessage = (releaseAtSec: number): string => `Payout under review until ${formatManila(releaseAtSec)}`;
+
+/** "1d 02h 03m", "2h 03m 04s" or "9m 05s" until `releaseAtSec`; null once it has passed. */
+export const formatCountdown = (releaseAtSec: number, nowMs: number): string | null => {
+  const left = Math.ceil(releaseAtSec - nowMs / 1000);
+  if (!Number.isFinite(left) || left <= 0) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const d = Math.floor(left / 86_400);
+  const h = Math.floor(left / 3_600) % 24;
+  const m = Math.floor(left / 60) % 60;
+  if (d > 0) return `${d}d ${pad(h)}h ${pad(m)}m`;
+  if (h > 0) return `${h}h ${pad(m)}m ${pad(left % 60)}s`;
+  return `${m}m ${pad(left % 60)}s`;
+};
