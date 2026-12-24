@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { formatCountdown, heldMessage, isMissingFunctionError, payoutPhase, toConsensusHold } from './payoutHold';
+import { describeVaultError } from './stormLockout';
+import { describePasskeyError } from './passkey/errors';
+import { PasskeyAuthorizationError } from './passkey/authorize';
 
 const hold = { releaseAt: 1_000, cancelled: false };
 
@@ -58,6 +61,13 @@ describe('formatCountdown', () => {
 describe('messages', () => {
   it('shows the release time in Philippine time', () => {
     expect(heldMessage(1_797_850_371)).toBe('Payout under review until Dec 21, 2026, 6:52 PM PHT');
+  });
+
+  it('explains #22 and #23, for wallets and for passkey simulations', () => {
+    expect(describeVaultError('Error(Contract, #22)')).toMatch(/under review/);
+    expect(describeVaultError('Error(Contract, #23)')).toBe('This storm report was cancelled by the co-op guardians');
+    const passkey = new PasskeyAuthorizationError('simulation', 'HostError: Error(Contract, #22)');
+    expect(describePasskeyError(passkey)).toMatch(/under review/);
   });
 });
 
