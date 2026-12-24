@@ -1577,13 +1577,14 @@ impl TyphoonVault {
         claim_gate(&env, &typhoon_id, &policy.region)?;
 
         // Waiting period: cover bought after the storm formed must not pay out.
-        // If either timestamp is missing the policy or the consensus predates
-        // this feature (written before the upgrade), so there is nothing to
-        // compare and the claim is allowed, as it was before.
+        // subscribe always writes PolicyActiveFrom and every consensus writes
+        // ConsensusAt, so a missing one means it predates this feature:
+        // - policy without a start time: a Month 1 policy, claims as before;
+        // - dated policy, undated consensus: the storm is older than the policy.
         let active_from: Option<u64> = env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone()));
         let consensus_at: Option<u64> = env.storage().persistent().get(&DataKey::ConsensusAt(typhoon_id.clone(), policy.region.clone()));
-        if let (Some(active_from), Some(consensus_at)) = (active_from, consensus_at) {
-            if consensus_at < active_from {
+        if let Some(active_from) = active_from {
+            if consensus_at.map_or(true, |at| at < active_from) {
                 return Err(Error::PolicyInWaitingPeriod);
             }
         }
@@ -1656,8 +1657,10 @@ impl TyphoonVault {
         env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id, region))
     }
 
-    /// Whether `claim_payout` would accept this consensus now. It does not
-    /// check the farmer's own policy or waiting period.
+    /// Whether this storm's consensus is open for claims in this region. It
+    /// does not check the farmer's own policy or waiting period, so it stays
+    /// true for old storms that newer policies cannot claim. To check one
+    /// policy, simulate `claim_payout`.
     pub fn is_claimable(env: Env, typhoon_id: Symbol, region: Symbol) -> bool {
         claim_gate(&env, &typhoon_id, &region).is_ok()
     }

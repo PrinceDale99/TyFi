@@ -567,21 +567,70 @@ fn legacy_policy_without_active_from_still_pays() {
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
+/// Consensus as the Month 1 code left it: no ConsensusAt and no ConsensusHold key.
+fn legacy_consensus(f: &Fx, typhoon: &str, region: &str) {
+    consensus(f, typhoon, region);
+    f.env.as_contract(&f.id, || {
+        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, typhoon), sym(&f.env, region)));
+        f.env.storage().persistent().remove(&DataKey::ConsensusHold(sym(&f.env, typhoon), sym(&f.env, region)));
+    });
+}
+
 #[test]
-fn legacy_consensus_without_consensus_at_still_pays() {
+fn new_policy_cannot_claim_a_legacy_consensus() {
+    // The storm resolved before the upgrades; the policy was bought afterwards
+    // and its own waiting period is long over.
     let f = fx();
     set_wait(&f, 600);
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    at(&f, T0 + DAY);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
-    at(&f, T0 + 10);
-    consensus(&f, "YOLANDA", "Luzon");
-    // Simulate consensus recorded before the upgrades: no ConsensusAt and no
-    // ConsensusHold key. With no hold it is claimable at once.
+    at(&f, T0 + 30 * DAY);
+
+    let farmer_before = f.token.balance(&f.farmer);
+    let vault_before = f.token.balance(&f.id);
+    let coverage_before = f.client.get_total_outstanding_coverage();
+    let deposited_before = f.client.get_total_reinsurance_deposited();
+
+    // The storm itself is open: only this policy is refused.
+    assert!(f.client.is_claimable(&sym(&f.env, "ODETTE"), &sym(&f.env, "Luzon")));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Err(Ok(Error::PolicyInWaitingPeriod)));
+
+    assert_eq!(f.token.balance(&f.farmer), farmer_before);
+    assert_eq!(f.token.balance(&f.id), vault_before);
+    assert_eq!(f.client.get_total_outstanding_coverage(), coverage_before);
+    assert_eq!(f.client.get_total_reinsurance_deposited(), deposited_before);
+    let p = f.client.get_farm_policy(&f.farmer, &sym(&f.env, "Farm1"), &sym(&f.env, "Wet2026")).unwrap();
+    assert!(p.is_active, "a refused claim must leave the policy active");
+
+    // The same policy still pays for a storm reported after its cover started.
+    consensus(&f, "PEPITO", "Luzon");
+    release(&f, "PEPITO", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "PEPITO"), Ok(1_000));
+}
+
+#[test]
+fn zero_waiting_period_does_not_open_a_legacy_consensus() {
+    let f = fx();
+    set_wait(&f, 0);
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(active_from(&f, "Farm1", "Wet2026"), Some(T0));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Err(Ok(Error::PolicyInWaitingPeriod)));
+}
+
+#[test]
+fn legacy_policy_still_claims_a_legacy_consensus() {
+    // Both written by the Month 1 code: no timestamps and no hold.
+    let f = fx();
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     f.env.as_contract(&f.id, || {
-        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
-        f.env.storage().persistent().remove(&DataKey::ConsensusHold(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")));
+        f.env.storage().persistent().remove(&DataKey::PolicyActiveFrom(f.farmer.clone(), sym(&f.env, "Farm1"), sym(&f.env, "Wet2026")))
     });
-    assert!(f.client.is_claimable(&sym(&f.env, "YOLANDA"), &sym(&f.env, "Luzon")));
-    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    let before = f.token.balance(&f.farmer);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Ok(1_000));
+    assert_eq!(f.token.balance(&f.farmer), before + 1_000);
 }
 
 #[test]
