@@ -120,11 +120,12 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
           // With a wallet connected the vault decides: no claim without an active
           // on-chain policy and oracle consensus for this typhoon in its region.
           const phase = onChain?.policyActive ? payoutPhase(onChain) : null;
-          const hold = phase === 'held' || phase === 'cancelled' ? onChain?.hold : null;
+          const hold = !onChain?.refusal && (phase === 'held' || phase === 'cancelled') ? onChain?.hold : null;
           const blockedReason = !walletAddress ? null
             : onChain === undefined ? 'Checking the vault…'
             : onChain === null ? 'Could not reach the vault. Try again shortly.'
             : !onChain.policyActive ? 'Not insured on-chain for this season'
+            : onChain.refusal ? onChain.refusal
             : phase === 'no-consensus' ? `Waiting for oracle consensus on ${typhoonId}`
             : phase !== 'open' ? 'This payout cannot be claimed yet'
             : null;
@@ -170,9 +171,9 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
               ) : farmTriggered && hold ? (
                 <PayoutHoldNotice hold={hold} onRefresh={() => setEligibilityRefresh(n => n + 1)} />
               ) : farmTriggered && blockedReason ? (
-                <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5">
-                  <AlertCircle size={16} className="text-amber-400" />
-                  <span className="text-xs font-bold text-slate-400">{blockedReason}</span>
+                <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5 px-4">
+                  <AlertCircle size={16} className="text-amber-400 shrink-0" />
+                  <span data-testid="claim-blocked" className="text-xs font-bold text-slate-400">{blockedReason}</span>
                 </div>
               ) : farmTriggered ? (
                 <div className="space-y-1.5 w-full">
