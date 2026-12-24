@@ -23,6 +23,15 @@
       "wasmHash": "e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189",
       "rollbackWasmHash": "63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8",
       "at": "2026-12-24T06:14:36.830Z"
+    },
+    {
+      "step": "set_dispute_window",
+      "actor": "deployer",
+      "txHash": "f2ae2fdaac726f9f71b8bcbb1ef1bb99fa9418db5825dda706862bac1fa5676e",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f2ae2fdaac726f9f71b8bcbb1ef1bb99fa9418db5825dda706862bac1fa5676e",
+      "ledger": 6413901,
+      "secs": 600,
+      "at": "2026-12-24T06:19:26.552Z"
     }
   ],
   "baseline": {
@@ -289,10 +298,10 @@
       {
         "name": "dispute window (s)",
         "before": "(not in old code)",
-        "after": "86400",
+        "after": "600",
         "ok": true
       }
     ],
-    "at": "2026-12-24T06:14:48.445Z"
+    "at": "2026-12-24T06:20:32.504Z"
   }
 }
