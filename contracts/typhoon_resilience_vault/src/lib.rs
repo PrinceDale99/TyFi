@@ -392,6 +392,29 @@ fn create_hold(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Er
     Ok(())
 }
 
+/// Let oracles report again after a cancel: if this consensus was cancelled,
+/// remove everything it left behind, so nothing from the cancelled round can
+/// count towards the new one. Callers must have authorised the oracle first.
+fn clear_cancelled_consensus(env: &Env, typhoon_id: &Symbol, region: &Symbol) {
+    let storage = env.storage().persistent();
+    let pair = (typhoon_id.clone(), region.clone());
+    let hold_key = DataKey::ConsensusHold(pair.0.clone(), pair.1.clone());
+    if !storage.get::<_, ConsensusHold>(&hold_key).is_some_and(|h| h.cancelled) {
+        return;
+    }
+    let reported_key = DataKey::ReportedOracles(pair.0.clone(), pair.1.clone());
+    let reported: Vec<Address> = storage.get(&reported_key).unwrap_or(Vec::new(env));
+    for oracle in reported.iter() {
+        storage.remove(&DataKey::Report(pair.0.clone(), pair.1.clone(), oracle));
+    }
+    storage.remove(&reported_key);
+    storage.remove(&DataKey::ConsensusReached(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::ConsensusDamagePercentage(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::OracleWindSpeed(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::ConsensusAt(pair.0, pair.1));
+    storage.remove(&hold_key);
+}
+
 /// The one rule deciding whether a consensus can be claimed, shared by
 /// `claim_payout` and `is_claimable`. Consensus reached before holds existed
 /// has no hold and stays claimable.
@@ -1463,7 +1486,10 @@ impl TyphoonVault {
             return Err(Error::InvalidAmount);
         }
 
+        // Before anything is cleared: only an active oracle may reopen a
+        // cancelled consensus.
         require_active_oracle(env, oracle)?;
+        clear_cancelled_consensus(env, typhoon_id, region);
 
         let already_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone())).unwrap_or(false);
         if already_reached {

@@ -408,3 +408,170 @@ fn claims_ignore_the_released_flag() {
     });
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)));
 }
+
+// --- re-reporting after a cancel -------------------------------------------------
+
+/// Reports for YOLANDA in Luzon as `oracle`.
+fn report(f: &Fx, oracle: &Address, damage: u32, wind: u32) -> CallResult {
+    f.client
+        .try_submit_weather_report(oracle, &sym(&f.env, "YOLANDA"), &sym(&f.env, "Luzon"), &damage, &wind)
+        .map(|r| r.unwrap())
+}
+
+fn cancel_yolanda(f: &Fx, g: &[Key; 3]) {
+    assert_eq!(cancel(f, &cancel_sigs(f, &[&g[0], &g[1]], "YOLANDA", "Luzon"), "YOLANDA", "Luzon"), Ok(()));
+}
+
+fn damage(f: &Fx) -> Option<u32> {
+    f.client.get_consensus_damage_percentage(&sym(&f.env, "YOLANDA"), &sym(&f.env, "Luzon"))
+}
+
+fn another_oracle(f: &Fx) -> Address {
+    let o = Address::generate(&f.env);
+    set_oracle_active(&f.env, &f.id, &o, true);
+    o
+}
+
+fn set_quorum(f: &Fx, quorum: u32) {
+    f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::QuorumThreshold, &quorum));
+}
+
+#[test]
+fn a_new_report_after_a_cancel_gets_its_own_full_window() {
+    let (f, g) = held(); // 100% damage at T0
+    at(&f, T0 + 100);
+    cancel_yolanda(&f, &g);
+    at(&f, T0 + 5_000);
+    assert_eq!(report(&f, &f.oracle, 40, 95), Ok(()));
+    assert_eq!(
+        hold(&f, "YOLANDA", "Luzon"),
+        Some(ConsensusHold { release_at: T0 + 5_600, cancelled: false, created_at: T0 + 5_000, released: false })
+    );
+    assert_eq!(damage(&f), Some(40));
+    at(&f, T0 + 5_599);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)));
+    at(&f, T0 + 5_600);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(400), "pays the new 40%, not the cancelled 100%");
+}
+
+#[test]
+fn the_new_consensus_can_be_cancelled_again() {
+    let (f, g) = held();
+    cancel_yolanda(&f, &g);
+    assert_eq!(report(&f, &f.oracle, 90, 150), Ok(()));
+    cancel_yolanda(&f, &g);
+    at(&f, T0 + DAY);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutCancelled)));
+}
+
+#[test]
+fn a_live_consensus_still_cannot_be_overwritten() {
+    let (f, _g) = held();
+    assert_eq!(report(&f, &f.oracle, 10, 80), Err(Ok(Error::AlreadyInitialized)));
+    at(&f, T0 + DAY); // released
+    assert_eq!(report(&f, &f.oracle, 10, 80), Err(Ok(Error::AlreadyInitialized)));
+    assert_eq!(damage(&f), Some(100));
+}
+
+#[test]
+fn a_non_oracle_cannot_clear_a_cancelled_consensus() {
+    let (f, g) = held();
+    cancel_yolanda(&f, &g);
+    let before = hold(&f, "YOLANDA", "Luzon");
+    let stranger = Address::generate(&f.env);
+    assert_eq!(report(&f, &stranger, 100, 200), Err(Ok(Error::Unauthorized)));
+    // A removed oracle is a stranger too.
+    set_oracle_active(&f.env, &f.id, &f.oracle, false);
+    assert_eq!(report(&f, &f.oracle, 100, 200), Err(Ok(Error::Unauthorized)));
+    assert_eq!(hold(&f, "YOLANDA", "Luzon"), before);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutCancelled)));
+}
+
+#[test]
+fn an_invalid_report_leaves_the_cancelled_state_untouched() {
+    let (f, g) = held();
+    cancel_yolanda(&f, &g);
+    assert_eq!(report(&f, &f.oracle, 101, 150), Err(Ok(Error::InvalidAmount)));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutCancelled)));
+}
+
+#[test]
+fn quorum_2_needs_two_new_reports_and_nothing_old_leaks_in() {
+    let f = insured();
+    let g = guardians();
+    install_guardians(&f, &[&g[0], &g[1], &g[2]], 2);
+    set_quorum(&f, 2);
+    let (b, c) = (another_oracle(&f), another_oracle(&f));
+    assert_eq!(report(&f, &f.oracle, 100, 200), Ok(()));
+    assert_eq!(report(&f, &b, 100, 200), Ok(()));
+    assert_eq!(damage(&f), Some(100));
+    cancel_yolanda(&f, &g);
+
+    // First new report: the cancelled round is gone and one report is not
+    // a quorum, although two oracles had reported before.
+    at(&f, T0 + 1_000);
+    assert_eq!(report(&f, &c, 20, 90), Ok(()));
+    assert_eq!(hold(&f, "YOLANDA", "Luzon"), None);
+    assert_eq!(damage(&f), None);
+    f.env.as_contract(&f.id, || {
+        let s = f.env.storage().persistent();
+        let (t, r) = (sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon"));
+        assert_eq!(s.get(&DataKey::ReportedOracles(t.clone(), r.clone())), Some(vec![&f.env, c.clone()]));
+        for old in [&f.oracle, &b] {
+            assert!(!s.has(&DataKey::Report(t.clone(), r.clone(), old.clone())));
+        }
+        assert!(!s.has(&DataKey::ConsensusReached(t.clone(), r.clone())));
+        assert!(!s.has(&DataKey::ConsensusDamagePercentage(t.clone(), r.clone())));
+        assert!(!s.has(&DataKey::OracleWindSpeed(t.clone(), r.clone())));
+        assert!(!s.has(&DataKey::ConsensusAt(t, r)));
+    });
+    at(&f, T0 + 10 * DAY);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::NoConsensus)), "waiting does not open a half-reported storm");
+
+    // Second new report: average of the two new readings only.
+    assert_eq!(report(&f, &b, 40, 100), Ok(()));
+    assert_eq!(damage(&f), Some(30));
+    assert_eq!(hold(&f, "YOLANDA", "Luzon").unwrap().release_at, T0 + 10 * DAY + 600);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PayoutHeld)));
+    at(&f, T0 + 10 * DAY + 600);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(300));
+}
+
+#[test]
+fn mainnet_mode_can_re_report_after_a_cancel() {
+    let (f, g) = held();
+    f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::IsMainnetMode, &true));
+    cancel_yolanda(&f, &g);
+    let stranger = another_oracle(&f); // active in the testnet list, but not the single oracle
+    assert_eq!(report(&f, &stranger, 50, 120), Err(Ok(Error::Unauthorized)));
+    assert_eq!(report(&f, &f.oracle, 50, 120), Ok(()));
+    at(&f, T0 + 600);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(500));
+}
+
+#[test]
+fn clearing_one_typhoon_leaves_the_others_alone() {
+    let (f, g) = held();
+    consensus(&f, "ODETTE", "Luzon");
+    consensus(&f, "YOLANDA", "Visayas");
+    let others = (hold(&f, "ODETTE", "Luzon"), hold(&f, "YOLANDA", "Visayas"));
+    cancel_yolanda(&f, &g);
+    assert_eq!(report(&f, &f.oracle, 40, 95), Ok(()));
+    assert_eq!((hold(&f, "ODETTE", "Luzon"), hold(&f, "YOLANDA", "Visayas")), others);
+}
+
+#[test]
+fn a_re_report_is_judged_on_its_own_time_for_the_waiting_period() {
+    // Farm2 is bought after the first report. The re-report replaces
+    // ConsensusAt, so Farm2 qualifies only if its own wait ended by then.
+    let (f, g) = held();
+    set_wait(&f, 1_000);
+    at(&f, T0 + 10);
+    assert_eq!(subscribe(&f, "Farm2", "Luzon", "Wet2026"), Ok(()));
+    cancel_yolanda(&f, &g);
+    at(&f, T0 + 500);
+    assert_eq!(report(&f, &f.oracle, 100, 150), Ok(()));
+    release(&f, "YOLANDA", "Luzon");
+    assert_eq!(claim(&f, "Farm2", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+}
