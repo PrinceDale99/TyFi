@@ -111,152 +111,23 @@ These are **partly mocked**, so their file names start with `mocked-` and each i
 
 - **A cancel does not stop the oracle.** In a real incident the admin must also deactivate it with `set_oracle(oracle, false)`.
 - **A new report counts from its own time.** Cover bought after a cancelled report can qualify for the new one if its waiting period has ended by then. The region storm alert, which blocks new cover, is the protection against that.
-- **The app's claim button shows its own damage estimate, not the vault's.** `PayoutStatus` takes the percentage from the weather feed (and the AI estimate, if used). The vault still pays the on-chain figure, so the button can show a different amount from the one paid.
 - **The weather-trigger endpoint is a public testnet sandbox.** Anyone can submit a report through it, and the vault accepts a single report (quorum 1), which is a testnet setting. **Access control and a rate limit are required before mainnet.** Neither is built.
 
 ## Tests
 
-**The `functions` suite is not reliable on the development machine when memory is low.** Three of the seven runs below failed. Each time the Groth16 proof test (`zk/prover.test.ts`) ran out of memory, on code that did not change between runs; every other test passed.
+Final run before the PR, on 2026-12-25:
 
-- With all test files at once: 1 failed, 3 passed. In the failed run the whole proof file crashed, so its tests did not run.
-- One file at a time, which is now how `npm test` runs: 2 failed, 1 passed, while another program was using about 4 GB.
+| Suite | Passed | Failed |
+|---|---|---|
+| Contracts (`cargo test --workspace`) | 235 | 0 |
+| Functions (`npm test`) | 85 | 0 |
+| Frontend (`vitest run`) | 96 | 0 |
+| Frontend build | ok | - |
+| Scripts (`lib.test.mjs`) | 3 | 0 |
 
-No test is skipped. All runs are below, including the failed ones. The proof code was not changed this week.
+**The `functions` suite needs free memory.** 3 of 7 earlier runs on 2026-12-24 failed, on unchanged code, each time because the Groth16 proof test (`zk/prover.test.ts`) ran out of memory. The final run was made with other heavy programs closed. No test is skipped.
 
-```text
-# Week 2 test runs (2026-12-24, branch month2/week2-circuit-breaker)
-
-$ cd contracts && CARGO_BUILD_JOBS=1 cargo test --workspace
-     Running unittests src\lib.rs (smart_wallet_factory)
-running 16 tests
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
-     Running unittests src\lib.rs (smart_wallet)
-running 30 tests
-test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
-     Running unittests src\lib.rs (tyfi_dao)
-running 24 tests
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
-     Running unittests src\lib.rs (typhoon_resilience_vault)
-running 129 tests
-test result: ok. 129 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
-     Running tests\helpers.rs (helpers)
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-     Running tests\test_admin_multisig.rs (test_admin_multisig)
-running 6 tests
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
-     Running tests\test_dao_bridge.rs (test_dao_bridge)
-running 12 tests
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
-     Running tests\test_microloan.rs (test_microloan)
-running 8 tests
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
-     Running tests\test_multisig_auth.rs (test_multisig_auth)
-running 10 tests
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
-   Doc-tests smart_wallet_factory
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-   Doc-tests smart_wallet
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-   Doc-tests tyfi_dao
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-   Doc-tests typhoon_resilience_vault
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-total: 235 passed, 0 failed
-
-$ cd functions && npm test   # all test files at once: FAILED, out of memory
-✔ proves a reading with the Noir circuit in the verifier's format (14696.5799ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-✖ zk\prover.test.ts (11377.2765ms)
-ℹ tests 81
-ℹ pass 80
-ℹ fail 1
-ℹ skipped 0
-
-$ npm test   # same setup, rerun 1 of 3
-✔ proves a reading with the Noir circuit in the verifier's format (13639.5534ms)
-✔ a signed reading above the floor proves and verifies (5781.8367ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
-Could not allocate 536805376 bytes. This may cause severe instability. Trying with 268402688 bytes
-✔ the raw proof verifies off-chain and fails with a tampered signal (4352.6348ms)
-ℹ tests 85
-ℹ pass 85
-ℹ fail 0
-ℹ skipped 0
-
-$ npm test   # same setup, rerun 2 of 3
-✔ proves a reading with the Noir circuit in the verifier's format (13305.1968ms)
-✔ a signed reading above the floor proves and verifies (5290.6654ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
-✔ the raw proof verifies off-chain and fails with a tampered signal (4199.7657ms)
-ℹ tests 85
-ℹ pass 85
-ℹ fail 0
-ℹ skipped 0
-
-$ npm test   # same setup, rerun 3 of 3
-✔ proves a reading with the Noir circuit in the verifier's format (13154.7553ms)
-✔ a signed reading above the floor proves and verifies (5124.6204ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
-✔ the raw proof verifies off-chain and fails with a tampered signal (4219.2591ms)
-ℹ tests 85
-ℹ pass 85
-ℹ fail 0
-ℹ skipped 0
-
-$ npm test   # from here on one file at a time: FAILED, out of memory
-✔ proves a reading with the Noir circuit in the verifier's format (6690.8924ms)
-✔ a signed reading above the floor proves and verifies (3082.7686ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-✖ the raw proof verifies off-chain and fails with a tampered signal (1932.7053ms)
-ℹ tests 85
-ℹ pass 84
-ℹ fail 1
-ℹ skipped 0
-DataCloneError: Data cannot be cloned, out of memory.
-
-$ npm test   # one file at a time, second run
-✔ proves a reading with the Noir circuit in the verifier's format (6224.2346ms)
-✔ a signed reading above the floor proves and verifies (3078.5812ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-✔ the raw proof verifies off-chain and fails with a tampered signal (2285.7575ms)
-ℹ tests 85
-ℹ pass 85
-ℹ fail 0
-ℹ skipped 0
-
-$ npm test   # one file at a time, third run: FAILED, out of memory
-✔ proves a reading with the Noir circuit in the verifier's format (6567.0776ms)
-✔ a signed reading above the floor proves and verifies (2861.3295ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-✖ the raw proof verifies off-chain and fails with a tampered signal (1906.9487ms)
-ℹ tests 85
-ℹ pass 84
-ℹ fail 1
-ℹ skipped 0
-DataCloneError: Data cannot be cloned, out of memory.
-$ node --test scripts/month2/lib.test.mjs
-✔ guardian_cancel_hold message matches the shared vector (32.6456ms)
-✔ set_dispute_window message matches the shared vector (4.951ms)
-✔ changing any argument or the nonce changes the message (0.7123ms)
-ℹ tests 3
-ℹ pass 3
-ℹ fail 0
-
-$ cd frontend && npx vitest run && npm run build
- ✓ src/lib/stroops.test.ts (17 tests) 11ms
- ✓ src/lib/stormLockout.test.ts (15 tests) 48ms
- ✓ src/lib/premium.test.ts (18 tests) 55ms
- ✓ src/lib/demoMode.test.ts (3 tests) 12ms
- ✓ src/lib/passkey/passkey.test.ts (10 tests) 110ms
- ✓ src/lib/payoutHold.test.ts (21 tests) 41ms
- ✓ src/lib/claimEligibility.test.ts (6 tests) 46ms
- Test Files  7 passed (7)
-      Tests  90 passed (90)
-✓ built in 3.15s
-```
+Raw output of every run, including the failed ones: [`week2-test-output.txt`](week2-test-output.txt).
 
 ## Run it yourself
 
