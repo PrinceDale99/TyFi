@@ -73,7 +73,7 @@ export function guardianSignatures(identities, fnName, argsXdr) {
  * Any other source is passed through as a normal CLI identity.
  */
 export const DEPLOYER_SIGNER = process.env.DEPLOYER_SIGNER || 'deployer-v2';
-const sourceArgs = (identity) =>
+export const sourceArgs = (identity) =>
   identity === ID.deployer ? ['--source-account', addressOf(identity), '--sign-with-key', DEPLOYER_SIGNER] : ['--source', identity];
 
 /** Sends a vault invocation from `identity` and returns { hash, result }. */
@@ -81,6 +81,20 @@ export function invokeVault(identity, fn, args = []) {
   const res = spawnSync('stellar', ['contract', 'invoke', '--id', VAULT, ...sourceArgs(identity), ...NET, '--send=yes', '--', fn, ...args], { encoding: 'utf8' });
   if (res.status !== 0) throw new Error(`${fn} failed:\n${res.stderr}`);
   return { hash: latestTx(addressOf(identity)), result: res.stdout.trim() };
+}
+
+/**
+ * What the vault answers if `identity` claims a storm for its own farm.
+ * Simulation only (--send=no), so a refusal has an error code but no hash.
+ */
+export function simulateClaim(identity, farmId, season, typhoonId) {
+  const res = spawnSync('stellar', ['contract', 'invoke', '--id', VAULT, '--source', identity, ...NET, '--send=no', '--', 'claim_payout',
+    '--farmer', addressOf(identity), '--farm_id', farmId, '--season', season, '--typhoon_id', typhoonId], { encoding: 'utf8' });
+  const claim = { identity, farmId, typhoonId };
+  if (res.status === 0) return { ...claim, contractError: null, wouldPayStroops: unquote(res.stdout.trim()) };
+  const code = res.stderr.match(/Error\(Contract, #(\d+)\)/)?.[1];
+  if (!code) throw new Error(`Could not simulate ${farmId} / ${typhoonId}: ${res.stderr.trim().split('\n')[0]}`);
+  return { ...claim, contractError: Number(code), wouldPayStroops: null };
 }
 
 /** Uploads a wasm from `identity`; returns the tx hash. */

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSignaturesFor, invokeVault, latestTx, root, uploadWasm, view,
+  ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSignaturesFor, invokeVault, latestTx, root, simulateClaim, uploadWasm, view,
 } from './lib.mjs';
 
 const WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
@@ -123,20 +123,7 @@ async function once(step, isDone, send, details = {}) {
   log.record(step, { hash, actor: ID.deployer, ledger, ...details });
 }
 
-/**
- * What the vault answers if `identity` claims for an old storm. Simulation
- * only (--send=no): these claims must never be sent.
- */
-function simulateClaim(identity, farmId, typhoonId) {
-  const res = spawnSync('stellar', ['contract', 'invoke', '--id', VAULT, '--source', identity, ...NET, '--send=no', '--', 'claim_payout',
-    '--farmer', addressOf(identity), '--farm_id', farmId, '--season', SEASON, '--typhoon_id', typhoonId], { encoding: 'utf8' });
-  const claim = { identity, farmId, typhoonId };
-  if (res.status === 0) return { ...claim, contractError: null, wouldPayStroops: unq(res.stdout.trim()) };
-  const code = res.stderr.match(/Error\(Contract, #(\d+)\)/)?.[1];
-  if (!code) throw new Error(`Could not simulate ${farmId} / ${typhoonId}: ${res.stderr.trim().split('\n')[0]}`);
-  return { ...claim, contractError: Number(code), wouldPayStroops: null };
-}
-const simulateOldStormClaims = () => NEW_POLICIES.flatMap(([id, farm]) => LEGACY_TYPHOONS.map((t) => simulateClaim(id, farm, t)));
+const simulateOldStormClaims = () => NEW_POLICIES.flatMap(([id, farm]) => LEGACY_TYPHOONS.map((t) => simulateClaim(id, farm, SEASON, t)));
 
 const requireBaseline = () => {
   if (!fix.baseline) throw new Error('Run the baseline stage first');
