@@ -29,6 +29,7 @@ import { getRelayerConfig, hostFunctionOf, invokeWithPasskey, loadPasskeySession
 import { analytics, type TxAction, type TxEventContext, type TxStage, type VaultDepositInitiatedProps } from "./analytics";
 import { toStormAlert, type StormAlertInfo } from './stormLockout';
 import { claimRefusal, heldRefusal, isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
+import { toVaultPayout, type VaultPayout } from './claimAmount';
 
 export interface NetworkConfig {
   name: string;
@@ -439,6 +440,8 @@ export interface ClaimEligibility extends ConsensusStatus {
   policyActive: boolean;
   /** Why the vault would refuse this policy even though the storm is held or open; null when it would not. */
   refusal: string | null;
+  /** What the simulated claim pays; null unless the claim is open and the vault returned an amount. */
+  payout: VaultPayout | null;
 }
 
 /**
@@ -459,14 +462,16 @@ export const getClaimEligibility = async (
     xdr.ScVal.scvSymbol(sanitizeSymbol(farmId)),
     xdr.ScVal.scvSymbol(sanitizeSymbol(season)),
   ];
-  const policy = await readVault(network, 'get_farm_policy', ...policyArgs) as { is_active?: boolean; region?: string } | undefined;
-  if (!policy?.is_active || !policy.region) return { policyActive: false, refusal: null, consensusReached: false, claimable: false, hold: null };
+  const policy = await readVault(network, 'get_farm_policy', ...policyArgs) as { is_active?: boolean; region?: string; payout_amount?: bigint } | undefined;
+  if (!policy?.is_active || !policy.region) return { policyActive: false, refusal: null, payout: null, consensusReached: false, claimable: false, hold: null };
 
   const status = await getConsensusStatus(typhoonId, policy.region, network);
   let refusal: string | null = null;
+  let payout: VaultPayout | null = null;
   if (status.claimable) {
     try {
-      await readVault(network, 'claim_payout', ...policyArgs, xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)));
+      const paid = await readVault(network, 'claim_payout', ...policyArgs, xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)));
+      payout = toVaultPayout(paid, policy.payout_amount);
     } catch (e) {
       refusal = claimRefusal(e);
       if (refusal === null) throw e; // could not ask the vault: not the same as a refusal
@@ -474,7 +479,7 @@ export const getClaimEligibility = async (
   } else if (status.hold && !status.hold.cancelled) {
     refusal = heldRefusal(status.hold, await getPolicyActiveFrom(farmer, farmId, season, network));
   }
-  return { policyActive: true, refusal, ...status };
+  return { policyActive: true, refusal, payout, ...status };
 };
 
 /**

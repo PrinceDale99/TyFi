@@ -16,7 +16,7 @@ const FARMER = 'GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H';
 const u64 = (n: number) => nativeToScVal(BigInt(n), { type: 'u64' });
 const struct = (o: Record<string, xdr.ScVal>) =>
   xdr.ScVal.scvMap(Object.keys(o).sort().map(k => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: o[k] })));
-const policy = struct({ is_active: xdr.ScVal.scvBool(true), region: xdr.ScVal.scvSymbol('Eastern_Visayas') });
+const policy = struct({ is_active: xdr.ScVal.scvBool(true), region: xdr.ScVal.scvSymbol('Eastern_Visayas'), payout_amount: nativeToScVal(2_500_000_000n, { type: 'i128' }) });
 const hold = (createdAt: number, cancelled = false) =>
   struct({ created_at: u64(createdAt), release_at: u64(createdAt + 600), cancelled: xdr.ScVal.scvBool(cancelled), released: xdr.ScVal.scvBool(false) });
 
@@ -60,6 +60,20 @@ describe('getClaimEligibility', () => {
     const claim = calls.find(c => c.fn === 'claim_payout')!;
     expect(Address.fromScVal(claim.args[0] as xdr.ScVal).toString()).toBe(FARMER);
     expect(claim.args.slice(1).map(a => (a as xdr.ScVal).sym().toString())).toEqual(['W1_FARM_1', 'Wet_Season_2026', 'ODETTE_2026']);
+  });
+
+  it('returns the amount the simulated claim pays', async () => {
+    expect((await check()).payout).toEqual({ xlm: 212.5, percent: 85 });
+  });
+
+  it('gives no amount when the vault returns none, refuses, or still holds the payout', async () => {
+    vault.claim_payout = xdr.ScVal.scvVoid();
+    expect(await check()).toMatchObject({ refusal: null, payout: null });
+    vault.claim_payout = 'HostError: Error(Contract, #19)';
+    expect((await check()).payout).toBeNull();
+    vault.is_claimable = xdr.ScVal.scvBool(false);
+    vault.get_consensus_hold = hold(1_000);
+    expect((await check()).payout).toBeNull();
   });
 
   it('throws when the claim could not be simulated, instead of offering it', async () => {
