@@ -4,11 +4,16 @@ import type { WeatherData, FarmData } from '../types';
 import { useXlmToPhp } from '../hooks/useXlmToPhp';
 import { calculateCombinedDamage } from '../utils/DamageCalculator';
 import { getClaimEligibility, type ClaimEligibility } from '../lib/stellar';
+import { payoutPhase } from '../lib/payoutHold';
+import { claimedToShow, formatXlm, payoutToShow, type VaultPayout } from '../lib/claimAmount';
+import { ClaimOffer } from './ClaimOffer';
+import { PayoutHoldNotice } from './PayoutHoldNotice';
 
 interface PayoutStatusProps {
   weather: WeatherData | null;
   farms: FarmData[];
-  onClaim?: (farm: FarmData) => void | Promise<void>;
+  /** `payout` is what the vault said it will pay, or null when it gave no amount. */
+  onClaim?: (farm: FarmData, payout: VaultPayout | null) => void | Promise<void>;
   network?: 'testnet' | 'mainnet';
   /** Connected wallet; when set, claims are only offered if the vault would accept them. */
   walletAddress?: string | null;
@@ -34,10 +39,15 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
     }));
   }, [farms]);
 
+  // Forget old answers when the question changes, but not on a refresh: a held
+  // payout re-reads the vault every few seconds and must not flicker.
+  React.useEffect(() => {
+    setEligibility({});
+  }, [walletAddress, farms, typhoonId, network]);
+
   React.useEffect(() => {
     if (!walletAddress) return;
     let cancelled = false;
-    setEligibility({});
     for (const farm of farms) {
       if (farm.hasClaimed) continue;
       getClaimEligibility(walletAddress, farm.id, typhoonId, 'Wet Season 2026', network)
@@ -108,15 +118,22 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
       <div className="space-y-4">
         <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest px-2">Your Insured Assets</h4>
         {farms.map((farm) => {
-          const farmTriggered = isTriggered; // In real app, check proximity to weather event
           const onChain = walletAddress ? eligibility[farm.id] : undefined;
           // With a wallet connected the vault decides: no claim without an active
           // on-chain policy and oracle consensus for this typhoon in its region.
+          const phase = onChain?.policyActive ? payoutPhase(onChain) : null;
+          // The vault's consensus counts even when the weather feed shows nothing.
+          const farmTriggered = isTriggered || (phase !== null && phase !== 'no-consensus');
+          const estimateXlm = Math.round(farm.totalCropValue * payoutRatio);
+          const claimed = claimedToShow(farm.claimedAmount, Math.round(farm.totalCropValue * (farm.claimedRatio || payoutRatio || 0.7)));
+          const hold = !onChain?.refusal && (phase === 'held' || phase === 'cancelled') ? onChain?.hold : null;
           const blockedReason = !walletAddress ? null
             : onChain === undefined ? 'Checking the vault…'
             : onChain === null ? 'Could not reach the vault. Try again shortly.'
             : !onChain.policyActive ? 'Not insured on-chain for this season'
-            : !onChain.consensusReached ? `Waiting for oracle consensus on ${typhoonId}`
+            : onChain.refusal ? onChain.refusal
+            : phase === 'no-consensus' ? `Waiting for oracle consensus on ${typhoonId}`
+            : phase !== 'open' ? 'This payout cannot be claimed yet'
             : null;
           return (
             <div key={farm.id} className="glass-panel hover:border-white/10 transition-colors">
@@ -142,11 +159,11 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
                   <div className="flex items-center gap-2">
                     <ShieldCheck size={16} className="text-emerald-400" />
                     <span className="text-xs font-bold">
-                      Claim processed ({ (farm.claimedAmount || Math.round(farm.totalCropValue * (farm.claimedRatio || payoutRatio || 0.7))).toLocaleString() } XLM Paid)
+                      Claim processed ({formatXlm(claimed.xlm)} XLM {claimed.estimated ? 'estimated' : 'Paid'})
                     </span>
                   </div>
                   <span className="text-[10px] text-emerald-500/80 font-medium mt-0.5">
-                    ≈ {formatPhp(farm.claimedAmount || Math.round(farm.totalCropValue * (farm.claimedRatio || payoutRatio || 0.7)))}
+                    ≈ {formatPhp(claimed.xlm)}
                   </span>
                 </div>
               ) : claimingFarmIds.includes(farm.id) ? (
@@ -157,31 +174,26 @@ const PayoutStatus: React.FC<PayoutStatusProps> = ({ weather, farms, onClaim, ne
                   Processing Claim...
                   <Loader2 size={18} className="animate-spin" />
                 </button>
+              ) : farmTriggered && hold ? (
+                <PayoutHoldNotice hold={hold} onRefresh={() => setEligibilityRefresh(n => n + 1)} />
               ) : farmTriggered && blockedReason ? (
-                <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5">
-                  <AlertCircle size={16} className="text-amber-400" />
-                  <span className="text-xs font-bold text-slate-400">{blockedReason}</span>
+                <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5 px-4">
+                  <AlertCircle size={16} className="text-amber-400 shrink-0" />
+                  <span data-testid="claim-blocked" className="text-xs font-bold text-slate-400">{blockedReason}</span>
                 </div>
               ) : farmTriggered ? (
-                <div className="space-y-1.5 w-full">
-                  <button
-                    onClick={() => {
-                      setClaimingFarmIds(prev => [...prev, farm.id]);
-                      Promise.resolve(onClaim?.(farm)).finally(() => {
-                        // Re-enable on failure (success flips hasClaimed) and re-read the vault.
-                        setClaimingFarmIds(prev => prev.filter(id => id !== farm.id));
-                        setEligibilityRefresh(n => n + 1);
-                      });
-                    }}
-                    className="w-full py-3 bg-emerald-500 text-white rounded-xl font-bold hover:bg-emerald-400 transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] flex items-center justify-center gap-2 group cursor-pointer"
-                  >
-                    Claim {Math.round(farm.totalCropValue * payoutRatio).toLocaleString()} XLM ({Math.round(payoutRatio * 100)}% Payout)
-                    <ShieldCheck size={18} className="group-hover:scale-110 transition-transform" />
-                  </button>
-                  <div className="text-[10px] text-emerald-400/80 text-center font-medium">
-                    ≈ {formatPhp(Math.round(farm.totalCropValue * payoutRatio))}
-                  </div>
-                </div>
+                <ClaimOffer
+                  amount={payoutToShow(onChain?.payout, { xlm: estimateXlm, percent: Math.round(payoutRatio * 100) })}
+                  formatPhp={formatPhp}
+                  onClaim={() => {
+                    setClaimingFarmIds(prev => [...prev, farm.id]);
+                    Promise.resolve(onClaim?.(farm, onChain?.payout ?? null)).finally(() => {
+                      // Re-enable on failure (success flips hasClaimed) and re-read the vault.
+                      setClaimingFarmIds(prev => prev.filter(id => id !== farm.id));
+                      setEligibilityRefresh(n => n + 1);
+                    });
+                  }}
+                />
               ) : (
                 <div className="w-full py-3 bg-white/5 rounded-xl flex items-center justify-center gap-2 border border-white/5">
                   <Clock size={16} className="text-slate-500" />

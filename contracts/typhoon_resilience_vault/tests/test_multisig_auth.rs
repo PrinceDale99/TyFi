@@ -14,7 +14,7 @@
 mod helpers;
 use helpers::{AdminKey, make_sigs};
 
-use soroban_sdk::{testutils::Address as _, Address, BytesN, Env, Vec};
+use soroban_sdk::{testutils::{Address as _, Ledger}, Address, BytesN, Env, Vec};
 use typhoon_resilience_vault::TyphoonVaultClient;
 
 // Three deterministic test admin seeds.
@@ -294,6 +294,10 @@ fn full_admin_multisig_to_payout_flow() {
     // Single oracle submits 80% damage.
     client.submit_weather_report(&oracle, &typhoon, &region, &80, &140);
     assert_eq!(client.get_consensus_damage_percentage(&typhoon, &region), Some(80));
+
+    // The payout is held for the dispute window, then opens by itself.
+    let hold = client.get_consensus_hold(&typhoon, &region).unwrap();
+    env.ledger().with_mut(|l| l.timestamp = hold.release_at);
 
     // Claim payout: 80% of (1_000 * 10) = 8_000.
     let payout = client.claim_payout(&farmer, &farm_id, &season, &typhoon);

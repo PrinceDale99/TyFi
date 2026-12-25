@@ -177,6 +177,42 @@ Response from a live testnet run
 | 502 | proving or submission failed (e.g. consensus already reached for that typhoon/region) |
 | 503 | `ORACLE_SECRET_KEY` is not configured |
 
+**This endpoint is a public testnet sandbox: anyone can submit a report through
+it.** The testnet vault also reaches consensus with a single report (quorum 1),
+which is a testnet setting. The dispute window (below) limits the damage of a
+false report but does not authenticate the caller. Before mainnet this endpoint
+needs both access control and a rate limit; neither is built yet.
+
+#### Every payout is held before it can be claimed
+
+Any consensus, from a plain, Groth16 or Noir report, is held for the vault's
+dispute window: 24 h by default, 60 s to 7 days, changeable by the admin
+multisig (`set_dispute_window`). A DAO setter exists in the contracts, but the
+deployed testnet DAO does not have the matching proposal type yet.
+
+| Call | Result |
+|---|---|
+| `get_consensus_hold(typhoon_id, region)` | `{ release_at, cancelled, created_at, released }`, or none |
+| `is_claimable(typhoon_id, region)` | whether the storm is open for claims in that region. It does not check the policy, so it stays true for old storms that newer policies cannot claim. To check one policy, simulate `claim_payout` |
+| `claim_payout` during the window | error #22 `PayoutHeld` |
+| `claim_payout` after a guardian cancel | error #23 `PayoutCancelled` |
+| `claim_payout` for a storm reported before the policy's cover started | error #19 `PolicyInWaitingPeriod` |
+
+Claims open by themselves at `release_at`. `finalize_hold` is optional: anyone
+may call it after the window to emit `hold_released` once.
+
+During the window, two of the three guardians can cancel:
+`node scripts/month2/guardian_cancel.mjs <typhoon_id> <region>`. That moves no
+funds. An active oracle can then report the storm again, which starts a new
+hold with a full window.
+
+- **A cancel does not stop the oracle.** If an oracle is faulty or compromised,
+  the admin must also deactivate it with `set_oracle(oracle, false)`.
+- **A new report counts from its own time.** The policy waiting period is
+  checked against the new consensus, so cover bought after the cancelled report
+  can qualify if its waiting period has ended by then. The region storm alert,
+  which blocks new cover, is the protection against that.
+
 ### 1.7 Admin setup
 
 All three are admin-multisig calls. Signers sign

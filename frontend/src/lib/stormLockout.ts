@@ -15,12 +15,14 @@ export interface StormAlertInfo {
 export const VAULT_ERROR_NOT_VERIFIED = 4;
 export const VAULT_ERROR_REGION_LOCKED_OUT = 18;
 export const VAULT_ERROR_POLICY_IN_WAITING_PERIOD = 19;
+export const VAULT_ERROR_PAYOUT_HELD = 22;
+export const VAULT_ERROR_PAYOUT_CANCELLED = 23;
 
 export const lockoutMessage = (region: string): string =>
   `Cover is paused in ${region.replace(/_/g, ' ')} while a typhoon is approaching`;
 
-const WAITING_PERIOD_MESSAGE =
-  'This policy is still in its waiting period, so this storm is not covered. Cover only counts for storms that form after the waiting period ends.';
+export const WAITING_PERIOD_MESSAGE =
+  'This storm was reported before this policy’s cover started, so it is not covered. Cover only counts for storms reported after the waiting period ends.';
 
 /**
  * Turns a vault error surfaced as "Error(Contract, #N)" into a readable
@@ -38,6 +40,10 @@ export const describeVaultError = (error: unknown, region?: string): string | nu
       return region ? lockoutMessage(region) : 'Cover is paused in this region while a typhoon is approaching';
     case VAULT_ERROR_POLICY_IN_WAITING_PERIOD:
       return WAITING_PERIOD_MESSAGE;
+    case VAULT_ERROR_PAYOUT_HELD:
+      return 'This payout is still under review. You can claim it once the review period ends.';
+    case VAULT_ERROR_PAYOUT_CANCELLED:
+      return 'This storm report was cancelled by the co-op guardians';
     default:
       return null;
   }

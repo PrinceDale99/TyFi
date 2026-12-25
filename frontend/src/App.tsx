@@ -74,6 +74,8 @@ import LedgerStream from './components/LedgerStream';
 import { fetchWeather } from './services/weatherService';
 import type { WeatherData, FarmData, Claim } from "./types";
 import { describeVaultError, formatManila, lockoutMessage } from './lib/stormLockout';
+import { formatXlm, type VaultPayout } from './lib/claimAmount';
+import { getClaimedPayoutStroops } from './lib/zkOracle';
 import { useStormAlert } from './hooks/useStormAlert';
 import { xlmToStroops } from './lib/stroops';
 import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpBalance, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
@@ -1421,7 +1423,8 @@ function App() {
     addNotification(`${newFarms.length} farm(s) verified and secured on Stellar ${isMainnet ? 'Mainnet' : 'Testnet'}`, 'success');
   };
 
-  const handleClaim = (farm: FarmData) => {
+  /** `vaultPayout` is what the simulated claim pays. It replaces the app's own estimate wherever it is known. */
+  const handleClaim = (farm: FarmData, vaultPayout: VaultPayout | null = null) => {
     if (farm.hasClaimed) return;
     
     if (!weather) {
@@ -1454,13 +1457,21 @@ function App() {
       payoutRatio = isMainnet ? 0 : combinedDamage / 100;
     }
 
+    if (vaultPayout) {
+      triggerDesc = 'Oracle consensus on-chain';
+      if (vaultPayout.percent !== null) {
+        triggerDesc += `: ${vaultPayout.percent}% Payout`;
+        payoutRatio = vaultPayout.percent / 100;
+      }
+    }
+
     // Security check for zero payout
-    if (payoutRatio <= 0) {
+    if (!vaultPayout && payoutRatio <= 0) {
       addNotification('Parametric payout calculated as 0 XLM for current weather metrics.', 'warning');
       return;
     }
 
-    const claimAmount = Math.round((farm.totalCropValue || 1000) * payoutRatio);
+    const claimAmount = vaultPayout?.xlm ?? Math.round((farm.totalCropValue || 1000) * payoutRatio);
     if (claimAmount <= 0) {
       addNotification('Parametric payout calculated as 0 XLM for current weather metrics.', 'warning');
       return;
@@ -1487,20 +1498,24 @@ function App() {
             claimAmount
           );
 
-          addNotification(`Insurance payout of ${claimAmount.toLocaleString()} XLM (${Math.round(payoutRatio * 100)}%) processed via Smart Contract directly to your TyFi Wallet! Tx Hash: ${scTxHash}`, 'success');
+          // What the vault really paid, read from the transaction; then the simulated amount.
+          const stroops = await getClaimedPayoutStroops(scTxHash, network).catch(() => null);
+          const knownPaid = stroops !== null ? Number(stroops) / 1e7 : vaultPayout?.xlm;
+          const paid = knownPaid ?? claimAmount;
+          addNotification(`Insurance payout of ${formatXlm(paid)} XLM${knownPaid === undefined ? ' (estimated)' : ''} processed via Smart Contract directly to your TyFi Wallet! Tx Hash: ${scTxHash}`, 'success');
 
           // Transaction success: update local states
           setFarms(prev => prev.map(f => f.id === farm.id ? { 
             ...f, 
             hasClaimed: true, 
-            claimedAmount: claimAmount, 
+            claimedAmount: knownPaid, // unknown: shown as an estimate 
             claimedRatio: payoutRatio 
           } : f));
 
           const newClaim: Claim = {
             id: `TX-${Math.floor(Math.random() * 10000)}`,
             date: new Date().toISOString().split('T')[0],
-            amount: claimAmount,
+            amount: paid,
             status: 'Paid',
             trigger: triggerDesc
           };
@@ -1510,18 +1525,18 @@ function App() {
           
           logPayout({
             farmerAddress: walletAddress,
-            amount: claimAmount,
+            amount: paid,
             region: farm.region || farm.farmName,
             network: isMainnet ? 'mainnet' : 'testnet'
           }).catch(err => console.error("Failed to log payout:", err));
           
           if (!isMainnet) {
-            setTestnetTvl(prev => Math.max(0, prev - claimAmount));
-            setContractTvl(prev => Math.max(0, prev - claimAmount));
+            setTestnetTvl(prev => Math.max(0, prev - paid));
+            setContractTvl(prev => Math.max(0, prev - paid));
           }
         } catch (err: any) {
           console.error("Payout trigger error:", err);
-          addNotification(`Payout Failed: ${err.message || "Could not execute smart contract or fiat bridge."}`, 'warning');
+          addNotification(`Payout Failed: ${(describeVaultError(err) ?? err.message) || "Could not execute smart contract or fiat bridge."}`, 'warning');
         }
       };
       return processClaim();

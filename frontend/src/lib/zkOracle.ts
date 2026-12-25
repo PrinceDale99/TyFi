@@ -46,8 +46,8 @@ export async function requestZkWeatherProof(req: ZkWeatherRequest): Promise<ZkWe
 }
 
 /** Reads the i128 stroop amount returned by a confirmed claim_payout transaction. */
-export async function getClaimedPayoutStroops(txHash: string): Promise<bigint | null> {
-  const server = new rpc.Server(NETWORK_CONFIGS.testnet.sorobanRpcUrl);
+export async function getClaimedPayoutStroops(txHash: string, network: 'testnet' | 'mainnet' = 'testnet'): Promise<bigint | null> {
+  const server = new rpc.Server(NETWORK_CONFIGS[network].sorobanRpcUrl);
   const tx = await server.getTransaction(txHash);
   if (tx.status !== rpc.Api.GetTransactionStatus.SUCCESS || !tx.returnValue) return null;
   return BigInt(scValToNative(tx.returnValue));
