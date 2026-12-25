@@ -17,7 +17,7 @@ Goal: a single bad oracle report must not be able to drain the vault. Nothing he
 
 **How it was found.** The project owner simulated `claim_payout` on the live vault for `user_1` / `W1_FARM_1`, a policy bought on 2026-12-21, against `ODETTE_2026` and `KRISTINE_2026`, both reported on 2026-10-24. Both simulations succeeded. The unit tests had missed it: `legacy_consensus_without_consensus_at_still_pays` asserted this behaviour as correct, and the review of the hold logic did not question it.
 
-**Exposure.** The waiting period added on 2026-12-21 was meant to stop this, and the gap in it was live on testnet until the fix on 2026-12-24. (Month 1 code had no such check at all.) Three active policies were exposed: the two demo policies and `FARM_8832`, bought through the real Add Farm form, with 3,162.5 XLM of cover. Only testnet XLM was at risk, so no real funds were involved. No claim was made this way: all three policies are still active. There is no active mainnet deployment.
+**Exposure.** The waiting period added on 2026-12-21 was meant to stop this, and the gap in it was live on testnet until the fix on 2026-12-24. (Month 1 code had no such check at all.) Three active policies were exposed: the two demo policies and `FARM_8832`, bought through the real Add Farm form, with 3,162.5 XLM of cover. Only testnet XLM was at risk, so no real funds were involved. No claim was made this way: all three policies were still active after the fix. There is no active mainnet deployment.
 
 **The fix.** `subscribe` always stores when cover starts, and every report since Week 1 stores its time. So a policy with a start time and a report without one can only mean the report is older, and the claim is refused with #19. Month 1 policies have no start time and can still claim old storms, as before.
 
@@ -48,12 +48,70 @@ After each upgrade the vault was compared with a baseline read just before it. F
 
 **Rollback:** the only allowed target is `e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189`. Older builds ignore holds, so a report the guardians cancelled would become claimable again.
 
-**Not run yet:** a held payout released and claimed on testnet, and one cancelled by the guardians.
+## Scenarios on testnet (2026-12-25)
+
+Each scenario used its own random typhoon id, kept private until the run ended: `W2A_669705be11e59713` (A) and `W2B_45405a0fb535217b` (B). Each policy covers 250 XLM.
+
+- **A, a real storm:** the payout is held, opens by itself and is paid.
+- **B, a false report:** two guardians cancel it, the oracle reports again with the right damage, and only the right amount is paid.
+
+| Step | Sent by | Transaction | Ledger time | Result |
+|---|---|---|---|---|
+| A: report, 80% damage | `tyfi_zk_oracle` | [`c8d6142d…46c0f9`](https://stellar.expert/explorer/testnet/tx/c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9) | 09:43:09 UTC | held |
+| A: claim | `user_1` | [`ec306384…056a7f`](https://stellar.expert/explorer/testnet/tx/ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f) | 14:30:59 UTC | **200 XLM paid** |
+| B: false report, 100% damage | `tyfi_zk_oracle` | [`73358902…8fc352`](https://stellar.expert/explorer/testnet/tx/73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352) | 14:31:19 UTC | held |
+| B: guardian cancel | `deployer` | [`572f0390…b21e8d`](https://stellar.expert/explorer/testnet/tx/572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d) | 14:31:34 UTC | cancelled, signed by `w1_guardian_1` and `w1_guardian_2` |
+| B: clean report, 40% damage | `tyfi_zk_oracle` | [`3936076c…0a034e`](https://stellar.expert/explorer/testnet/tx/3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e) | 14:31:49 UTC | held again, new window |
+| B: claim | `user_2` | [`1ac271eb…c1f3af`](https://stellar.expert/explorer/testnet/tx/1ac271eb6e47d6d35d2cfd9e28c1b25747f2f220be730006e268b4f168c1f3af) | 14:41:59 UTC | **100 XLM paid** |
+
+| Hold | Created | Release time | Ended by |
+|---|---|---|---|
+| A | 09:43:09 UTC | 09:53:09 UTC | claim at 14:30:59 UTC |
+| B, false report | 14:31:19 UTC | 14:41:19 UTC | cancel at 14:31:34 UTC |
+| B, clean report | 14:31:49 UTC | 14:41:49 UTC | claim at 14:41:59 UTC |
+
+Nobody called `finalize_hold`: both paid holds opened because the ledger time passed. A was claimed hours after its release because the run was interrupted while waiting. The script checked the chain, resumed, and sent nothing twice.
+
+Claims refused in simulation. They were never sent, so they have no transaction hash:
+
+| Claim | Policy | Vault answer |
+|---|---|---|
+| unreported storm, A | W1_FARM_1 | **#9 NoConsensus** |
+| unreported storm, B | W1_FARM_2 | **#9 NoConsensus** |
+| A, during the hold | W1_FARM_1 | **#22 PayoutHeld** |
+| B, false report held | W1_FARM_2 | **#22 PayoutHeld** |
+| B, after the cancel | W1_FARM_2 | **#23 PayoutCancelled** |
+| B, clean report held | W1_FARM_2 | **#22 PayoutHeld** |
+
+The cancel moved no funds and did not touch the policy:
+
+| | Before the cancel | After the cancel |
+|---|---|---|
+| Vault balance | 78,450.1250002 XLM | 78,450.1250002 XLM |
+| `user_2` balance | 19,977.4330359 XLM | 19,977.4330359 XLM |
+| `W1_FARM_2` active | true | true |
+| `W1_FARM_2` cover | 250 XLM | 250 XLM |
+| Guardian nonce | 2 | 3 |
+
+**Final vault balance: 78,350.1250002 XLM**, which is 78,650.1250002 XLM minus the two payouts.
+
+### Screenshots
+
+These are **partly mocked**, so their file names start with `mocked-` and each image carries a yellow label. The app takes a storm's name and damage from public weather feeds, and no real storm has these ids, so the weather was replaced to match each report. The farm entry shown was seeded too. The policy check, hold, countdown, cancellation and claim status come from the live vault. The "paid" picture is mocked further: the app keeps that state only in the claimant's own browser, so it was seeded with the amount paid on-chain. No key was given to the browser.
+
+| State | Images |
+|---|---|
+| A, during the hold | [desktop](screenshots/week2/mocked-weather-a1-held-desktop.png) · [phone](screenshots/week2/mocked-weather-a1-held-phone390.png) |
+| A, after the release, before the claim | [desktop](screenshots/week2/mocked-weather-a2-claimable-desktop.png) · [phone](screenshots/week2/mocked-weather-a2-claimable-phone390.png) |
+| A, after the claim | [desktop](screenshots/week2/mocked-paid-a3-paid-desktop.png) · [phone](screenshots/week2/mocked-paid-a3-paid-phone390.png) |
+| B, after the cancel | [desktop](screenshots/week2/mocked-weather-b1-cancelled-desktop.png) · [phone](screenshots/week2/mocked-weather-b1-cancelled-phone390.png) |
+| B, after the clean report | [desktop](screenshots/week2/mocked-weather-b2-new-hold-desktop.png) · [phone](screenshots/week2/mocked-weather-b2-new-hold-phone390.png) |
 
 ## Known limits
 
 - **A cancel does not stop the oracle.** In a real incident the admin must also deactivate it with `set_oracle(oracle, false)`.
 - **A new report counts from its own time.** Cover bought after a cancelled report can qualify for the new one if its waiting period has ended by then. The region storm alert, which blocks new cover, is the protection against that.
+- **The app's claim button shows its own damage estimate, not the vault's.** `PayoutStatus` takes the percentage from the weather feed (and the AI estimate, if used). The vault still pays the on-chain figure, so the button can show a different amount from the one paid.
 - **The weather-trigger endpoint is a public testnet sandbox.** Anyone can submit a report through it, and the vault accepts a single report (quorum 1), which is a testnet setting. **Access control and a rate limit are required before mainnet.** Neither is built.
 
 ## Tests
