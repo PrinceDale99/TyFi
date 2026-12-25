@@ -675,5 +675,250 @@
       "at": "2026-12-24T06:46:55.852Z",
       "ok": true
     }
+  },
+  "scenarios": {
+    "steps": [
+      {
+        "step": "a_report",
+        "actor": "tyfi_zk_oracle",
+        "txHash": "c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9",
+        "ledger": 6433626,
+        "closedAt": "2026-12-25T09:43:09.000Z",
+        "result": "null",
+        "damage": 80,
+        "wind": 160,
+        "at": "2026-12-25T09:43:10.464Z"
+      },
+      {
+        "step": "a_claim",
+        "actor": "user_1",
+        "txHash": "ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f",
+        "ledger": 6437080,
+        "closedAt": "2026-12-25T14:30:59.000Z",
+        "result": "2000000000",
+        "holdReleaseAt": "2026-12-25T09:53:09.000Z",
+        "at": "2026-12-25T14:31:00.163Z"
+      },
+      {
+        "step": "b_false_report",
+        "actor": "tyfi_zk_oracle",
+        "txHash": "73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352",
+        "ledger": 6437084,
+        "closedAt": "2026-12-25T14:31:19.000Z",
+        "result": "null",
+        "damage": 100,
+        "wind": 200,
+        "at": "2026-12-25T14:31:20.300Z"
+      },
+      {
+        "step": "b_cancel",
+        "actor": "deployer",
+        "txHash": "572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d",
+        "ledger": 6437087,
+        "closedAt": "2026-12-25T14:31:34.000Z",
+        "result": "null",
+        "guardians": [
+          "w1_guardian_1",
+          "w1_guardian_2"
+        ],
+        "at": "2026-12-25T14:31:34.221Z"
+      },
+      {
+        "step": "b_clean_report",
+        "actor": "tyfi_zk_oracle",
+        "txHash": "3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e",
+        "ledger": 6437090,
+        "closedAt": "2026-12-25T14:31:49.000Z",
+        "result": "null",
+        "damage": 40,
+        "wind": 120,
+        "at": "2026-12-25T14:31:50.681Z"
+      },
+      {
+        "step": "b_claim",
+        "actor": "user_2",
+        "txHash": "1ac271eb6e47d6d35d2cfd9e28c1b25747f2f220be730006e268b4f168c1f3af",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1ac271eb6e47d6d35d2cfd9e28c1b25747f2f220be730006e268b4f168c1f3af",
+        "ledger": 6437212,
+        "closedAt": "2026-12-25T14:41:59.000Z",
+        "result": "1000000000",
+        "holdReleaseAt": "2026-12-25T14:41:49.000Z",
+        "at": "2026-12-25T14:42:05.937Z"
+      }
+    ],
+    "ids": {
+      "a": "W2A_669705be11e59713",
+      "b": "W2B_45405a0fb535217b"
+    },
+    "simulatedClaims": [
+      {
+        "name": "unreported storm, A",
+        "farmId": "W1_FARM_1",
+        "contractError": 9,
+        "at": "2026-12-25T09:42:27.179Z"
+      },
+      {
+        "name": "unreported storm, B",
+        "farmId": "W1_FARM_2",
+        "contractError": 9,
+        "at": "2026-12-25T09:42:27.932Z"
+      },
+      {
+        "name": "A, during the hold",
+        "farmId": "W1_FARM_1",
+        "contractError": 22,
+        "at": "2026-12-25T09:43:11.939Z"
+      },
+      {
+        "name": "B, false report held",
+        "farmId": "W1_FARM_2",
+        "contractError": 22,
+        "at": "2026-12-25T14:31:21.733Z"
+      },
+      {
+        "name": "B, after the cancel",
+        "farmId": "W1_FARM_2",
+        "contractError": 23,
+        "at": "2026-12-25T14:31:39.150Z"
+      },
+      {
+        "name": "B, clean report held",
+        "farmId": "W1_FARM_2",
+        "contractError": 22,
+        "at": "2026-12-25T14:31:52.347Z"
+      }
+    ],
+    "aHold": {
+      "createdAt": "2026-12-25T09:43:09.000Z",
+      "releaseAt": "2026-12-25T09:53:09.000Z",
+      "openedByItself": true
+    },
+    "screenshots": {
+      "a1-held": [
+        "mocked-weather-a1-held-desktop.png",
+        "mocked-weather-a1-held-phone390.png"
+      ],
+      "a2-claimable": [
+        "mocked-weather-a2-claimable-desktop.png",
+        "mocked-weather-a2-claimable-phone390.png"
+      ],
+      "a3-paid": [
+        "mocked-paid-a3-paid-desktop.png",
+        "mocked-paid-a3-paid-phone390.png"
+      ],
+      "b1-cancelled": [
+        "mocked-weather-b1-cancelled-desktop.png",
+        "mocked-weather-b1-cancelled-phone390.png"
+      ],
+      "b2-new-hold": [
+        "mocked-weather-b2-new-hold-desktop.png",
+        "mocked-weather-b2-new-hold-phone390.png"
+      ]
+    },
+    "browserFunctions": [
+      "get_total_reinsurance_deposited",
+      "get_farm_policy",
+      "get_subsidy_balance",
+      "get_consensus_damage_percentage",
+      "get_lp_shares",
+      "get_total_reinsurance_shares",
+      "is_claimable",
+      "get_consensus_hold",
+      "get_policy_active_from",
+      "claim_payout"
+    ],
+    "a_claim_state": {
+      "before": {
+        "vaultBalanceStroops": "786501250002",
+        "farmerBalanceStroops": "199773337857",
+        "policy": {
+          "farm_id": "W1_FARM_1",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        }
+      },
+      "after": {
+        "vaultBalanceStroops": "784501250002",
+        "farmerBalanceStroops": "201773310139",
+        "policy": {
+          "farm_id": "W1_FARM_1",
+          "is_active": false,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        }
+      }
+    },
+    "bFalseHold": {
+      "createdAt": "2026-12-25T14:31:19.000Z",
+      "releaseAt": "2026-12-25T14:41:19.000Z"
+    },
+    "bBeforeCancel": {
+      "vaultBalanceStroops": "784501250002",
+      "farmerBalanceStroops": "199774330359",
+      "policy": {
+        "farm_id": "W1_FARM_2",
+        "is_active": true,
+        "payout_amount": "2500000000",
+        "premium": "200000000",
+        "region": "Eastern_Visayas",
+        "season": "Wet_Season_2026"
+      },
+      "guardianNonce": "2"
+    },
+    "bAfterCancel": {
+      "vaultBalanceStroops": "784501250002",
+      "farmerBalanceStroops": "199774330359",
+      "policy": {
+        "farm_id": "W1_FARM_2",
+        "is_active": true,
+        "payout_amount": "2500000000",
+        "premium": "200000000",
+        "region": "Eastern_Visayas",
+        "season": "Wet_Season_2026"
+      },
+      "guardianNonce": "3"
+    },
+    "bCleanHold": {
+      "createdAt": "2026-12-25T14:31:49.000Z",
+      "releaseAt": "2026-12-25T14:41:49.000Z",
+      "openedByItself": true
+    },
+    "b_claim_state": {
+      "before": {
+        "vaultBalanceStroops": "784501250002",
+        "farmerBalanceStroops": "199774330359",
+        "policy": {
+          "farm_id": "W1_FARM_2",
+          "is_active": true,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        }
+      },
+      "after": {
+        "vaultBalanceStroops": "783501250002",
+        "farmerBalanceStroops": "200774316886",
+        "policy": {
+          "farm_id": "W1_FARM_2",
+          "is_active": false,
+          "payout_amount": "2500000000",
+          "premium": "200000000",
+          "region": "Eastern_Visayas",
+          "season": "Wet_Season_2026"
+        }
+      }
+    },
+    "finalVaultBalanceStroops": "783501250002"
   }
 }
