@@ -12,6 +12,21 @@ const tests = read('month2', 'week2-test-output.txt').replace(/\r/g, '').trim();
 const fix = log.oldStormFix;
 if (!fix?.checks?.ok || !fix.oldStormClaims?.ok) throw new Error('The old-storm fix is not verified on testnet yet');
 
+// Test results, counted from the raw output so the summary cannot drift from it.
+const count = (text, re) => [...text.matchAll(re)].reduce((n, m) => n + Number(m[1]), 0);
+const [earlierRuns, finalRun] = tests.split('# Final run before the PR');
+if (!finalRun) throw new Error('week2-test-output.txt has no final run');
+const nodeRun = (text) => ({ pass: count(text, /^ℹ pass (\d+)/gm), fail: count(text, /^ℹ fail (\d+)/gm) });
+const section = (command) => finalRun.split('\n$ ').find((x) => x.startsWith(command)) ?? (() => { throw new Error(`No final run of ${command}`); })();
+const suites = {
+  contracts: { pass: count(section('cd contracts'), /^test result: .*?(\d+) passed/gm), fail: count(section('cd contracts'), /^test result: .*?(\d+) failed/gm) },
+  functions: nodeRun(section('cd functions')),
+  frontend: { pass: count(section('cd frontend'), /^ *Tests .*?(\d+) passed/gm), fail: count(section('cd frontend'), /^ *Tests .*?(\d+) failed/gm) },
+  build: /built in/.test(section('npm run build')),
+  scripts: nodeRun(section('node --test')),
+};
+const earlier = earlierRuns.split('\n$ ').filter((x) => /^(cd functions && )?npm test/.test(x)).map(nodeRun);
+
 const xlm = (stroops) => `${(Number(stroops) / 1e7).toLocaleString('en-US', { maximumFractionDigits: 7 })} XLM`;
 const row = (label, name, note) => {
   const s = log.steps.find((x) => x.step === name);
@@ -144,21 +159,23 @@ ${shots.join('\n')}
 
 - **A cancel does not stop the oracle.** In a real incident the admin must also deactivate it with \`set_oracle(oracle, false)\`.
 - **A new report counts from its own time.** Cover bought after a cancelled report can qualify for the new one if its waiting period has ended by then. The region storm alert, which blocks new cover, is the protection against that.
-- **The app's claim button shows its own damage estimate, not the vault's.** \`PayoutStatus\` takes the percentage from the weather feed (and the AI estimate, if used). The vault still pays the on-chain figure, so the button can show a different amount from the one paid.
 - **The weather-trigger endpoint is a public testnet sandbox.** Anyone can submit a report through it, and the vault accepts a single report (quorum 1), which is a testnet setting. **Access control and a rate limit are required before mainnet.** Neither is built.
 
 ## Tests
 
-**The \`functions\` suite is not reliable on the development machine when memory is low.** Three of the seven runs below failed. Each time the Groth16 proof test (\`zk/prover.test.ts\`) ran out of memory, on code that did not change between runs; every other test passed.
+Final run before the PR, on 2026-12-25:
 
-- With all test files at once: 1 failed, 3 passed. In the failed run the whole proof file crashed, so its tests did not run.
-- One file at a time, which is now how \`npm test\` runs: 2 failed, 1 passed, while another program was using about 4 GB.
+| Suite | Passed | Failed |
+|---|---|---|
+| Contracts (\`cargo test --workspace\`) | ${suites.contracts.pass} | ${suites.contracts.fail} |
+| Functions (\`npm test\`) | ${suites.functions.pass} | ${suites.functions.fail} |
+| Frontend (\`vitest run\`) | ${suites.frontend.pass} | ${suites.frontend.fail} |
+| Frontend build | ${suites.build ? 'ok' : '-'} | ${suites.build ? '-' : 'failed'} |
+| Scripts (\`lib.test.mjs\`) | ${suites.scripts.pass} | ${suites.scripts.fail} |
 
-No test is skipped. All runs are below, including the failed ones. The proof code was not changed this week.
+**The \`functions\` suite needs free memory.** ${earlier.filter((r) => r.fail > 0).length} of ${earlier.length} earlier runs on 2026-12-24 failed, on unchanged code, each time because the Groth16 proof test (\`zk/prover.test.ts\`) ran out of memory. The final run was made with other heavy programs closed. No test is skipped.
 
-\`\`\`text
-${tests}
-\`\`\`
+Raw output of every run, including the failed ones: [\`week2-test-output.txt\`](week2-test-output.txt).
 
 ## Run it yourself
 
