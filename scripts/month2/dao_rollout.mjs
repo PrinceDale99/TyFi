@@ -8,8 +8,13 @@
 //     deploy, initialize straight after, grant two roles. Then runs check.
 //     Does NOT link the vault. --dry-run sends nothing and signs nothing.
 //   node scripts/month2/dao_rollout.mjs check
-//     Read-only: the new DAO's code, vault, roles and proposals, and that the
-//     vault is still linked to the DAO it had before.
+//     Read-only: the new DAO's code, vault and roles, and which DAO the vault obeys.
+//   node scripts/month2/dao_rollout.mjs link [--dry-run]
+//     SENDS one transaction: the vault obeys the new DAO. Then checks that
+//     nothing else in the vault changed. --dry-run simulates it with a real
+//     admin signature, valid only for this address and the current nonce.
+//   node scripts/month2/dao_rollout.mjs link-rollback [--dry-run]
+//     SENDS one transaction: back to the old DAO, with its known problems.
 //
 // Safe to run again: the chain is read first, and a step that is already done
 // is not sent again. The new DAO's address follows from the deployer and SALT,
@@ -20,7 +25,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Account, Address, Networks, Operation, StrKey, TransactionBuilder, hash as sha256, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { ID, NET, TxLog, VAULT, addressOf, root, sourceArgs, view } from './lib.mjs';
+import { ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, root, sourceArgs, sv, view } from './lib.mjs';
 
 /** The September DAO. Fixed here on purpose: the shared DAO constant will move to the new one. */
 const OLD_DAO = 'CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY';
@@ -117,6 +122,33 @@ async function simulate(source, what, operation) {
   return { value: scValToNative(sim.result.retval), fee: `${(Number(sim.minResourceFee) / 1e7).toFixed(2)} XLM` };
 }
 
+/** The vault as far as the link could touch it: all instance storage and the balance. */
+const vaultState = async () => {
+  const { wasmHash, storage } = await instanceOf(VAULT);
+  return { ...storage, wasmHash, balance: view(XLM_SAC, 'balance', ['--id', VAULT]) };
+};
+const text = (v) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x));
+
+/** One admin call: the vault stops obeying `from` and obeys `to`. */
+async function setVaultDao(step, from, to) {
+  const before = await vaultState();
+  if (before.DaoAddress === to) return console.log(`• the vault is already linked to ${to}`);
+  if (before.DaoAddress !== from) stop(`the vault is linked to ${before.DaoAddress}, expected ${from}`);
+  console.log(`Vault ${VAULT}\n  from ${from}\n  to   ${to}\n  admin nonce ${before.AdminNonce}`);
+  const args = ['--signatures', adminSigs('set_dao_address', sv.address(to)), '--dao', to];
+  await simulateAndSend(step, VAULT, 'set_dao_address', args, { from, to });
+  if (dryRun) return console.log('Nothing was sent.');
+  log.data.linkedDao = to;
+  log.save();
+  const after = await vaultState();
+  const rows = Object.keys({ ...before, ...after }).map((k) => [k, k === 'DaoAddress' ? to : k === 'AdminNonce' ? BigInt(before[k]) + 1n : before[k], after[k]]);
+  for (const [k, want, got] of rows) {
+    if (text(got) !== text(want)) stop(`${k} is ${text(got)}, expected ${text(want)}`);
+  }
+  console.log(`OK   linked to ${after.DaoAddress}; admin nonce ${before.AdminNonce} -> ${after.AdminNonce}`);
+  console.log(`OK   unchanged: balance ${after.balance}, shares ${after.TotalReinsuranceShares}, payout hold ${after.DisputeWindowSecs} s and ${rows.length - 5} other entries`);
+}
+
 const stages = {
   async 'revoke-old'() {
     const before = proposals(OLD_DAO);
@@ -205,12 +237,21 @@ const stages = {
       ...Object.entries({ [admin]: 'Admin', ...GRANT }).map(([who, want]) => [`role of ${who.slice(0, 8)}…`, role(dao, who), want]),
       // The two Executors removed from the old DAO must have nothing here.
       ...REVOKE.map((who) => [`role of ${who.slice(0, 8)}…`, role(dao, who), null]),
-      ['proposals', Number(live.storage.ProposalCount), 0],
-      ['vault is still linked to', vaultDao, log.data.vaultDaoBefore ?? OLD_DAO],
+      ['vault is linked to', vaultDao, log.data.linkedDao ?? OLD_DAO],
     ];
     for (const [name, got, want] of rows) console.log(`${got === want ? 'OK  ' : 'FAIL'} ${name}: ${got}`);
     if (rows.some(([, got, want]) => got !== want)) stop('a check failed. Look at it before doing anything else.');
-    console.log(`New DAO ${dao}: all checks passed. The vault is not linked to it.`);
+    console.log(`New DAO ${dao}, ${live.storage.ProposalCount} proposals: all checks passed. The vault is ${vaultDao === dao ? '' : 'not '}linked to it.`);
+  },
+
+  async link() {
+    const dao = newDaoAddress(addressOf(ID.deployer));
+    await stages.check();
+    await setVaultDao('link_vault', OLD_DAO, dao);
+  },
+
+  async 'link-rollback'() {
+    await setVaultDao('unlink_vault', newDaoAddress(addressOf(ID.deployer)), OLD_DAO);
   },
 };
 
