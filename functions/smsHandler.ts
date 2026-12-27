@@ -6,6 +6,7 @@ import { processImageClaim } from './imageAssessor';
 import { enqueueSms, dequeueSms } from './offlineQueue';
 import { safeInitiatePayout } from './payoutService';
 import { captureGeminiGeneration, createAiTraceId } from './aiObservability';
+import { claimStopMessage, claimStormCheck, fetchCycloneStatus } from './oracles/publicFeeds';
 
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || '';
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || '';
@@ -24,6 +25,7 @@ Your ONLY goal is to instantly collect the information required for their insura
 
 ORACLE VERIFICATION:
 You are equipped with live PAGASA weather oracle data. If the oracle data (provided below) states there is NO active tropical cyclone or hurricane, you MUST reject the claim immediately. Tell the user "Claim Denied: The PAGASA weather oracle does not detect an active typhoon in the Philippine Area of Responsibility." and immediately output [CLAIM_REJECTED].
+If the oracle data says the storm information is unavailable, NEVER say there is no typhoon. Tell the user the storm information is unavailable, that they should check PAGASA, and that they can try again later. Do not output [CLAIM_COMPLETE].
 
 Immediately ask for any missing information in a single, direct sentence (e.g. "To process your claim, please reply with your City, specific damage, preferred payout method (GCash/Maya/TyFi), and account number.").
 
@@ -140,13 +142,8 @@ async function callGemini(messages: any[], context: AiConversationContext) {
   const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
   
   // Fetch Oracle Data
-  let oracleData = "PAGASA Oracle Data: Unavailable.";
-  try {
-    const pagasaRes = await axios.get('http://localhost:3001/api/pagasa-weather');
-    oracleData = `PAGASA Oracle Data: ${pagasaRes.data.data.title} - ${pagasaRes.data.data.summary}`;
-  } catch (e) {
-    console.error("Oracle fetch failed", e);
-  }
+  const cyclone = await fetchCycloneStatus();
+  const oracleData = `PAGASA Oracle Data: ${cyclone.title} - ${cyclone.summary}`;
 
   const contents = [
     { role: 'user', parts: [{ text: SYSTEM_PROMPT + "\\n\\nCURRENT ORACLE DATA:\\n" + oracleData }] },
@@ -267,17 +264,10 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
     const farmerDoc = farmersQuery.docs[0];
     const farmerData = farmerDoc.data();
     
-    // Check oracle
-    let oracleData = "PAGASA Oracle Data: Unavailable.";
-    try {
-      const pagasaRes = await axios.get('http://localhost:3001/api/pagasa-weather');
-      oracleData = pagasaRes.data.data.title + " " + pagasaRes.data.data.summary;
-    } catch (e) {
-      // ignore
-    }
-    
-    if (oracleData.toLowerCase().includes("no active") || oracleData.toLowerCase().includes("unavailable")) {
-      await sendSms(fromNumber, "AUTO CLAIM DENIED: The weather oracle does not detect an active severe typhoon at your registered coordinates.");
+    // Only pay when the storm is confirmed
+    const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
+    if (stop) {
+      await sendSms(fromNumber, stop);
     } else {
       const prefs = {
         provider: farmerData.paymentMethod || 'gcash',
@@ -321,17 +311,10 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
 
   if (normalizedMsg === 'CLAIM') {
     if (!isRetry) res.status(200).send('OK');
-    // Check oracle first
-    let oracleData = "";
-    try {
-      const pagasaRes = await axios.get('http://localhost:3001/api/pagasa-weather');
-      oracleData = pagasaRes.data.data.title + " " + pagasaRes.data.data.summary;
-    } catch (e) {
-      // ignore
-    }
-    
-    if (oracleData.toLowerCase().includes("no active") || oracleData.toLowerCase().includes("unavailable")) {
-      await sendSms(fromNumber, "CLAIM DENIED: The PAGASA weather oracle confirms there are no active typhoons. We cannot process a claim at this time.");
+    // Check the storm information first
+    const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
+    if (stop) {
+      await sendSms(fromNumber, stop);
       return;
     }
     
@@ -417,6 +400,13 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
     }
 
     if (geminiReply.includes('[CLAIM_COMPLETE]')) {
+      // The storm must still be confirmed when the claim is complete
+      const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
+      if (stop) {
+        await sendSms(fromNumber, stop);
+        return;
+      }
+
       // Claim is done, extract data
       const claimData = await extractClaimData(messages, aiContext);
       
