@@ -216,7 +216,11 @@ hold with a full window.
 ### 1.7 Admin setup
 
 All three are admin-multisig calls. Signers sign
-`sha256(admin_nonce as u64 BE ‖ fn_name)`, and each call consumes the nonce.
+`sha256(admin_nonce as u64 BE ‖ fn_name ‖ sha256(XDR((args…))))`, where `args` are
+all the call's arguments after `signatures`, in order, as a Soroban tuple. A
+signature therefore approves one function with exactly those values, once: each
+call consumes the nonce. This holds for every admin call, including `upgrade`,
+`set_dao_address` and `rotate_admin_multisig`.
 
 ```bash
 set_zk_verifying_key --signatures '[["<pubkey hex>","<sig hex>"]]' \
@@ -226,7 +230,10 @@ set_oracle_zk_key  --signatures … --oracle G… --key_hash <decimal Poseidon(A
 ```
 
 [`scripts/week4/zk_testnet_rollout.mjs`](../scripts/week4/zk_testnet_rollout.mjs)
-builds the signatures (`adminSigs` in [`lib.mjs`](../scripts/week4/lib.mjs)) and
+builds the signatures (`adminSigs(fn, ...args)` in
+[`lib.mjs`](../scripts/week4/lib.mjs), which also recognises older vault builds
+by their code hash and signs the format they check; shared test vectors are in
+[`multisig_args.json`](../contracts/test_vectors/multisig_args.json)) and
 the VK JSON from `functions/zk/artifacts/verification_key.json`.
 
 ### 1.8 The Noir path (UltraHonk, verified on-chain)
@@ -289,6 +296,11 @@ finalize_proposal(caller, proposal_id)           // Executor/Admin, after the ti
 | `UpdateQuorumThreshold` | 1–100 | Proposer role or LP shares | 60% | `dao_update_quorum_threshold` |
 | `UpdateSolvencyCap` | bps 100–9500 | Admin | 60% | `dao_update_solvency_cap` |
 | `RegisterOracle` | `param_oracle`, `param_oracle_active` | Admin | 50.01% | `dao_set_oracle` |
+
+**Solvency cap.** `subscribe` refuses a policy with `CoverageCapExceeded` (#15)
+when the cover of all active policies, the new one included, would be more than
+the cap (default 8000 bps, 80%) of the pool before the sale. Changing the cap
+affects new sales only; policies already sold stay valid.
 
 Quorum is 30% of the vault's total LP shares at proposal creation. The timelock
 is 8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts

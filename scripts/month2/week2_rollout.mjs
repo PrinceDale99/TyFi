@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSignaturesFor, invokeVault, latestTx, root, simulateClaim, uploadWasm, view,
+  ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, invokeVault, latestTx, root, simulateClaim, sv, uploadWasm, view,
 } from './lib.mjs';
 
 const WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
@@ -166,7 +166,7 @@ const stages = {
     await once(
       'upgrade_vault_old_storm_fix',
       async () => (await readInstance()).wasmHash === TESTED_WASM_HASH,
-      () => invokeVault(ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', TESTED_WASM_HASH]),
+      () => invokeVault(ID.deployer, 'upgrade', ['--signatures', adminSigs('upgrade', sv.bytes(TESTED_WASM_HASH)), '--new_wasm_hash', TESTED_WASM_HASH]),
       { wasmHash: TESTED_WASM_HASH, rollbackWasmHash: ROLLBACK_WASM_HASH },
     );
     log.data.wasmHash = TESTED_WASM_HASH;
@@ -218,7 +218,7 @@ const stages = {
     await once(
       'rollback_old_storm_fix',
       async () => (await readInstance()).wasmHash === ROLLBACK_WASM_HASH,
-      () => invokeVault(ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', ROLLBACK_WASM_HASH]),
+      () => invokeVault(ID.deployer, 'upgrade', ['--signatures', adminSigs('upgrade', sv.bytes(ROLLBACK_WASM_HASH)), '--new_wasm_hash', ROLLBACK_WASM_HASH]),
       { wasmHash: ROLLBACK_WASM_HASH },
     );
   },

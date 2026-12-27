@@ -58,23 +58,20 @@ pub(crate) fn vault(env: &Env) -> (TyphoonVaultClient<'static>, Address, [Key; 3
     (client, id, admins)
 }
 
-/// Admin signatures for `set_guardians`, bound to (keys, threshold).
-fn admin_sigs_set_guardians(
-    env: &Env,
-    client: &TyphoonVaultClient,
-    signers: &[&Key],
-    keys: &Vec<BytesN<32>>,
-    threshold: u32,
-) -> Vec<(BytesN<32>, BytesN<64>)> {
-    let args_hash: [u8; 32] = Sha256::digest(xdr_bytes(&(keys.clone(), threshold).to_xdr(env))).into();
-    let mut fn_name = b"set_guardians".to_vec();
-    fn_name.extend_from_slice(&args_hash);
-    let d = digest(client.admin_nonce(), &fn_name, &[]);
+/// Admin signatures for one call, bound to its arguments:
+/// sha256( nonce || fn_name || sha256(xdr(args)) ).
+pub(crate) fn admin_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key], fn_name: &[u8], args: impl ToXdr) -> Vec<(BytesN<32>, BytesN<64>)> {
+    let args_hash: [u8; 32] = Sha256::digest(xdr_bytes(&args.to_xdr(env))).into();
+    let d = digest(client.admin_nonce(), fn_name, &args_hash);
     let mut sigs = Vec::new(env);
     for s in signers {
         sigs.push_back(s.sign(env, d));
     }
     sigs
+}
+
+fn admin_sigs_set_guardians(env: &Env, client: &TyphoonVaultClient, signers: &[&Key], keys: &Vec<BytesN<32>>, threshold: u32) -> Vec<(BytesN<32>, BytesN<64>)> {
+    admin_sigs(env, client, signers, b"set_guardians", (keys.clone(), threshold))
 }
 
 /// Vault with guardians (seeds 11..=13, 2-of-3) installed via the real admin path.

@@ -14,6 +14,10 @@ describe('describeVaultError', () => {
     );
   });
 
+  it('explains #15, cover above the solvency cap', () => {
+    expect(describeVaultError('Error(Contract, #15)')).toMatch(/cannot take on this much cover/);
+  });
+
   it('explains #18 without a region', () => {
     expect(describeVaultError('Error(Contract, #18)')).toBe('Cover is paused in this region while a typhoon is approaching');
   });

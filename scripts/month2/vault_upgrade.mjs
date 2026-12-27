@@ -1,30 +1,48 @@
-// Month 2: upgrade the testnet vault so transfer_shares refuses a transfer to
-// the sender's own address. TESTNET ONLY.
+// Month 2: upgrade the testnet vault to one pinned, tested build. TESTNET ONLY.
 //
-//   node scripts/month2/vault_share_fix.mjs status     read-only: state, holders, self-transfer simulation
-//   node scripts/month2/vault_share_fix.mjs dry-run    read-only: simulate the upload and the upgrade
-//   node scripts/month2/vault_share_fix.mjs upgrade    SENDS: upload + upgrade, then runs check
-//   node scripts/month2/vault_share_fix.mjs check      read-only: compare with the state saved before the upgrade
-//   node scripts/month2/vault_share_fix.mjs rollback   SENDS: back to the previous build, WHICH HAS THE BUG
+//   node scripts/month2/vault_upgrade.mjs <release> status     read-only: state, holders, what the live code does
+//   node scripts/month2/vault_upgrade.mjs <release> dry-run    read-only: simulate the upload and the upgrade
+//   node scripts/month2/vault_upgrade.mjs <release> upgrade    SENDS: upload + upgrade, then runs check
+//   node scripts/month2/vault_upgrade.mjs <release> check      read-only: compare with the state saved before the upgrade
+//   node scripts/month2/vault_upgrade.mjs <release> rollback   SENDS: back to the previous build, WITHOUT the fixes
 //
 // Safe to run again: a step in the log or already on the chain is not sent
 // twice, and an interrupted send stops the script until a person has looked.
+// Admin signatures follow the format the live code checks (see adminSigs).
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Account, Address, Contract, Operation, TransactionBuilder, Networks, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSignaturesFor, root, sourceArgs, view } from './lib.mjs';
+import { FARMER_IDS, ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, root, sourceArgs, sv, view } from './lib.mjs';
 
 const WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
-/** The build the suites were run on. Nothing else may be uploaded. */
-const FIXED = '9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14';
-/** Live before this upgrade, and the only rollback target. */
-const PREVIOUS = '662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4';
+/** wasmHash is the build the suites were run on: nothing else may be uploaded. previous is the only rollback target. */
+const RELEASES = {
+  'share-fix': {
+    log: 'month2-share-fix-testnet.json',
+    wasmHash: '9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14',
+    previous: '662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4',
+  },
+  hardening: {
+    log: 'month2-hardening-testnet.json',
+    wasmHash: '3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5',
+    previous: '9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14',
+    probes: simulateSales,
+  },
+};
+const release = RELEASES[process.argv[2]];
+if (!release) {
+  console.error(`Usage: node scripts/month2/vault_upgrade.mjs <${Object.keys(RELEASES).join(' | ')}> <stage>`);
+  process.exit(2);
+}
+const { wasmHash: FIXED, previous: PREVIOUS } = release;
 const INVALID_AMOUNT = 'Error(Contract, #7)';
+const CAP_EXCEEDED = 'Error(Contract, #15)';
 
-const log = new TxLog(path.join(root, 'contracts', 'deployments', 'month2-share-fix-testnet.json'), { network: 'testnet', vault: VAULT, wasmHash: FIXED, rollbackWasmHash: PREVIOUS, steps: [] });
+const log = new TxLog(path.join(root, 'contracts', 'deployments', release.log), { network: 'testnet', vault: VAULT, wasmHash: FIXED, rollbackWasmHash: PREVIOUS, steps: [] });
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
+const REGION = 'Eastern_Visayas';
 const stop = (why) => { throw new Error(`STOP: ${why}`); };
 const plain = (v) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x?.type === 'Buffer' ? Buffer.from(x.data).toString('hex') : x)));
 const firstLines = (s) => s.trim().split('\n').slice(0, 4).join('\n');
@@ -107,6 +125,35 @@ async function simulateSelfTransfer() {
   return res.error ? res.error.split('\n')[0] : 'ACCEPTED';
 }
 
+/**
+ * What two policy sales would do, simulated for a verified demo farmer: how much
+ * a 10 XLM premium adds to the recorded pool next to the tokens that arrive, and
+ * whether cover above the solvency cap (but within the pool) is sold.
+ */
+async function simulateSales() {
+  const farmer = addressOf(FARMER_IDS[0]);
+  const { storage } = await readInstance();
+  const read = (fn, args = []) => BigInt(view(VAULT, fn, args).replace(/"/g, ''));
+  const rate = read('get_premium_rate', ['--region', REGION]);
+  const [pool, used] = [BigInt(storage.TotalReinsuranceDeposited), BigInt(storage.TotalOutstandingCoverage)];
+  const cap = (pool * read('get_solvency_cap')) / 10_000n;
+  const sell = (farm, premium) => simulate(farmer, new Contract(VAULT).call('subscribe', Address.fromString(farmer).toScVal(), sv.symbol(farm), sv.symbol(REGION), sv.symbol('SIMULATED'), nativeToScVal(premium, { type: 'i128' })));
+
+  const small = await sell('SIM_SMALL', 100_000_000n);
+  if (small.error) stop(`a 10 XLM sale is refused: ${firstLines(small.error)}`);
+  const after = small.stateChanges.map((c) => c.after?.data()).filter((d) => d?.switch().name === 'contractData').map((d) => d.contractData())
+    .find((d) => d.key().switch().name === 'scvLedgerKeyContractInstance' && Address.fromScAddress(d.contract()).toString() === VAULT);
+  const total = (after.val().instance().storage()).find((e) => plain(scValToNative(e.key())).join(':') === 'TotalReinsuranceDeposited');
+  const subsidy = (after.val().instance().storage()).find((e) => plain(scValToNative(e.key())).join(':') === 'SubsidyBalance');
+  const recorded = BigInt(scValToNative(total.val())) - pool;
+  const fromSubsidy = BigInt(storage.SubsidyBalance) - BigInt(scValToNative(subsidy.val()));
+  const received = ((100_000_000n - fromSubsidy) * rate) / 100n + fromSubsidy;
+
+  // Cover halfway between the cap and the whole pool.
+  const large = await sell('SIM_LARGE', (((cap + pool) / 2n - used) * 10n) / rate);
+  return { rate: rate.toString(), capStroops: cap.toString(), usedStroops: used.toString(), roomStroops: (cap - used).toString(), recorded: recorded.toString(), received: received.toString(), aboveCap: large.error ? large.error.split('\n')[0] : 'ACCEPTED' };
+}
+
 function builtWasm() {
   const wasm = fs.readFileSync(WASM);
   const hash = crypto.createHash('sha256').update(wasm).digest('hex');
@@ -138,7 +185,7 @@ async function sendOnce(step, isDone, args, details) {
   log.record(step, { hash, actor: ID.deployer, ledger: tx.ledger, closedAt: new Date(Number(tx.createdAt) * 1000).toISOString(), ...details });
 }
 
-const upgradeArgs = (hash, send) => ['contract', 'invoke', '--id', VAULT, ...sourceArgs(ID.deployer), ...NET, `--send=${send}`, '--', 'upgrade', '--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', hash];
+const upgradeArgs = (hash, send) => ['contract', 'invoke', '--id', VAULT, ...sourceArgs(ID.deployer), ...NET, `--send=${send}`, '--', 'upgrade', '--signatures', adminSigs('upgrade', sv.bytes(hash)), '--new_wasm_hash', hash];
 
 const stages = {
   async status() {
@@ -147,6 +194,7 @@ const stages = {
     requireSharesAddUp(s);
     console.log("  Holders' shares add up exactly to the total.");
     console.log(`  Simulated self-transfer: ${await simulateSelfTransfer()}`);
+    if (release.probes) console.log('  Simulated sales:', await release.probes());
     return s;
   },
 
@@ -174,6 +222,7 @@ const stages = {
       const before = await snapshot();
       if (before.wasmHash === PREVIOUS) {
         requireSharesAddUp(before);
+        if (release.probes) before.probes = await release.probes();
         log.data.before = before;
         log.save();
       }
@@ -202,7 +251,12 @@ const stages = {
     compare('all instance storage except the admin nonce', before.instanceStorage, after.instanceStorage, ['AdminNonce']);
     compare('all persistent storage', before.persistentStorage, after.persistentStorage);
     const self = await simulateSelfTransfer();
-    rows.push(['simulated self-transfer is refused', self.includes(INVALID_AMOUNT), 'ACCEPTED', self]);
+    rows.push(['simulated self-transfer is refused', self.includes(INVALID_AMOUNT), release === RELEASES['share-fix'] ? 'ACCEPTED' : 'refused', self]);
+    if (release.probes) {
+      const [b, a] = [before.probes, await release.probes()];
+      rows.push(['a simulated sale records what the pool receives', a.recorded === a.received, `recorded ${b.recorded} of ${b.received}`, `recorded ${a.recorded} of ${a.received}`]);
+      rows.push(['a simulated sale above the cap is refused', a.aboveCap.includes(CAP_EXCEEDED), b.aboveCap, a.aboveCap]);
+    }
 
     log.data.checks = { ok: rows.every((r) => r[1]), at: new Date().toISOString(), rows: rows.map(([name, ok, b, a]) => ({ name, ok, before: b, after: a })) };
     log.save();
@@ -216,9 +270,9 @@ const stages = {
   },
 };
 
-const stage = process.argv[2];
+const stage = process.argv[3];
 if (!Object.hasOwn(stages, stage ?? '')) {
-  console.error(`Usage: node scripts/month2/vault_share_fix.mjs <${Object.keys(stages).join(' | ')}>`);
+  console.error(`Usage: node scripts/month2/vault_upgrade.mjs ${process.argv[2]} <${Object.keys(stages).join(' | ')}>`);
   process.exit(2);
 }
 try {

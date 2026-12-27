@@ -21,8 +21,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  FARMER_IDS, GUARDIAN_IDS, ID, NET, TxLog, VAULT, addressOf, adminSignaturesFor, adminSignaturesSetGuardians,
-  guardianSignatures, invokeVault, latestTx, rawPublicKey, root, secretOf, stellar, uploadWasm, symbolScVal, tupleXdr, u64ScVal, view,
+  FARMER_IDS, GUARDIAN_IDS, ID, NET, TxLog, VAULT, addressOf, adminSigs, adminSignaturesSetGuardians, sv,
+  guardianSignatures, invokeVault, latestTx, rawPublicKey, root, secretOf, stellar, uploadWasm, tupleXdr, view,
 } from './lib.mjs';
 
 const BUILT_WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
@@ -117,7 +117,7 @@ const stages = {
       log.record('upload_wasm', { hash: uploadWasm(ID.deployer, WASM), actor: ID.deployer, wasmHash });
     }
     if (!log.has('upgrade_vault')) {
-      sendVault('upgrade_vault', ID.deployer, 'upgrade', ['--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', wasmHash], { wasmHash, rollbackWasmHash: ROLLBACK_WASM_HASH });
+      sendVault('upgrade_vault', ID.deployer, 'upgrade', ['--signatures', adminSigs('upgrade', sv.bytes(wasmHash)), '--new_wasm_hash', wasmHash], { wasmHash, rollbackWasmHash: ROLLBACK_WASM_HASH });
     }
     stages.postcheck();
   },
@@ -145,7 +145,7 @@ const stages = {
 
   waiting() {
     if (!log.has('set_waiting_period')) {
-      sendVault('set_waiting_period', ID.deployer, 'set_waiting_period', ['--signatures', adminSignaturesFor('set_waiting_period'), '--secs', String(WAITING_SECS)], { waitingSecs: WAITING_SECS });
+      sendVault('set_waiting_period', ID.deployer, 'set_waiting_period', ['--signatures', adminSigs('set_waiting_period', sv.u64(WAITING_SECS)), '--secs', String(WAITING_SECS)], { waitingSecs: WAITING_SECS });
     }
   },
 
@@ -153,7 +153,7 @@ const stages = {
     for (const id of FARMER_IDS) {
       const step = `verify_farmer_${id}`;
       if (log.has(step)) continue;
-      sendVault(step, ID.deployer, 'verify_farmer', ['--signatures', adminSignaturesFor('verify_farmer'), '--farmer', addressOf(id), '--is_verified', 'true'], { farmer: addressOf(id) });
+      sendVault(step, ID.deployer, 'verify_farmer', ['--signatures', adminSigs('verify_farmer', sv.address(addressOf(id)), sv.bool(true)), '--farmer', addressOf(id), '--is_verified', 'true'], { farmer: addressOf(id) });
     }
   },
 
@@ -217,12 +217,12 @@ const stages = {
     const signers = GUARDIAN_IDS.slice(0, 2);
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     if (!log.has('guardian_set_storm_alert')) {
-      const sigs = guardianSignatures(signers, 'guardian_set_storm_alert', tupleXdr(symbolScVal(GUARDIAN_REGION), symbolScVal('GUARDIAN_TEST'), u64ScVal(expiresAt)));
+      const sigs = guardianSignatures(signers, 'guardian_set_storm_alert', tupleXdr(sv.symbol(GUARDIAN_REGION), sv.symbol('GUARDIAN_TEST'), sv.u64(expiresAt)));
       sendVault('guardian_set_storm_alert', ID.deployer, 'guardian_set_storm_alert', ['--signatures', sigs, '--region', GUARDIAN_REGION, '--typhoon_id', 'GUARDIAN_TEST', '--expires_at', String(expiresAt)], { region: GUARDIAN_REGION, signers });
       if (alertOf(GUARDIAN_REGION) === 'null') throw new Error('Guardian alert not visible after set');
     }
     if (!log.has('guardian_clear_storm_alert')) {
-      const sigs = guardianSignatures(signers, 'guardian_clear_storm_alert', tupleXdr(symbolScVal(GUARDIAN_REGION)));
+      const sigs = guardianSignatures(signers, 'guardian_clear_storm_alert', tupleXdr(sv.symbol(GUARDIAN_REGION)));
       sendVault('guardian_clear_storm_alert', ID.deployer, 'guardian_clear_storm_alert', ['--signatures', sigs, '--region', GUARDIAN_REGION], { region: GUARDIAN_REGION, signers });
       if (alertOf(GUARDIAN_REGION) !== 'null') throw new Error('Guardian alert still active after clear');
     }

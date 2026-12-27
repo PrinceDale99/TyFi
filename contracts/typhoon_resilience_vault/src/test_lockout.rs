@@ -646,15 +646,10 @@ fn consensus_at_is_recorded_once_with_the_ledger_time() {
 
 // --- admin: set_waiting_period (real signatures) -----------------------------------
 
-use crate::test_guardian::{digest, vault};
+use crate::test_guardian::{admin_sigs, vault};
 
-fn wait_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key]) -> Sigs {
-    let d = digest(client.admin_nonce(), b"set_waiting_period", &[]);
-    let mut sigs = Vec::new(env);
-    for s in signers {
-        sigs.push_back(s.sign(env, d));
-    }
-    sigs
+fn wait_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key], secs: u64) -> Sigs {
+    admin_sigs(env, client, signers, b"set_waiting_period", (secs,))
 }
 
 #[test]
@@ -662,9 +657,9 @@ fn admin_sets_waiting_period_with_threshold_signatures() {
     let env = Env::default();
     let (client, _id, admins) = vault(&env);
     assert_eq!(client.get_waiting_period(), 259_200);
-    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &600);
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]], 600), &600);
     assert_eq!(client.get_waiting_period(), 600);
-    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[1], &admins[2]]), &0);
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[1], &admins[2]], 0), &0);
     assert_eq!(client.get_waiting_period(), 0);
 }
 
@@ -672,11 +667,11 @@ fn admin_sets_waiting_period_with_threshold_signatures() {
 fn set_waiting_period_needs_the_admin_threshold() {
     let env = Env::default();
     let (client, _id, admins) = vault(&env);
-    let one = wait_sigs(&env, &client, &[&admins[0]]);
+    let one = wait_sigs(&env, &client, &[&admins[0]], 600);
     assert_eq!(client.try_set_waiting_period(&one, &600), Err(Ok(Error::InsufficientSignatures)));
     // Guardian keys are not admins.
     let g = guardians();
-    let by_guardians = wait_sigs(&env, &client, &[&g[0], &g[1]]);
+    let by_guardians = wait_sigs(&env, &client, &[&g[0], &g[1]], 600);
     assert_eq!(client.try_set_waiting_period(&by_guardians, &600), Err(Ok(Error::InsufficientSignatures)));
     assert_eq!(client.get_waiting_period(), 259_200);
 }
@@ -687,9 +682,9 @@ fn set_waiting_period_is_capped_at_30_days() {
     let (client, _id, admins) = vault(&env);
     let max = 30 * DAY;
     assert_eq!(
-        client.try_set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &(max + 1)),
+        client.try_set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]], max + 1), &(max + 1)),
         Err(Ok(Error::InvalidAmount))
     );
-    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]]), &max);
+    client.set_waiting_period(&wait_sigs(&env, &client, &[&admins[0], &admins[1]], max), &max);
     assert_eq!(client.get_waiting_period(), max);
 }

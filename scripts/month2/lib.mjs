@@ -1,10 +1,9 @@
-// Month 2 / week 1 helpers: admin and guardian multisig signatures that bind
-// the arguments the vault binds, built on the week 4 CLI helpers. Secrets stay
-// in the Stellar CLI keystore; nothing here reads or writes a key file.
-import crypto from 'node:crypto';
-import { Keypair, xdr, nativeToScVal } from '@stellar/stellar-sdk';
+// Month 2 helpers: guardian multisig signatures and vault calls, built on the
+// week 4 CLI helpers (which sign admin calls: `adminSigs`). Secrets stay in the
+// Stellar CLI keystore; nothing here reads or writes a key file.
+import { Keypair } from '@stellar/stellar-sdk';
 import { spawnSync } from 'node:child_process';
-import { ID, NET, VAULT, addressOf, latestTx, secretOf, view } from '../week4/lib.mjs';
+import { ID, NET, VAULT, addressOf, adminSigs, latestTx, multisigDigest, secretOf, sv, tupleXdr, view } from '../week4/lib.mjs';
 
 export * from '../week4/lib.mjs';
 
@@ -13,51 +12,17 @@ export const GUARDIAN_IDS = ['w1_guardian_1', 'w1_guardian_2', 'w1_guardian_3'];
 /** Throwaway demo farmers: existing funded testnet identities. */
 export const FARMER_IDS = ['user_1', 'user_2', 'user_3'];
 
-const sha256 = (...parts) => crypto.createHash('sha256').update(Buffer.concat(parts)).digest();
-const u64be = (n) => {
-  const b = Buffer.alloc(8);
-  b.writeBigUInt64BE(BigInt(n));
-  return b;
-};
 const unquote = (s) => s.replace(/"/g, '');
 const signPair = (kp, digest) => [kp.rawPublicKey().toString('hex'), kp.sign(digest).toString('hex')];
 const pair = (identity, digest) => signPair(Keypair.fromSecret(secretOf(identity)), digest);
 
 export const rawPublicKey = (identity) => Keypair.fromSecret(secretOf(identity)).rawPublicKey().toString('hex');
 
-/** Admin multisig: sha256(admin_nonce_be || fn_name), fn_name may be raw bytes. */
-export function adminSignaturesFor(fnName) {
-  const nonce = BigInt(unquote(view(VAULT, 'admin_nonce')));
-  return JSON.stringify([pair(ID.admin, multisigDigest(nonce, fnName))]);
-}
+/** Admin signatures for `set_guardians(keys, threshold)`. */
+export const adminSignaturesSetGuardians = (keysHex, threshold) => adminSigs('set_guardians', sv.vec(keysHex.map(sv.bytes)), sv.u32(threshold));
 
-/**
- * The 32 bytes a multisig signer signs: sha256(nonce_be_8 || fn_name || args_xdr).
- * Pure. contracts/test_vectors/multisig_args.json pins it for Rust and Node.
- */
-export const multisigDigest = (nonce, fnName, argsXdr = Buffer.alloc(0)) => sha256(u64be(nonce), Buffer.from(fnName), argsXdr);
-
-/** fn_name for admin calls that bind their arguments: name || sha256(args_xdr). */
-export const boundFnName = (fnName, argsXdr) => Buffer.concat([Buffer.from(fnName), sha256(argsXdr)]);
-
-/** XDR of a Rust tuple / Vec of ScVals, as `(a, b).to_xdr(env)` produces. */
-export const tupleXdr = (...items) => xdr.ScVal.scvVec(items).toXDR();
-export const symbolScVal = (s) => xdr.ScVal.scvSymbol(s);
-export const u64ScVal = (n) => nativeToScVal(BigInt(n), { type: 'u64' });
-export const u32ScVal = (n) => xdr.ScVal.scvU32(n);
-export const bytesScVal = (hex) => xdr.ScVal.scvBytes(Buffer.from(hex, 'hex'));
-
-/** `set_guardians` binds (keys, threshold): fn_name = "set_guardians" || sha256(xdr((keys, threshold))). */
-export function adminSignaturesSetGuardians(keysHex, threshold) {
-  return adminSignaturesFor(boundFnName('set_guardians', tupleXdr(xdr.ScVal.scvVec(keysHex.map(bytesScVal)), u32ScVal(threshold))));
-}
-
-/** Arguments bound by `set_dispute_window` and `guardian_cancel_hold`. */
-export const disputeWindowArgs = (secs) => tupleXdr(u64ScVal(secs));
-export const cancelHoldArgs = (typhoonId, region) => tupleXdr(symbolScVal(typhoonId), symbolScVal(region));
-
-/** `set_dispute_window` binds (secs,) the same way. */
-export const adminSignaturesDisputeWindow = (secs) => adminSignaturesFor(boundFnName('set_dispute_window', disputeWindowArgs(secs)));
+/** Arguments bound by `guardian_cancel_hold`. */
+export const cancelHoldArgs = (typhoonId, region) => tupleXdr(sv.symbol(typhoonId), sv.symbol(region));
 
 /** Guardian multisig: sha256(guardian_nonce_be || fn_name || args_xdr), one pair per signer. */
 export function guardianSignatures(identities, fnName, argsXdr) {

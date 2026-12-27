@@ -7,7 +7,8 @@ extern crate std;
 use super::*;
 use crate::test::set_oracle_active;
 use crate::test_guardian::{digest, keys_vec, vault, xdr_bytes, Key};
-use soroban_sdk::{testutils::Address as _, Env, Vec};
+use crate::verifier::Groth16VerifyingKey;
+use soroban_sdk::{testutils::Address as _, vec, Bytes, Env, Vec};
 use std::string::String;
 
 const FILE: &str = include_str!("../../test_vectors/multisig_args.json");
@@ -69,13 +70,48 @@ fn contract_accepts_the_shared_guardian_cancel_vector() {
     assert!(client.get_consensus_hold(&typhoon, &region).unwrap().cancelled);
 }
 
+/// Checks one admin vector: the encoding of `args` and the digest match the
+/// file, and the contract accepts the file's signatures for that call.
+macro_rules! admin_vector {
+    ($env:ident, $method:ident, $name:literal, $($arg:expr),+) => {{
+        let v = section($name);
+        let (client, _id, _) = vault(&$env); // admins are seeds 1..=3, threshold 2
+        let args = xdr_bytes(&($($arg.clone(),)+).to_xdr(&$env));
+        assert_eq!(to_hex(&args), values(v, "args_xdr")[0], $name);
+        let args_hash = xdr_bytes(&$env.crypto().sha256(&Bytes::from_slice(&$env, &args)).into());
+        assert_eq!(to_hex(&digest(0, $name.as_bytes(), &args_hash)), values(v, "digest")[0], $name);
+        assert_eq!(client.$method(&signatures(&$env, v), $(&$arg),+), Ok(Ok(())), $name);
+        assert_eq!(client.admin_nonce(), 1, $name);
+    }};
+}
+
+/// The same values are written out in scripts/month2/lib.test.mjs.
 #[test]
-fn contract_accepts_the_shared_dispute_window_vector() {
-    let v = section("set_dispute_window");
+fn contract_accepts_the_shared_admin_vectors() {
     let env = Env::default();
-    let (client, _id, _) = vault(&env); // admins are seeds 1..=3, threshold 2
-    let secs: u64 = values(v, "secs")[0].parse().unwrap();
-    assert_eq!(to_hex(&xdr_bytes(&(secs,).to_xdr(&env))), values(v, "args_xdr")[0]);
-    client.set_dispute_window(&signatures(&env, v), &secs);
-    assert_eq!(client.get_dispute_window(), secs);
+    let account = Address::from_str(&env, "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF");
+    let contract = Address::from_str(&env, "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC");
+    let g1 = |b: u8| BytesN::from_array(&env, &[b; 64]);
+    let g2 = |b: u8| BytesN::from_array(&env, &[b; 128]);
+    let keys: Vec<BytesN<32>> = vec![&env, BytesN::from_array(&env, &[7; 32]), BytesN::from_array(&env, &[8; 32])];
+    let vk = Groth16VerifyingKey { alpha: g1(1), beta: g2(2), gamma: g2(3), delta: g2(4), ic: vec![&env, g1(5), g1(6), g1(7), g1(8), g1(9), g1(10)] };
+    let key_hash = U256::from_u128(&env, 12_345_678_901_234_567_890);
+    let bands = vec![&env, PayoutBand { min_wind_speed: 100, payout_percentage: 20 }];
+    let luzon = Symbol::new(&env, "Luzon");
+    let wasm = env.deployer().upload_contract_wasm(Bytes::from_slice(&env, include_bytes!("../tests/fixtures/vault_9901fbdf.wasm")));
+
+    admin_vector!(env, try_set_guardians, "set_guardians", keys, 2u32);
+    admin_vector!(env, try_rotate_admin_multisig, "rotate_admin_multisig", keys, 2u32);
+    admin_vector!(env, try_set_oracle, "set_oracle", account, true);
+    admin_vector!(env, try_set_single_oracle, "set_single_oracle", account);
+    admin_vector!(env, try_set_zk_verifying_key, "set_zk_verifying_key", vk);
+    admin_vector!(env, try_set_oracle_zk_key, "set_oracle_zk_key", account, key_hash);
+    admin_vector!(env, try_set_noir_verifier, "set_noir_verifier", contract);
+    admin_vector!(env, try_verify_farmer, "verify_farmer", contract, true);
+    admin_vector!(env, try_set_waiting_period, "set_waiting_period", 600u64);
+    admin_vector!(env, try_set_dispute_window, "set_dispute_window", 600u64);
+    admin_vector!(env, try_set_quorum_threshold, "set_quorum_threshold", 2u32);
+    admin_vector!(env, try_set_dao_address, "set_dao_address", contract);
+    admin_vector!(env, try_update_parametric_bands, "update_parametric_bands", luzon, bands);
+    admin_vector!(env, try_upgrade, "upgrade", wasm);
 }

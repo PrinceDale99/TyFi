@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execSync, spawnSync } from 'node:child_process';
-import { DAO, ID, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, invoke, root, view, waitUntilClaimable } from './lib.mjs';
+import { DAO, ID, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, invoke, root, sv, view, waitUntilClaimable } from './lib.mjs';
 
 const APP_URL = process.env.APP_URL || 'http://localhost:5173';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001';
@@ -143,7 +143,7 @@ async function stage() {
 
     // 3. Co-op admin verifies the farmer (vault admin multisig).
     if (!log.has('verify_farmer')) {
-      const { hash } = invoke(VAULT, ID.deployer, 'verify_farmer', ['--signatures', adminSigs('verify_farmer'), '--farmer', wallet, '--is_verified', 'true']);
+      const { hash } = invoke(VAULT, ID.deployer, 'verify_farmer', ['--signatures', adminSigs('verify_farmer', sv.address(wallet), sv.bool(true)), '--farmer', wallet, '--is_verified', 'true']);
       log.record('verify_farmer', { hash, actor: 'vault admin multisig' });
     }
 
