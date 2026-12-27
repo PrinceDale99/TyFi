@@ -314,10 +314,10 @@ when the cover of all active policies, the new one included, would be more than
 the cap (default 8000 bps, 80%) of the pool before the sale. Changing the cap
 affects new sales only; policies already sold stay valid.
 
-Quorum is 30% of the vault's total LP shares at proposal creation. Each vote
-raises that base to the vault's current total if it is higher; it never goes
-down. The timelock
-is 8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts
+Quorum is 30% of the vault's total LP shares at proposal creation. If the vault
+has grown since, each vote raises that base by at most the shares it carries, and
+never above the vault's current total. The base never goes down. The timelock is
+8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts
 these `dao_*` calls only from the address stored by `set_dao_address`.
 
 CLI (enum variants are passed by name):

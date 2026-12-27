@@ -100,7 +100,8 @@ pub struct Proposal {
     pub votes_for:               i128,
     pub votes_against:           i128,
     /// The share total the 30% quorum is taken from: the vault's total when the
-    /// proposal was created, raised at each vote if the total has grown since.
+    /// proposal was created. If the total has grown since, each vote raises this
+    /// towards it, by at most the shares that vote carries.
     pub quorum_snapshot:         i128,
     /// Ledger at which voting closes
     pub deadline:                u64,
@@ -498,8 +499,12 @@ impl TyfiDaoContract {
         }
 
         // Shares deposited after the proposal was created can vote, so they must
-        // also count towards the quorum. Withdrawals never lower it.
-        proposal.quorum_snapshot = proposal.quorum_snapshot.max(get_total_reinsurance_shares(&env, &vault_id));
+        // also count towards the quorum. A vote adds at most its own weight:
+        // otherwise a deposit that never votes, and leaves again at once, could
+        // raise the quorum out of reach. Withdrawals never lower it.
+        let total_shares = get_total_reinsurance_shares(&env, &vault_id);
+        let raised = proposal.quorum_snapshot.saturating_add(weight).min(total_shares);
+        proposal.quorum_snapshot = proposal.quorum_snapshot.max(raised);
 
         env.storage().persistent().set(&DataKey::Proposal(proposal_id), &proposal);
         bump_persistent(&env, &DataKey::Proposal(proposal_id));

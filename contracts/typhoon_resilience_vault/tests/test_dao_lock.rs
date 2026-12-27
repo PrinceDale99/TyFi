@@ -208,10 +208,10 @@ fn withdrawals_never_lower_the_quorum() {
     // Raised by a deposit, then not lowered when that deposit leaves.
     let visitor = f.lp(1_350); // 2,000 in total
     f.vote(&second, id, true).unwrap();
-    assert_eq!(f.dao.get_vote_summary(&id).2, 600);
+    assert_eq!(f.dao.get_vote_summary(&id).2, 315, "30% of 1,000 plus the 50 that voted, not of all 2,000");
     f.vault.withdraw_reinsurance(&visitor, &1_350);
     f.vote(&f.lp(10), id, true).unwrap();
-    assert_eq!(f.dao.get_vote_summary(&id).2, 600);
+    assert_eq!(f.dao.get_vote_summary(&id).2, 315);
     f.advance(VOTING + 1);
     assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::Failed);
 }
@@ -227,6 +227,101 @@ fn votes_without_new_deposits_keep_the_quorum_from_creation() {
     }
     f.advance(VOTING + 1);
     assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::TimelockPending);
+}
+
+/// A deposit that leaves again used to raise the quorum for good, once any vote
+/// was cast while it was there. 40% turnout then failed at no cost to the attacker.
+#[test]
+fn a_deposit_that_is_taken_straight_back_does_not_block_a_vote() {
+    let f = Fx::new(600);
+    let honest = f.lp(400);
+    let id = f.propose(VOTING);
+    f.vote(&honest, id, true).unwrap();
+
+    let (helper, attacker) = (f.lp(1), f.lp(1_000_000));
+    f.vote(&helper, id, false).unwrap();
+    assert_eq!(f.vault.withdraw_reinsurance(&attacker, &1_000_000), 1_000_000);
+
+    assert_eq!(f.dao.get_vote_summary(&id), (400, 1, 300), "only the helper's 1 share was added to the base of 1,000");
+    f.advance(VOTING + 1);
+    assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::TimelockPending);
+}
+
+/// 428,571 of 1,428,571 shares is 30%; one share less is not.
+#[test]
+fn a_late_depositor_who_votes_with_everything_needs_30_percent_of_the_new_total() {
+    for (deposit, quorum, end) in [
+        (300_000, 390_000, ProposalStatus::Failed), // 30% of the old total only
+        (428_570, 428_571, ProposalStatus::Failed),
+        (428_571, 428_571, ProposalStatus::TimelockPending),
+    ] {
+        let f = Fx::new(1_000_000);
+        let id = f.propose(VOTING);
+        let late = f.lp(deposit);
+        f.vote(&late, id, true).unwrap();
+        assert_eq!(f.dao.get_vote_summary(&id), (deposit, 0, quorum));
+        f.advance(VOTING + 1);
+        assert_eq!(f.dao.execute_proposal(&id), end, "{deposit}");
+    }
+}
+
+/// The most a deposit that never votes can do is stay in the vault while the
+/// others vote. Turnout V then needs V >= 30% of (total + V), so V >= 3/7 of the
+/// total at creation: 42.86%, however large the deposit and however V is split.
+#[test]
+fn a_large_deposit_left_in_place_cannot_raise_the_needed_turnout_above_43_percent() {
+    for size in [1_000_000, 1_000_000_000_000] {
+        for (votes, end) in [
+            ([200_000, 150_000, 78_570], ProposalStatus::Failed),
+            ([200_000, 150_000, 78_571], ProposalStatus::TimelockPending), // 42.86%
+            ([430_000, 0, 0], ProposalStatus::TimelockPending),
+        ] {
+            let turnout: i128 = votes.iter().sum();
+            let f = Fx::new(1_000_000 - turnout);
+            let voters: std::vec::Vec<Address> = votes.iter().filter(|v| **v > 0).map(|v| f.lp(*v)).collect();
+            let id = f.propose(VOTING);
+            let deposit = f.lp(size);
+            for lp in &voters {
+                f.vote(lp, id, true).unwrap();
+            }
+            assert_eq!(f.dao.get_vote_summary(&id), (turnout, 0, (1_000_000 + turnout) * 3 / 10));
+            f.vault.withdraw_reinsurance(&deposit, &size);
+            f.advance(VOTING + 1);
+            assert_eq!(f.dao.execute_proposal(&id), end, "turnout {turnout}, deposit {size}");
+        }
+    }
+}
+
+/// Whatever the order of deposits, withdrawals and votes, a vote never lowers
+/// the base, never raises it above the vault's total at that moment, and never
+/// raises it by more than its own weight.
+#[test]
+fn a_vote_never_raises_the_quorum_base_above_the_vaults_current_total() {
+    let f = Fx::new(1_000);
+    let voters = [f.lp(400), f.lp(300), f.lp(200), f.lp(100), f.lp(90)];
+    let passer_by = f.lp(10);
+    let id = f.propose(VOTING);
+    let base = || f.dao.get_proposal(&id).unwrap().quorum_snapshot;
+    let total = || f.vault.get_total_reinsurance_shares();
+    assert_eq!((base(), total()), (2_100, 2_100));
+
+    // (deposit, withdraw) by someone else before each vote, and the base after it.
+    let steps = [
+        (0, 0, 2_100),   // nothing new: 400 shares vote, no change
+        (50, 0, 2_150),  // 300 vote, but the vault only grew by 50
+        (500, 0, 2_350), // 200 vote: raised by 200, the total is 2,650
+        (0, 560, 2_350), // the total falls to 2,090: not lowered
+        (300, 0, 2_390), // 90 vote: 2,440 is above the total of 2,390
+    ];
+    for (voter, (deposit, withdraw, want)) in voters.iter().zip(steps) {
+        if deposit > 0 { f.deposit(&passer_by, deposit); }
+        if withdraw > 0 { f.vault.withdraw_reinsurance(&passer_by, &withdraw); }
+        let (before, weight) = (base(), f.wallet(voter));
+        f.vote(voter, id, true).unwrap();
+        assert_eq!(base(), want);
+        assert!(base() >= before && base() <= before + weight);
+        assert!(base() == before || base() <= total());
+    }
 }
 
 // ─── Several proposals, and shares added later ───────────────────────────────
