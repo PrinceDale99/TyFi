@@ -25,6 +25,66 @@
       "target": "CC3URXMR75TCD46NCPRSRSFQ7ZITAPDGX6VPERNRXSSHYT3N25MFPHDO",
       "roleBefore": "Executor",
       "at": "2026-12-27T06:56:17.473Z"
+    },
+    {
+      "step": "new_dao_upload",
+      "actor": "deployer",
+      "txHash": "bba71e2640ad6f8cf3349d7592e9e0f95c5606d9eb049bec62e60e2a9210213c",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/bba71e2640ad6f8cf3349d7592e9e0f95c5606d9eb049bec62e60e2a9210213c",
+      "ledger": 6467371,
+      "closedAt": "2026-12-27T08:35:15.000Z",
+      "wasmHash": "b19ce9ea8c5f934080bfb25dbc414512537518f98f2e681ff8997232c337a4a2",
+      "at": "2026-12-27T08:35:17.293Z"
+    },
+    {
+      "step": "new_dao_deploy",
+      "actor": "deployer",
+      "txHash": "0a4f1b485adc9368b478a662203681b6576fd749db97d9ac774bc952f19c12a8",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0a4f1b485adc9368b478a662203681b6576fd749db97d9ac774bc952f19c12a8",
+      "ledger": 6467372,
+      "closedAt": "2026-12-27T08:35:20.000Z",
+      "contract": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+      "wasmHash": "b19ce9ea8c5f934080bfb25dbc414512537518f98f2e681ff8997232c337a4a2",
+      "at": "2026-12-27T08:35:22.530Z"
+    },
+    {
+      "step": "new_dao_initialize",
+      "actor": "deployer",
+      "txHash": "0e9cdc4c9d428620bd1e483209e5312be31f1a9fae876a17d0d2b6148fcea2d4",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0e9cdc4c9d428620bd1e483209e5312be31f1a9fae876a17d0d2b6148fcea2d4",
+      "ledger": 6467374,
+      "closedAt": "2026-12-27T08:35:30.000Z",
+      "contract": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+      "admin": "GA4M2FME27D2IG7W5AFMZCVUJ2U67PIIYIRGJNSAUCFY6NZHYE7KSVSV",
+      "vault": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
+      "at": "2026-12-27T08:35:33.669Z"
+    },
+    {
+      "step": "new_dao_grant_proposer",
+      "actor": "deployer",
+      "txHash": "8302b86edbe256bd227169639f54b35d96e8615cca58f17c6241aa773ce96ac5",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8302b86edbe256bd227169639f54b35d96e8615cca58f17c6241aa773ce96ac5",
+      "ledger": 6467376,
+      "closedAt": "2026-12-27T08:35:40.000Z",
+      "contract": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+      "target": "GAQLUBJ44ZQFRLQD44KB5ZMVDJNVDJXUIVH7R7JCGX2ZQKECOQ3RHVT5",
+      "role": "Proposer",
+      "at": "2026-12-27T08:35:42.363Z"
+    },
+    {
+      "step": "new_dao_grant_executor",
+      "actor": "deployer",
+      "txHash": "e8017a8e68622f8216e64f2d5bed355d8f42f304de852961522015579e817637",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e8017a8e68622f8216e64f2d5bed355d8f42f304de852961522015579e817637",
+      "ledger": 6467378,
+      "closedAt": "2026-12-27T08:35:50.000Z",
+      "contract": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+      "target": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+      "role": "Executor",
+      "at": "2026-12-27T08:35:53.528Z"
     }
-  ]
+  ],
+  "vaultDaoBefore": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
+  "newDao": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+  "newDaoWasmHash": "b19ce9ea8c5f934080bfb25dbc414512537518f98f2e681ff8997232c337a4a2"
 }
