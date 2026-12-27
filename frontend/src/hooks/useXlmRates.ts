@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import { formatXlmValue, isPriceFresh, readPrice } from '../lib/xlmPrice';
 
 export interface CurrencyInfo {
   code: string;
@@ -46,91 +47,42 @@ export const CURRENCIES: CurrencyInfo[] = [
 ];
 
 const STORAGE_KEY = 'tyfi_selected_currency';
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+const RATES_URL = 'https://api.coinbase.com/v2/exchange-rates?currency=XLM';
+const POLL_MS = 60_000;
 
-let _cachedRates: Record<string, number> = { php: 9.0, usd: 0.16, eur: 0.15 };
-
+/** Live XLM prices in the user's chosen currency. No price is shown when the source fails. */
 export const useXlmRates = () => {
-  const [rates, setRates] = useState<Record<string, number>>(_cachedRates);
+  const [prices, setPrices] = useState<{ rates: Record<string, string>; readAt: number } | null>(null);
   const [selectedCurrency, setSelectedCurrencyState] = useState<string>(
     () => localStorage.getItem(STORAGE_KEY) ?? 'php'
   );
-  const [isLoading, setIsLoading] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const setSelectedCurrency = (code: string) => {
     setSelectedCurrencyState(code.toLowerCase());
     localStorage.setItem(STORAGE_KEY, code.toLowerCase());
   };
 
-  const fetchRates = useCallback(async () => {
-    setIsLoading(true);
-    const codes = CURRENCIES.map(c => c.code).join(',');
-    try {
-      const res = await fetch(
-        `https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=${codes}`
-      );
-      if (!res.ok) throw new Error(`CoinGecko ${res.status}`);
-      const data = await res.json();
-      if (data?.stellar) {
-        _cachedRates = { ..._cachedRates, ...data.stellar };
-        setRates({ ..._cachedRates });
-        setLastUpdated(new Date());
-      }
-    } catch {
-      // Fallback: backend for PHP + USD
+  useEffect(() => {
+    const fetchRates = async () => {
       try {
-        const res2 = await fetch(`${BACKEND_URL}/api/v1/xlm-rate`);
-        const data2 = await res2.json();
-        if (data2?.rate) _cachedRates = { ..._cachedRates, php: data2.rate };
-        if (data2?.usd)  _cachedRates = { ..._cachedRates, usd: data2.usd };
-        setRates({ ..._cachedRates });
-      } catch { /* keep last known rates */ }
-    } finally {
-      setIsLoading(false);
-    }
+        const res = await fetch(RATES_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rates = (await res.json())?.data?.rates;
+        if (!rates) throw new Error('no prices in the answer');
+        setPrices({ rates, readAt: Date.now() });
+      } catch {
+        // Keep the last prices for a short while, then show none.
+        setPrices(last => (last && isPriceFresh(last.readAt) ? last : null));
+      }
+    };
+    fetchRates();
+    const interval = setInterval(fetchRates, POLL_MS);
+    return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    fetchRates();
-    const interval = setInterval(fetchRates, 60_000);
-    return () => clearInterval(interval);
-  }, [fetchRates]);
-
   const selectedInfo = CURRENCIES.find(c => c.code === selectedCurrency) ?? CURRENCIES[0];
+  const price = readPrice(prices?.rates[selectedInfo.code.toUpperCase()]);
+  const format = (xlm: number): string => formatXlmValue(xlm, price, selectedInfo.symbol);
 
-  const convert = (xlm: number): number => xlm * (rates[selectedCurrency] ?? 0);
-
-  const format = (xlm: number): string => {
-    const val = convert(xlm);
-    const sym = selectedInfo.symbol;
-    if (val >= 1_000_000) return `${sym}${(val / 1_000_000).toFixed(2)}M`;
-    if (val >= 10_000)    return `${sym}${Math.round(val).toLocaleString()}`;
-    return `${sym}${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
-
-  // ── Backward-compatibility shims ──────────────────────────────────────────
-  const formatPhp = (xlm: number) => {
-    const val = xlm * (rates.php ?? 9);
-    return `₱${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
-  const formatUsd = (xlm: number) => {
-    const val = xlm * (rates.usd ?? 0.16);
-    return `$${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
-
-  return {
-    rates,
-    selectedCurrency,
-    setSelectedCurrency,
-    selectedInfo,
-    convert,
-    format,
-    formatPhp,
-    formatUsd,
-    rate: rates.php ?? 9,       // compat
-    usdRate: rates.usd ?? 0.16, // compat
-    isLoading,
-    lastUpdated,
-  };
+  return { selectedCurrency, setSelectedCurrency, format };
 };
