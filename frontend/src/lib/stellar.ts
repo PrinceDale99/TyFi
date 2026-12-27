@@ -52,7 +52,7 @@ export const NETWORK_CONFIGS: Record<'testnet' | 'mainnet', NetworkConfig> = {
     horizonUrl: 'https://horizon-testnet.stellar.org',
     sorobanRpcUrl: 'https://soroban-testnet.stellar.org',
     passphrase: Networks.TESTNET,
-    daoContractId: import.meta.env.VITE_TESTNET_DAO_ID || 'CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY', // Week 2 testnet DAO (see contracts/deployments/testnet.json)
+    daoContractId: import.meta.env.VITE_TESTNET_DAO_ID || 'CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ', // see contracts/deployments/current.json
   },
   mainnet: {
     name: 'Mainnet',
@@ -882,7 +882,7 @@ export async function voteOnDaoProposal(
 // ─── TyFi DAO (Week 2 contract) ──────────────────────────────────────────────
 
 /** Mirrors the contract's ActionType enum (contracts/tyfi_dao/src/lib.rs). */
-export type DaoActionType = 'UpdatePremiumRate' | 'UpdateQuorumThreshold' | 'UpdateSolvencyCap' | 'RegisterOracle';
+export type DaoActionType = 'UpdatePremiumRate' | 'UpdateQuorumThreshold' | 'UpdateSolvencyCap' | 'RegisterOracle' | 'UpdateDisputeWindow';
 
 /** Mirrors the contract's ProposalStatus enum. */
 export type DaoProposalStatus = 'Active' | 'Passed' | 'Failed' | 'TimelockPending' | 'Executed' | 'Vetoed';
@@ -890,14 +890,14 @@ export type DaoProposalStatus = 'Active' | 'Passed' | 'Failed' | 'TimelockPendin
 export type DaoRole = 'Proposer' | 'Voter' | 'Executor' | 'Admin';
 
 /** Actions the contract restricts to the Admin role. */
-export const DAO_ADMIN_ONLY_ACTIONS: DaoActionType[] = ['UpdateSolvencyCap', 'RegisterOracle'];
+export const DAO_ADMIN_ONLY_ACTIONS: DaoActionType[] = ['UpdateSolvencyCap', 'RegisterOracle', 'UpdateDisputeWindow'];
 
 /** LP shares (stroops) needed to propose without the Proposer role (MIN_PROPOSAL_SHARES). */
 export const DAO_MIN_PROPOSAL_SHARES = 1_000;
 
 export interface DaoProposalParams {
   actionType: DaoActionType;
-  /** Multiplier 1–1000 (premium rate), threshold 1–100 (quorum) or bps 100–9500 (solvency cap). */
+  /** Multiplier 1–1000 (premium rate), threshold 1–100 (quorum), bps 100–9500 (solvency cap) or seconds 60–604800 (payout hold). */
   value?: number;
   /** Region symbol for UpdatePremiumRate. */
   region?: string;

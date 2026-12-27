@@ -21,8 +21,9 @@ import {
 import { PHILIPPINE_REGIONS } from '../constants';
 import { capturePostHogEvent } from '../lib/posthog';
 import { ModalShell } from './ui/ModalShell';
+import { formatHoldTime, HOLD_MAX_SECONDS, HOLD_MIN_SECONDS, HOLD_UNIT_SECONDS, holdSeconds, type HoldUnit } from '../lib/payoutHold';
 import { LockedSharesPanel, VoteLockConfirm } from './VoteLock';
-import { DAO_MAX_VOTING_LEDGERS, formatShares, NO_LOCK, STROOPS_PER_SHARE, type VoteLock } from '../lib/voteLock';
+import { DAO_MAX_VOTING_LEDGERS, formatShares, formatUnlockTime, NO_LOCK, STROOPS_PER_SHARE, type VoteLock } from '../lib/voteLock';
 
 // Newer freighter-api versions return { error } on rejection instead of throwing,
 // so surface it as an error that the analytics pipeline can classify.
@@ -68,6 +69,7 @@ const ACTION_OPTIONS: { value: DaoActionType; label: string; valueLabel?: string
   { value: 'UpdateQuorumThreshold', label: 'Update Oracle Quorum', valueLabel: 'Oracle quorum threshold', min: 1, max: 100, hint: 'Number of oracle reports required for consensus' },
   { value: 'UpdateSolvencyCap', label: 'Update Solvency Cap', valueLabel: 'Solvency cap (bps)', min: 100, max: 9500, hint: '100–9500 basis points of the pool' },
   { value: 'RegisterOracle', label: 'Register / Remove Oracle' },
+  { value: 'UpdateDisputeWindow', label: 'Payout Hold Time' },
 ];
 
 /** One-line summary of what a proposal will change, e.g. "Premium rate · Luzon → 125%". */
@@ -77,6 +79,7 @@ const describeAction = (p: Proposal): string => {
     case 'UpdateQuorumThreshold': return `Oracle quorum → ${p.paramValue}`;
     case 'UpdateSolvencyCap': return `Solvency cap → ${((p.paramValue ?? 0) / 100).toFixed(2)}%`;
     case 'RegisterOracle': return `${p.paramOracleActive ? 'Register' : 'Remove'} oracle ${p.paramOracle?.slice(0, 6)}…${p.paramOracle?.slice(-4)}`;
+    case 'UpdateDisputeWindow': return `Payout hold time → ${formatHoldTime(p.paramValue ?? 0)}`;
     default: return p.actionType;
   }
 };
@@ -99,6 +102,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
     description: '',
     actionType: 'UpdatePremiumRate' as DaoActionType,
     value: '',
+    holdUnit: 'minutes' as HoldUnit,
     region: '',
     oracle: '',
     oracleActive: true,
@@ -459,7 +463,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       showToast("Please connect your wallet first.", "error");
       return;
     }
-    const { description, actionType, value, region, oracle, oracleActive, endDate } = proposalForm;
+    const { description, actionType, value, holdUnit, region, oracle, oracleActive, endDate } = proposalForm;
     if (!description.trim() || !endDate) {
       showToast("Please add a description and an end date.", "error");
       return;
@@ -471,7 +475,12 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       return;
     }
 
-    const numericValue = Number(value);
+    const hold = actionType === 'UpdateDisputeWindow' ? holdSeconds(value, holdUnit) : 0;
+    if (hold === null) {
+      showToast("Payout hold time must be a whole number, from 1 minute to 7 days.", "error");
+      return;
+    }
+    const numericValue = hold || Number(value);
     if (selectedAction.min !== undefined && (!Number.isInteger(numericValue) || numericValue < selectedAction.min || numericValue > selectedAction.max!)) {
       showToast(`${selectedAction.valueLabel} must be a whole number from ${selectedAction.min} to ${selectedAction.max}.`, "error");
       return;
@@ -656,7 +665,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
 
                 return (
                   <div key={proposal.id} className="p-6 rounded-2xl bg-white/5 border border-white/5 hover:border-sky-500/30 transition-all group relative overflow-hidden">
-                    <div className="flex justify-between items-start mb-4">
+                    <div className="flex flex-col md:flex-row md:justify-between items-start gap-3 mb-4">
                       <div>
                         <div className="flex items-center gap-3 mb-2 flex-wrap">
                           <span className="text-xs font-black text-slate-500 uppercase">TIP-{proposal.id}</span>
@@ -667,16 +676,16 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
                             {describeAction(proposal)}
                           </span>
                         </div>
-                        <h3 className="text-lg font-bold text-white mb-2 leading-tight pr-12">{proposal.description}</h3>
+                        <h3 className="text-lg font-bold text-white mb-2 leading-tight md:pr-12">{proposal.description}</h3>
                         <p className="text-xs font-mono text-slate-500 break-all">By {proposal.creator}</p>
                       </div>
                       
-                      <div className="text-right">
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center justify-end gap-1">
-                          <Clock size={12} /> {isActive ? 'Ends In' : 'Ended'}
+                      <div className="md:text-right">
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center md:justify-end gap-1">
+                          <Clock size={12} /> {isActive ? 'Ends' : 'Ended'}
                         </p>
                         <p className="text-sm font-black text-white">
-                          {new Date(proposal.deadline).toLocaleDateString()}
+                          {formatUnlockTime(proposal.deadline)}
                         </p>
                       </div>
                     </div>
@@ -839,6 +848,37 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
                     placeholder={`${selectedAction.min}–${selectedAction.max}`}
                   />
                   {selectedAction.hint && <p className="text-[11px] text-slate-500 mt-1">{selectedAction.hint}</p>}
+                </div>
+              )}
+
+              {proposalForm.actionType === 'UpdateDisputeWindow' && (
+                <div>
+                  <label htmlFor="hold-time" className="block text-xs font-bold text-slate-400 uppercase mb-1">Payout hold time</label>
+                  <div className="flex gap-2">
+                    <input
+                      id="hold-time"
+                      type="number"
+                      min={Math.ceil(HOLD_MIN_SECONDS / HOLD_UNIT_SECONDS[proposalForm.holdUnit])}
+                      max={HOLD_MAX_SECONDS / HOLD_UNIT_SECONDS[proposalForm.holdUnit]}
+                      step={1}
+                      value={proposalForm.value}
+                      onChange={e => setProposalForm(f => ({ ...f, value: e.target.value }))}
+                      className="flex-1 min-w-0 bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
+                      placeholder="e.g. 15"
+                    />
+                    <select
+                      aria-label="Unit"
+                      value={proposalForm.holdUnit}
+                      onChange={e => setProposalForm(f => ({ ...f, holdUnit: e.target.value as HoldUnit }))}
+                      className="bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:border-sky-500 outline-none cursor-pointer"
+                    >
+                      <option value="minutes">minutes</option>
+                      <option value="hours">hours</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    How long a storm payout waits before farmers can claim it, so guardians can stop a wrong report. 1 minute to 7 days. Storms already reported keep their time.
+                  </p>
                 </div>
               )}
 
