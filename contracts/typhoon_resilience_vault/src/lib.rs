@@ -1289,9 +1289,10 @@ impl TyphoonVault {
         let xlm_token_addr: Address = env.storage().instance().get(&DataKey::XlmToken).ok_or(Error::NotInitialized)?;
         let client = token::Client::new(&env, &xlm_token_addr);
 
-        let farmer_to_pay = if is_mainnet {
+        // The farmer's share of the base premium, and what the subsidy pool adds.
+        let (farmer_to_pay, subsidy_used) = if is_mainnet {
             // Mainnet handles direct payment with no premium subsidy for isolated risk integrity
-            premium
+            (premium, 0)
         } else {
             // Apply testnet 50% premium subsidy
             let mut subsidy_balance: i128 = env.storage().instance().get(&DataKey::SubsidyBalance).unwrap_or(0);
@@ -1300,9 +1301,9 @@ impl TyphoonVault {
             if subsidy_balance >= subsidy_portion {
                 subsidy_balance = subsidy_balance.checked_sub(subsidy_portion).ok_or(Error::Overflow)?;
                 env.storage().instance().set(&DataKey::SubsidyBalance, &subsidy_balance);
-                premium.checked_sub(subsidy_portion).ok_or(Error::Overflow)?
+                (premium.checked_sub(subsidy_portion).ok_or(Error::Overflow)?, subsidy_portion)
             } else {
-                premium
+                (premium, 0)
             }
         };
 
@@ -1370,9 +1371,12 @@ impl TyphoonVault {
             env.storage().persistent().set(&DataKey::FarmList(farmer.clone()), &farms);
         }
 
-        // Update reinsurance deposited balance (premiums serve as pool reserves)
+        // Premiums serve as pool reserves. Record what the pool really received:
+        // the tokens the farmer paid, at the region's rate, plus the tokens moved
+        // from the subsidy pool. The base `premium` equals that only at rate 100.
+        let received = adjusted_farmer_to_pay.checked_add(subsidy_used).ok_or(Error::Overflow)?;
         let mut total_deposited_mut: i128 = env.storage().instance().get(&DataKey::TotalReinsuranceDeposited).unwrap_or(0);
-        total_deposited_mut = total_deposited_mut.checked_add(premium).ok_or(Error::Overflow)?;
+        total_deposited_mut = total_deposited_mut.checked_add(received).ok_or(Error::Overflow)?;
         env.storage().instance().set(&DataKey::TotalReinsuranceDeposited, &total_deposited_mut);
 
         // --- Security Fix C (part 2): Track outstanding coverage liability ---
@@ -1763,3 +1767,6 @@ mod test_circuit_breaker;
 
 #[cfg(test)]
 mod test_vectors;
+
+#[cfg(test)]
+mod test_premiums;
