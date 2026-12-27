@@ -4,7 +4,7 @@ This file is the single source of truth for which TyFi contracts are in use.
 The machine-readable copy is [`deployments/current.json`](deployments/current.json).
 To check it against the chain, run `node scripts/verify_deployments.mjs`.
 
-**Last verified on-chain: 2026-12-27** (Stellar testnet ledger 6,466,466)
+**Last verified on-chain: 2026-12-27** (Stellar testnet ledger 6,467,010)
 
 ---
 
@@ -14,7 +14,7 @@ These are the only contracts the app, backend and docs should point at.
 
 | Contract | Address | WASM hash | Source | Deployed / last upgraded |
 |---|---|---|---|---|
-| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `9901fbdf…054d14` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-27 ([self-transfer fix](../SECURITY.md#self-transfers-created-vault-shares-fixed-2026-12-27)) |
+| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `3a75f578…7352a5` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-27 ([self-transfer fix](../SECURITY.md#self-transfers-created-vault-shares-fixed-2026-12-27) as `9901fbdf…054d14`, replaced the same day by a later build that includes it; that build's source follows in the next pull request) |
 | **DAO** (`tyfi_dao`) | [`CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY`](https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY) | `6bd8d130…eba678` | [`tyfi_dao/`](tyfi_dao) | 2026-09-30 |
 | **Passkey wallet factory** (`smart_wallet_factory`) | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa…fa0811` | [`smart_wallet_factory/`](smart_wallet_factory) | 2026-10-12 / 2026-10-12 (account linking) |
 | **Passkey wallet** (`smart_wallet`) | one instance per user, deployed by the factory | `5d599618…dac4b1` | [`smart_wallet/`](smart_wallet) | 2026-10-12 |

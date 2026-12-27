@@ -8,8 +8,9 @@
     "typhoon_resilience_vault": {
       "status": "active",
       "address": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
-      "wasmHash": "9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14",
-      "previousWasmHash": "662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4",
+      "wasmHash": "3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5",
+      "previousWasmHash": "9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14",
+      "note": "The self-transfer fix went live as 9901fbdf. A later build with that fix, 3a75f578, replaced it the same day; its source and record follow in the next pull request.",
       "source": "contracts/typhoon_resilience_vault",
       "deployedAt": "2026-09-30",
       "lastUpgradedAt": "2026-12-27",
