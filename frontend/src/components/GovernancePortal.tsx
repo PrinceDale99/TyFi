@@ -18,6 +18,7 @@ import {
   DAO_ADMIN_ONLY_ACTIONS, DAO_MIN_PROPOSAL_SHARES, getVoteLock, withdrawLockedShares,
   type DaoActionType, type DaoProposalStatus, type DaoRole,
 } from '../lib/stellar';
+import { DAO_QUORUM_BPS, proposalStatus } from '../lib/daoProposals';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { capturePostHogEvent } from '../lib/posthog';
 import { ModalShell } from './ui/ModalShell';
@@ -34,25 +35,6 @@ const signWithFreighter = async (xdr: string, networkPassphrase: string): Promis
     throw Object.assign(new Error(result.error.message ?? String(result.error)), { code: result.error.code });
   }
   return result.signedTxXdr;
-};
-
-/** QUORUM_BPS in the DAO contract: 30% of the LP-share snapshot must vote. */
-const DAO_QUORUM_BPS = 3_000;
-
-/**
- * Mirrors get_proposal_status in contracts/tyfi_dao/src/lib.rs, computed locally so the
- * live poll doesn't need an extra RPC call per proposal.
- */
-const proposalStatus = (p: any, currentLedger: number): DaoProposalStatus => {
-  if (p.vetoed) return 'Vetoed';
-  if (p.executed) return 'Executed';
-  if (currentLedger <= Number(p.deadline)) return 'Active';
-  const votesFor = BigInt(p.votes_for ?? 0);
-  const totalVotes = votesFor + BigInt(p.votes_against ?? 0);
-  const quorumRequired = (BigInt(p.quorum_snapshot ?? 0) * BigInt(DAO_QUORUM_BPS)) / 10_000n;
-  const thresholdMet = totalVotes > 0n && (votesFor * 10_000n) / totalVotes >= BigInt(p.required_threshold_bps ?? 0);
-  if (totalVotes < quorumRequired || !thresholdMet) return 'Failed';
-  return currentLedger < Number(p.timelock_until) ? 'TimelockPending' : 'Passed';
 };
 
 const STATUS_STYLES: Record<DaoProposalStatus, { label: string; className: string }> = {

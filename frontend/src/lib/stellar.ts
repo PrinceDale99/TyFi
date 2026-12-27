@@ -565,79 +565,31 @@ export const getPolicyActiveFrom = async (
   }
 };
 
-export const getContractTvl = async (network: 'testnet' | 'mainnet' = 'testnet'): Promise<number> => {
+/** Reads an amount from the vault in XLM. Null when it could not be read, so a failure is never shown as a number. */
+const readVaultXlm = async (method: string, network: 'testnet' | 'mainnet'): Promise<number | null> => {
   try {
     const config = NETWORK_CONFIGS[network];
     const server = new rpc.Server(config.sorobanRpcUrl);
-    const contract = new Contract(config.vaultContractId);
-
-    // Prepare a simulated call to get_total_reinsurance_deposited
     const dummyAccount = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
-    const tx = new TransactionBuilder(
-      dummyAccount,
-      {
-        fee: '1000000',
-        networkPassphrase: config.passphrase,
-      }
-    )
-    .addOperation(contract.call("get_total_reinsurance_deposited"))
-    .setTimeout(300)
-    .build();
-
-    const result = await server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationSuccess(result)) {
-      const val = result.result?.retval;
-      if (val) {
-        const nativeVal = scValToNative(val);
-        const strVal = typeof nativeVal === 'bigint' ? nativeVal.toString() : 
-                      (nativeVal && typeof nativeVal === 'object') ? (nativeVal.low !== undefined ? nativeVal.low.toString() : nativeVal.toString()) : 
-                      String(nativeVal);
-        const numVal = Number(strVal) / 10000000;
-        return isNaN(numVal) ? 0 : numVal;
-      }
-    }
-    return 0;
+    const tx = new TransactionBuilder(dummyAccount, { fee: '1000000', networkPassphrase: config.passphrase })
+      .addOperation(new Contract(config.vaultContractId).call(method))
+      .setTimeout(300)
+      .build();
+    const sim = await server.simulateTransaction(tx);
+    if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null;
+    return Number(scValToNative(sim.result.retval)) / 10000000;
   } catch (error) {
-    console.error("Error fetching TVL from contract:", error);
-    return 0;
+    console.error(`Could not read ${method} from the vault:`, error);
+    return null;
   }
 };
 
-export const getContractSubsidy = async (network: 'testnet' | 'mainnet' = 'testnet'): Promise<number> => {
-  try {
-    const config = NETWORK_CONFIGS[network];
-    const server = new rpc.Server(config.sorobanRpcUrl);
-    const contract = new Contract(config.vaultContractId);
-
-    const dummyAccount = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
-    const tx = new TransactionBuilder(
-      dummyAccount,
-      {
-        fee: '1000000',
-        networkPassphrase: config.passphrase,
-      }
-    )
-    .addOperation(contract.call("get_subsidy_balance"))
-    .setTimeout(300)
-    .build();
-
-    const result = await server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationSuccess(result)) {
-      const val = result.result?.retval;
-      if (val) {
-        const nativeVal = scValToNative(val);
-        const strVal = typeof nativeVal === 'bigint' ? nativeVal.toString() : 
-                      (nativeVal && typeof nativeVal === 'object') ? (nativeVal.low !== undefined ? nativeVal.low.toString() : nativeVal.toString()) : 
-                      String(nativeVal);
-        return Number(strVal) / 10000000;
-      }
-    }
-    return 0;
-  } catch (error) {
-    console.error("Error fetching subsidy balance from contract:", error);
-    return 0;
-  }
-};
+/** LP money in the pool. */
+export const getContractTvl = (network: 'testnet' | 'mainnet' = 'testnet') => readVaultXlm('get_total_reinsurance_deposited', network);
+/** Donated money that helps pay premiums. */
+export const getContractSubsidy = (network: 'testnet' | 'mainnet' = 'testnet') => readVaultXlm('get_subsidy_balance', network);
+/** Cover the vault has promised on active policies. */
+export const getContractCoverage = (network: 'testnet' | 'mainnet' = 'testnet') => readVaultXlm('get_total_outstanding_coverage', network);
 
 /**
  * A user's reinsurance stake in XLM: `walletXlm` can be withdrawn now,
