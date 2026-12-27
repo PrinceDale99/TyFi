@@ -404,7 +404,7 @@ The table below is the June internal checklist:
 
 ### 🚀 Phase 3 — Scale *(2027+)*
 - [ ] Expansion to all 18 Philippine regions and neighboring SE Asian countries
-- [x] Climate DAO governance — tokenless community-driven adjustment of premium rates and thresholds via LP snapshot weights
+- [x] Climate DAO governance — tokenless community-driven adjustment of premium rates and thresholds weighted by the LP shares each voter locks while voting
 - [x] Automated NGO Sponsorship matching system based on verifiable RSBSA and carbon credits
 - [ ] Carbon credit integration for climate-resilient farming practices
 
