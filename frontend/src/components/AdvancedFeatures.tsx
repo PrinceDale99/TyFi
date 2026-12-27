@@ -143,7 +143,7 @@ export const AdvancedFeatures: React.FC<AdvancedFeaturesProps> = ({ walletAddres
             <div className="space-y-3">
               <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Events & Webhooks</h3>
               <div className="space-y-2">
-                <ActionBtn icon={<ImageIcon size={14}/>} title="SMS/MMS Webhook" desc="Offline Claims" onClick={() => handleRequest('SMS Webhook', () => axios.post(`${API_BASE}/api/sms/webhook`, { From: '+639939702450', Body: 'Typhoon destroyed my farm', MediaUrl0: `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=` }))} loading={loading} />
+                <ActionBtn icon={<ImageIcon size={14}/>} title="SMS/MMS Claims" desc="Under maintenance" onClick={() => addLog('Text messages are under maintenance.', 'info')} loading={loading} />
                 <ActionBtn icon={<Bell size={14}/>} title="Notify Payout (SMS)" desc="Twilio Integration" onClick={() => handleRequest('Notify SMS', () => axios.post(`${API_BASE}/api/notify-payout`, { address: walletAddress || 'G_TEST', amount: 1500, currency: 'PHP' }))} loading={loading} />
                 <ActionBtn icon={<AlertTriangle size={14}/>} title="Emergency Alert" desc="FCM Push" onClick={() => handleRequest('Emergency FCM', () => axios.post(`${API_BASE}/api/notify-alert`, { address: walletAddress || 'G_TEST', message: 'Typhoon approaching Albay! Harvest early.' }))} loading={loading} />
               </div>

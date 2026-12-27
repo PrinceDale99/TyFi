@@ -379,12 +379,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20 mb-6 group-hover:scale-110 transition-transform duration-300">
                   <Smartphone className="w-7 h-7 text-red-400" />
                 </div>
-                <h3 className="text-2xl font-bold text-white mb-3">Text Message Alerts</h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Each text message is sent through several SMS services, so one failing service does not stop it.</p>
-              <div className="flex gap-3 text-xs font-mono text-red-300 bg-red-950/30 p-2 rounded-lg border border-red-500/20">
-                <span>Twilio</span>
-                <span>•</span>
-                <span>Philippine SMS services</span>
+                <h3 className="text-2xl font-bold text-white mb-3">Text Messages</h3>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Storm alerts and claims by text message are turned off for now. Please use the app, and check PAGASA for storm news.</p>
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 bg-amber-950/30 px-3 py-2 rounded-lg border border-amber-500/20">
+                Under maintenance
               </div>
               </SpotlightCard>
             </motion.div>

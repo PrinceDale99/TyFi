@@ -573,7 +573,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                 <div className="form-group">
                   <label className="flex items-center gap-2">
                     <Phone size={14} className={isMainnet ? 'text-emerald-400' : 'text-sky-400'} />
-                    Phone Number (for SMS Alerts)
+                    Phone Number (text alerts are under maintenance)
                   </label>
                   <input 
                     type="tel" 
