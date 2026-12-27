@@ -1079,6 +1079,11 @@ impl TyphoonVault {
     /// Transfer reinsurance bond shares to another address (Tokenized Bond Trading)
     pub fn transfer_shares(env: Env, from: Address, to: Address, amount: i128) -> Result<(), Error> {
         from.require_auth();
+        // Both balances are read before either is written, so with one address
+        // the credit would overwrite the debit and create shares.
+        if from == to {
+            return Err(Error::InvalidAmount);
+        }
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
