@@ -115,7 +115,6 @@ export const AdvancedFeatures: React.FC<AdvancedFeaturesProps> = ({ walletAddres
               <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Farm & Policy Engine</h3>
               <div className="space-y-2">
                 <ActionBtn icon={<CheckCircle size={14}/>} title="Register FCM Token" desc="For Push Notifications" onClick={() => handleRequest('Register FCM', () => axios.post(`${API_BASE}/api/register`, { address: walletAddress || 'G_TEST', fcmToken: 'test_token', phoneNumber: '+639939702450' }))} loading={loading} />
-                <ActionBtn icon={<FileText size={14}/>} title="Generate NFT Cert" desc="IPFS PDF Policy" onClick={() => handleRequest('Gen NFT Cert', () => axios.post(`${API_BASE}/api/generate-certificate`, { address: walletAddress || 'G_TEST', crop: 'Rice', coverage: '5000 XLM', region: 'Albay', season: 'Wet 2026', premium: '50 XLM', txHash: 'abc123mocktxhash' }))} loading={loading} />
                 <ActionBtn icon={<Download size={14}/>} title="Fetch Certificates" desc="List User Policies" onClick={() => handleRequest('Fetch Certs', () => axios.get(`${API_BASE}/api/certificates/${walletAddress || 'G_TEST'}`))} loading={loading} />
                 <ActionBtn icon={<Languages size={14}/>} title="AI Translation" desc="Test Localization" onClick={() => handleRequest('Translate', () => axios.post(`${API_BASE}/api/ai/translate`, { text: 'Your crop insurance payout has been approved.', targetLanguage: 'Tagalog' }))} loading={loading} />
               </div>
