@@ -1,10 +1,11 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
+import axios from 'axios';
 import express from 'express';
 import { CycloneStatus, claimStormCheck } from '../oracles/publicFeeds';
-import { checkClaim } from '../smsHandler';
+import { checkClaim, handleIncomingSms, SMS_MAINTENANCE_MESSAGE, smsUnderMaintenance } from '../smsHandler';
 import { isFromTwilio, requireTwilioSignature, twilioSignature } from '../twilioSignature';
 
 const TOKEN = '12345';
@@ -77,4 +78,33 @@ test('only a registered farmer under the storm gets past the claim check', async
   assert.match(await stopOf({}), /no valid region/);
   assert.match(await stopOf({ region: 'Davao Region' }), /no wind signal over your registered region/);
   assert.equal(((await gate({ region: 'Bicol Region' })) as any).farmerDoc.id, 'G1');
+});
+
+test('while texts are locked, every message gets only the maintenance reply', async t => {
+  const saved = process.env.SMS_ENABLED;
+  t.after(() => { if (saved === undefined) delete process.env.SMS_ENABLED; else process.env.SMS_ENABLED = saved; });
+  const get = t.mock.method(axios, 'get', async () => { throw new Error('nothing should be read'); });
+  const post = t.mock.method(axios, 'post', async () => ({ data: {} }) as any);
+  const db = { collection: mock.fn(() => { throw new Error('the database should not be used'); }) };
+  const send = mock.fn();
+  const res = { status: () => ({ send, json: send }) };
+
+  for (const value of [undefined, '', '0', 'true']) {
+    if (value === undefined) delete process.env.SMS_ENABLED; else process.env.SMS_ENABLED = value;
+    assert.equal(smsUnderMaintenance(), true);
+  }
+  for (const Body of ['CLAIM', 'AUTO CLAIM', 'EDIT PAYMENT GCASH 09170000000', 'my farm is flooded', undefined]) {
+    post.mock.resetCalls();
+    await handleIncomingSms({ body: { From: '+639171234567', Body }, query: {} }, res, db as any);
+    assert.ok(post.mock.callCount() > 0);
+    for (const { arguments: [, body] } of post.mock.calls) {
+      const sent = body as any;
+      assert.equal(sent instanceof URLSearchParams ? sent.get('Body') : sent.message ?? sent.content, SMS_MAINTENANCE_MESSAGE);
+    }
+  }
+  assert.equal(db.collection.mock.callCount(), 0);
+  assert.equal(get.mock.callCount(), 0);
+
+  process.env.SMS_ENABLED = '1';
+  assert.equal(smsUnderMaintenance(), false);
 });

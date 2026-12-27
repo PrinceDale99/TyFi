@@ -6,7 +6,7 @@ import { processImageClaim } from './imageAssessor';
 import { enqueueSms, dequeueSms } from './offlineQueue';
 import { safeInitiatePayout } from './payoutService';
 import { captureGeminiGeneration, createAiTraceId } from './aiObservability';
-import { claimStopMessage, claimStormCheck, fetchCycloneStatus } from './oracles/publicFeeds';
+import { claimStopMessage, claimStormCheck, fetchCycloneStatus, PAGASA_URL } from './oracles/publicFeeds';
 
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || '';
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || '';
@@ -216,6 +216,12 @@ async function extractClaimData(messages: any[], context: AiConversationContext)
   }
 }
 
+export const SMS_MAINTENANCE_MESSAGE =
+  `TyFi text messages are under maintenance, so your message was not processed and no claim was started. Please use the TyFi app at tyfi.site. For storm news, check PAGASA at ${PAGASA_URL}`;
+
+/** Text messages are locked unless SMS_ENABLED=1. While locked, no claim, payment change or payout can start from a text. */
+export const smsUnderMaintenance = () => process.env.SMS_ENABLED !== '1';
+
 type ClaimGate = { stop: string } | { farmerDoc: admin.firestore.QueryDocumentSnapshot };
 
 /** Every text-message claim passes here first: a registered phone number, and a storm over that farmer's region. */
@@ -241,6 +247,12 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
 
   if (!fromNumber) {
     if (!isRetry) res.status(400).json({ error: 'Missing from' });
+    return;
+  }
+
+  if (smsUnderMaintenance()) {
+    if (!isRetry) res.status(200).send('OK');
+    await sendSms(fromNumber, SMS_MAINTENANCE_MESSAGE);
     return;
   }
 
