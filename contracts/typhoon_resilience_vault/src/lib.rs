@@ -442,7 +442,7 @@ fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error
 }
 
 /// Returns the current admin nonce. Callers use this to construct the
-/// message they must sign: `sha256(nonce_be_8_bytes || fn_name_bytes)`.
+/// message they must sign: `sha256(nonce_be_8_bytes || fn_name_bytes || sha256(args_xdr))`.
 pub fn get_admin_nonce(env: &Env) -> u64 {
     env.storage()
         .instance()
