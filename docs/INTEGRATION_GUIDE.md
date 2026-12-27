@@ -295,8 +295,8 @@ finalize_proposal(caller, proposal_id)           // Executor/Admin, after the ti
 
 | `action_type` | `param_value` | Who may propose | Threshold | Vault call made by `finalize_proposal` |
 |---|---|---|---|---|
-| `UpdatePremiumRate` | multiplier 1–1000 (+ `param_region`) | Proposer role or ≥ 1,000 LP shares | 60% | `update_premium_rate(region, multiplier)` |
-| `UpdateQuorumThreshold` | 1–100 | Proposer role or LP shares | 60% | `dao_update_quorum_threshold` |
+| `UpdatePremiumRate` | multiplier 1–1000 (+ `param_region`) | Proposer role or ≥ 1,000 raw share units (0.0001 LP share) | 60% | `update_premium_rate(region, multiplier)` |
+| `UpdateQuorumThreshold` | 1–100 | same as above | 60% | `dao_update_quorum_threshold` |
 | `UpdateSolvencyCap` | bps 100–9500 | Admin | 60% | `dao_update_solvency_cap` |
 | `UpdateDisputeWindow` | seconds 60–604800 | Admin | 60% | `dao_update_dispute_window` |
 | `RegisterOracle` | `param_oracle`, `param_oracle_active` | Admin | 50.01% | `dao_set_oracle` |

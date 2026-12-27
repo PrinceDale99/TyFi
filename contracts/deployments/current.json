@@ -19,13 +19,13 @@
     },
     "tyfi_dao": {
       "status": "active",
-      "address": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
-      "wasmHash": "6bd8d130a727190d75e88dfa4b1def297a3278d898e44f37f141ede5eceba678",
+      "address": "CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ",
+      "wasmHash": "b19ce9ea8c5f934080bfb25dbc414512537518f98f2e681ff8997232c337a4a2",
       "source": "contracts/tyfi_dao",
-      "deployedAt": "2026-09-30",
-      "record": "contracts/deployments/testnet.json",
+      "deployedAt": "2026-12-27",
+      "record": "contracts/deployments/month2-dao-testnet.json",
       "usedBy": ["frontend/src/lib/stellar.ts", "functions/config.ts"],
-      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ"
     },
     "smart_wallet_factory": {
       "status": "active",

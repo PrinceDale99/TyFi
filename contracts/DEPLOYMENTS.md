@@ -15,7 +15,7 @@ These are the only contracts the app, backend and docs should point at.
 | Contract | Address | WASM hash | Source | Deployed / last upgraded |
 |---|---|---|---|---|
 | **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `3a75f578…7352a5` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-27 ([signatures, premiums and solvency cap](../SECURITY.md#admin-signatures-premium-records-and-the-solvency-cap-fixed-2026-12-27)) |
-| **DAO** (`tyfi_dao`) | [`CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY`](https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY) | `6bd8d130…eba678` | [`tyfi_dao/`](tyfi_dao) | 2026-09-30 |
+| **DAO** (`tyfi_dao`) | [`CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ`](https://stellar.expert/explorer/testnet/contract/CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ) | `b19ce9ea…37a4a2` | [`tyfi_dao/`](tyfi_dao) | 2026-12-27 |
 | **Passkey wallet factory** (`smart_wallet_factory`) | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa…fa0811` | [`smart_wallet_factory/`](smart_wallet_factory) | 2026-10-12 / 2026-10-12 (account linking) |
 | **Passkey wallet** (`smart_wallet`) | one instance per user, deployed by the factory | `5d599618…dac4b1` | [`smart_wallet/`](smart_wallet) | 2026-10-12 |
 | **Noir verifier** (`noir_verifier`) | [`CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6`](https://stellar.expert/explorer/testnet/contract/CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6) | `957c5665…d919b8` | [`noir_verifier/`](noir_verifier) | 2026-10-24 |
@@ -66,6 +66,7 @@ The DAO was never initialized. A new mainnet deployment will replace these.
 | Vault | `CAQWBSIJK2R2DSRCOVQDN2CC3A7IW3T5LWDJAK4QWTLNUJC4OL5IJUAM` | Sep – Oct 2026 | Replaced by the Week 1 vault `CARODUWJ…` |
 | Vault | `CA7TF7SLHLBNS6VLF2VGQ5NPC4F6WBUWMNR7QW3Y5RBTZCKNU7BCXAYM` | Sep – Oct 2026 | Replaced by the Week 1 vault `CARODUWJ…` |
 | DAO | `CCNOLKFAVVGPI665RM2OHOFOTRKAGF572IILENIIVXJK37RKNFPX4KKN` | Jul – Oct 2026 | Replaced by the Week 2 DAO `CB3A3IZM…` |
+| DAO | `CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY` | Sep – Dec 2026 | Replaced by `CCNU67ER…`, which locks shares while they vote and can change the payout hold time. The vault no longer accepts its calls: do not vote or execute proposals there |
 | Passkey wallet factory | `CBN5WLCDEIMPGDIXCDTF6PI2TZF7GWLMLOQ2FECC4EKMPFNIY4DE2T4M` | Oct 2026 | `__check_auth` extended shared code TTL, so a wallet's first payment cost ~28.6 XLM. Replaced by `CDL7BZJG…` |
 | Vault (replication dry run) | `CCF6BMB3ASCP7Y5WYHGEM23VWJZ3LJAN2I4ELNXAZDBKFMAENOWWZYIJ` | Oct 2026 | One-off proof that a fresh deploy works ([record](deployments/fresh-testnet-2026-10-23T14-41-59-398Z.json)). Never used by the app |
 | DAO (replication dry run) | `CDVE6BQNJ5LAOGNS43XIKWURLMSOVCVDH2KUJFV6VK35R2RCLN4A7OYK` | Oct 2026 | Same dry run as above. Never used by the app |
@@ -87,11 +88,12 @@ Each JSON file in [`deployments/`](deployments) is the log of one deploy run, ke
 | File | What it records | Status |
 |---|---|---|
 | [`current.json`](deployments/current.json) | Active addresses and WASM hashes | ✅ **Current** |
-| [`testnet.json`](deployments/testnet.json) | Weeks 1–2: vault + DAO deploy | Addresses current. The vault `wasmHash` is pre-upgrade: see `week4-noir-testnet.json` |
+| [`testnet.json`](deployments/testnet.json) | Weeks 1–2: vault + DAO deploy | Vault address current. ⚠️ DAO `CB3A3IZM…` retired. The vault `wasmHash` is pre-upgrade: see `week4-noir-testnet.json` |
 | [`testnet-passkey.json`](deployments/testnet-passkey.json) | Week 3: passkey wallet + factory | Current. Its `superseded` entry is deprecated |
 | [`week4-zk-testnet.json`](deployments/week4-zk-testnet.json) | Week 4: Groth16 ZK key setup on the vault | Historical: vault upgraded again since |
 | [`month2-share-fix-testnet.json`](deployments/month2-share-fix-testnet.json) | Month 2: vault upgrade that refuses share transfers to the sender's own address, with the state before and after | ⚠️ Its vault WASM `9901fbdf…054d14` was replaced the same day by `3a75f578…7352a5`, which includes the fix |
 | [`month2-hardening-testnet.json`](deployments/month2-hardening-testnet.json) | Month 2: vault upgrade for admin signatures, premium records and the solvency cap, with the state before and after | ✅ Current vault WASM |
+| [`month2-dao-testnet.json`](deployments/month2-dao-testnet.json) | Month 2: the current DAO: deployment, roles and vote screen test. Also two roles removed from the retired DAO | ✅ Current DAO |
 | [`month2-week2-testnet.json`](deployments/month2-week2-testnet.json) | Month 2 week 2: payout circuit breaker upgrade, then the old-storm claim fix | ⚠️ Deprecated vault WASM `662d9790…199ab4`: it has the self-transfer bug (the 600 s window is still current). ⚠️ First week 2 build `e8b3a620…55c189` deprecated: it lets new policies claim old storms |
 | [`month2-week1-testnet.json`](deployments/month2-week1-testnet.json) | Month 2 week 1: storm lock-out upgrade, guardians, waiting period | ⚠️ Deprecated vault WASM `63fe875f…395ca8` (guardians and waiting period still current) |
 | [`week4-noir-testnet.json`](deployments/week4-noir-testnet.json) | Week 4: vault Noir upgrade + verifier deploy | ⚠️ Deprecated vault WASM `86963c0e…d47b9b` (verifier deploy still current) |
