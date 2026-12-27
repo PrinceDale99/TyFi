@@ -933,6 +933,7 @@ impl TyphoonVault {
     }
 
     /// Get current solvency cap in basis points (default 8000 = 80% of TVL).
+    /// `subscribe` refuses a policy that would take active cover above it.
     pub fn get_solvency_cap(env: Env) -> u32 {
         env.storage().instance().get(&DataKey::SolvencyCapBps).unwrap_or(8000)
     }
@@ -1316,17 +1317,20 @@ impl TyphoonVault {
         let adjusted_farmer_to_pay = (farmer_to_pay * risk_multiplier as i128) / 100;
 
         // --- Security Fix C (part 1): Solvency cap check ---
-        // Compute the payout obligation before accepting the premium.  The pool
-        // must be able to cover ALL active policy payouts, not just the one
-        // being subscribed.  If accepting this policy would push outstanding
-        // coverage above the total deposited pool we reject with
+        // Compute the payout obligation before accepting the premium.  All active
+        // cover, including this policy, may use at most `get_solvency_cap` of
+        // the pool as it stands before the sale (the new premium does not make
+        // room for its own cover).  Above that we reject with
         // CoverageCapExceeded so farmers see honest capacity limits rather
-        // than buying coverage that can never be honoured.
+        // than buying coverage that can never be honoured.  Policies already
+        // sold are not touched when the cap or the pool changes.
         let payout_amount = adjusted_premium.checked_mul(10).ok_or(Error::Overflow)?;
         let total_deposited: i128 = env.storage().instance().get(&DataKey::TotalReinsuranceDeposited).unwrap_or(0);
         let outstanding_coverage: i128 = env.storage().instance().get(&DataKey::TotalOutstandingCoverage).unwrap_or(0);
         let new_outstanding = outstanding_coverage.checked_add(payout_amount).ok_or(Error::Overflow)?;
-        if new_outstanding > total_deposited {
+        let cap_bps = Self::get_solvency_cap(env.clone()) as i128;
+        let used = new_outstanding.checked_mul(10_000).ok_or(Error::Overflow)?;
+        if used > total_deposited.checked_mul(cap_bps).ok_or(Error::Overflow)? {
             return Err(Error::CoverageCapExceeded);
         }
 

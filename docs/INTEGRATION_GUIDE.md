@@ -297,6 +297,11 @@ finalize_proposal(caller, proposal_id)           // Executor/Admin, after the ti
 | `UpdateSolvencyCap` | bps 100–9500 | Admin | 60% | `dao_update_solvency_cap` |
 | `RegisterOracle` | `param_oracle`, `param_oracle_active` | Admin | 50.01% | `dao_set_oracle` |
 
+**Solvency cap.** `subscribe` refuses a policy with `CoverageCapExceeded` (#15)
+when the cover of all active policies, the new one included, would be more than
+the cap (default 8000 bps, 80%) of the pool before the sale. Changing the cap
+affects new sales only; policies already sold stay valid.
+
 Quorum is 30% of the vault's total LP shares at proposal creation. The timelock
 is 8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts
 these `dao_*` calls only from the address stored by `set_dao_address`.

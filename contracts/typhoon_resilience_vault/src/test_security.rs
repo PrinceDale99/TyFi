@@ -97,11 +97,11 @@ fn control_single_policy_on_a_solvent_pool_is_paid() {
     let farmer = Address::generate(&env);
 
     // Fund actors
-    mint(&admin_client, &lp, 10_000);
+    mint(&admin_client, &lp, 12_000);
     mint(&admin_client, &farmer, 900);
 
     // LP provides liquidity
-    client.deposit_reinsurance(&lp, &10_000);
+    client.deposit_reinsurance(&lp, &12_000);
     let pool_after_deposit = client.get_total_reinsurance_deposited();
 
     // Farmer subscribes (premium=900, mainnet=false so subsidy may apply;
@@ -165,7 +165,7 @@ fn control_single_policy_on_a_solvent_pool_is_paid() {
 /// **PoC Reproduction — V-1: LP Exit Between Event And Claim Leaves Farmers Unpaid**
 ///
 /// Attack sequence (now blocked):
-/// 1. LP deposits 10_000 XLM.
+/// 1. LP deposits 12_000 XLM.
 /// 2. Farmer pays 900 XLM premium.
 /// 3. Consensus is reached (damage is visible on-chain).
 /// 4. LP front-runs farmer and redeems ALL shares before the claim arrives.
@@ -183,11 +183,11 @@ fn sec_v1_lp_cannot_exit_after_consensus_while_coverage_outstanding() {
     let lp = Address::generate(&env);
     let farmer = Address::generate(&env);
 
-    mint(&admin_client, &lp, 10_000);
+    mint(&admin_client, &lp, 12_000);
     mint(&admin_client, &farmer, 900);
 
-    // [setup] LP deposits 10_000 XLM
-    let lp_shares = client.deposit_reinsurance(&lp, &10_000);
+    // [setup] LP deposits 12_000 XLM (9_000 of cover is 75%, under the 80% cap)
+    let lp_shares = client.deposit_reinsurance(&lp, &12_000);
     // diagnostic removed (no_std)
 
     // [step1] farmer subscribes
@@ -455,10 +455,8 @@ fn sec_v3_vault_cannot_sell_cover_it_cannot_pay() {
     // diagnostic removed (no_std)
     // diagnostic removed (no_std)
 
-    // The pool can cover at most floor(19_000 / 10) = 1 policy of 9_000 XLM
-    // (actually 2 because 19_000 >= 9_000 + 9_000 = 18_000, and after both
-    //  premiums are collected the pool is 19_000 + 1_800 = 20_800 >= 18_000 coverage;
-    //  the key invariant: outstanding_coverage <= total_deposited at all times)
+    // At the default 80% cap a 19_000 pool sells at most 15_200 of cover, so one
+    // policy of 9_000 fits and a second does not.
     assert!(
         cover_sold <= pool,
         "V-3 EXPLOIT: vault sold {} XLM cover against {} XLM pool!",
@@ -469,7 +467,7 @@ fn sec_v3_vault_cannot_sell_cover_it_cannot_pay() {
     // At least 1 policy rejected (pool cannot cover 90_000 in payouts)
     assert!(
         rejected > 0,
-        "V-3 EXPLOIT: vault accepted all 10 policies on a pool that can only cover 2!"
+        "V-3 EXPLOIT: vault accepted all 10 policies on a pool that can only cover 1!"
     );
     // diagnostic: solvency enforced — outstanding_coverage <= pool at all times
 }

@@ -1,5 +1,5 @@
-//! What a policy sale records: the pool's total must follow the tokens the
-//! vault really holds.
+//! What a policy sale records and allows: the pool's total must follow the
+//! tokens the vault really holds, and cover must stay under the solvency cap.
 
 extern crate std;
 
@@ -125,4 +125,72 @@ fn the_last_lp_can_withdraw_everything_the_pool_received() {
     f.env.as_contract(&f.vault.address, || f.env.storage().instance().set(&DataKey::TotalOutstandingCoverage, &0i128)); // season over
     assert_eq!(f.vault.withdraw_reinsurance(&f.lp, &f.vault.get_lp_shares(&f.lp)), POOL + 10);
     assert_eq!(f.token.balance(&f.vault.address), 0);
+}
+
+// --- solvency cap ---------------------------------------------------------
+
+const REFUSED: Result<(), Result<Error, soroban_sdk::InvokeError>> = Err(Ok(Error::CoverageCapExceeded));
+
+impl Fx<'_> {
+    /// A refused sale takes no money and stores nothing.
+    fn assert_refused(&self, farm: &str, premium: i128) {
+        let state = || (self.token.balance(&self.farmer), self.vault.get_total_reinsurance_deposited(), self.vault.get_total_outstanding_coverage(), self.vault.get_subsidy_balance());
+        let before = state();
+        assert_eq!(self.try_subscribe(farm, premium), REFUSED, "premium {premium}");
+        assert_eq!(state(), before);
+        assert!(self.vault.get_farm_policy(&self.farmer, &Symbol::new(&self.env, farm), &Symbol::new(&self.env, "S1")).is_none());
+    }
+}
+
+#[test]
+fn default_cap_sells_cover_up_to_exactly_80_percent_of_the_pool() {
+    // Cover is 10 times the premium, so 800 is exactly 80% of a 10,000 pool.
+    let just_below = Fx::new(false, 10_000, 0);
+    just_below.try_subscribe("F1", 799).unwrap();
+    assert_eq!(just_below.vault.get_total_outstanding_coverage(), 7_990);
+
+    let exactly = Fx::new(false, 10_000, 0);
+    exactly.try_subscribe("F1", 800).unwrap();
+    assert_eq!(exactly.vault.get_total_outstanding_coverage(), 8_000);
+
+    let just_above = Fx::new(false, 10_000, 0);
+    just_above.assert_refused("F1", 801);
+    // One unit of pool too few for 8,000 of cover.
+    Fx::new(false, 9_999, 0).assert_refused("F1", 800);
+}
+
+#[test]
+fn cap_counts_the_cover_of_all_active_policies_and_the_regional_rate() {
+    let f = Fx::new(false, 100_000, 5_000);
+    f.set_rate(125);
+    f.try_subscribe("F1", 4_000).unwrap(); // 50,000 cover; the pool is now 100,000 + 2,500 + 2,000
+    assert_eq!((f.vault.get_total_outstanding_coverage(), f.vault.get_total_reinsurance_deposited()), (50_000, 104_500));
+    // Room for 83,600 - 50,000 = 33,600 more: a premium of 2,688 at rate 125.
+    f.assert_refused("F2", 2_689);
+    f.try_subscribe("F2", 2_688).unwrap();
+    assert_eq!(f.vault.get_total_outstanding_coverage(), 83_600);
+}
+
+#[test]
+fn a_cap_changed_by_the_dao_applies_to_the_next_sale_only() {
+    let f = Fx::new(false, 10_000, 0);
+    f.try_subscribe("F1", 500).unwrap(); // 5,000 cover, pool 10,500
+    let policy = |farm| f.vault.get_farm_policy(&f.farmer, &Symbol::new(&f.env, farm), &Symbol::new(&f.env, "S1"));
+    let sold = policy("F1");
+
+    // Lowered below what is already sold: that policy stays, nothing new is sold.
+    f.vault.dao_update_solvency_cap(&4_000);
+    assert_eq!(policy("F1"), sold);
+    assert_eq!(f.vault.get_total_outstanding_coverage(), 5_000);
+    f.assert_refused("F2", 1);
+
+    // 60% of 10,500 is 6,300: room for 1,300 more.
+    f.vault.dao_update_solvency_cap(&6_000);
+    f.assert_refused("F2", 131);
+    f.try_subscribe("F2", 130).unwrap();
+
+    // Raised to the maximum, 95% of 10,630 = 10,098.5: room for 3,798.5 more.
+    f.vault.dao_update_solvency_cap(&9_500);
+    f.assert_refused("F3", 380);
+    f.try_subscribe("F3", 379).unwrap();
 }

@@ -17,7 +17,7 @@ use soroban_sdk::{
     Address, Bytes, BytesN, Env, Symbol, U256,
 };
 use std::{collections::BTreeMap, path::Path};
-use typhoon_resilience_vault::{verifier::Groth16VerifyingKey, PayoutBand, TyphoonVaultClient};
+use typhoon_resilience_vault::{verifier::Groth16VerifyingKey, Error, PayoutBand, TyphoonVaultClient};
 
 const LIVE: &[u8] = include_bytes!("fixtures/vault_9901fbdf.wasm");
 
@@ -199,6 +199,9 @@ fn cover_and_deposits_from_before_the_upgrade_still_pay_out() {
     let v = &f.vault;
     // More cover is active than 80% of the pool: allowed when it was sold.
     assert!(v.get_total_outstanding_coverage() * 10 > v.get_total_reinsurance_deposited() * 8);
+    // The release build sells nothing more on top, but keeps what was sold.
+    let more = v.try_subscribe(&f.farmer, &sym(&f, "NEW"), &sym(&f, "Bicol"), &sym(&f, "S1"), &10);
+    assert_eq!(more, Err(Ok(Error::CoverageCapExceeded)));
 
     f.env.ledger().with_mut(|l| l.timestamp += 600);
     let before = f.token.balance(&f.farmer);

@@ -13,6 +13,7 @@ export interface StormAlertInfo {
 
 /** Vault contract errors the app explains in plain language (contracts/typhoon_resilience_vault Error enum). */
 export const VAULT_ERROR_NOT_VERIFIED = 4;
+export const VAULT_ERROR_COVERAGE_CAP = 15;
 export const VAULT_ERROR_REGION_LOCKED_OUT = 18;
 export const VAULT_ERROR_POLICY_IN_WAITING_PERIOD = 19;
 export const VAULT_ERROR_PAYOUT_HELD = 22;
@@ -36,6 +37,8 @@ export const describeVaultError = (error: unknown, region?: string): string | nu
   switch (Number(match[1])) {
     case VAULT_ERROR_NOT_VERIFIED:
       return 'Your farm is waiting for co-op verification';
+    case VAULT_ERROR_COVERAGE_CAP:
+      return 'The pool cannot take on this much cover right now. Try a smaller amount, or come back once the pool has grown.';
     case VAULT_ERROR_REGION_LOCKED_OUT:
       return region ? lockoutMessage(region) : 'Cover is paused in this region while a typhoon is approaching';
     case VAULT_ERROR_POLICY_IN_WAITING_PERIOD:
