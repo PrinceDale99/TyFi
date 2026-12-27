@@ -77,7 +77,7 @@ export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance
             </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-2 gap-4 mt-8">
             <div className="bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
               <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Your Contribution</div>
               <div className="text-lg font-black text-white break-words">{Number(userLpBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} <span className="text-sm text-slate-500">XLM</span></div>
