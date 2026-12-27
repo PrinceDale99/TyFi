@@ -182,7 +182,6 @@ if (!MAINNET_ENABLED && localStorage.getItem('typhoon_vault_network') === 'mainn
 function App() {
   const { t, i18n } = useTranslation();
   const [stakingMode, setStakingMode] = useState<'deposit' | 'withdraw'>('deposit');
-  const [projectionPeriod, setProjectionPeriod] = useState<'1m' | '6m' | '1y'>('1y');
 
   const [activeTab, setActiveTab] = useState<'monitor' | 'history' | 'calc' | 'vault' | 'marketplace' | 'docs' | 'payment' | 'governance' | 'zk'>(() => {
     return (localStorage.getItem('typhoon_vault_activeTab') as any) || 'monitor';
@@ -2582,43 +2581,6 @@ function App() {
                   {/* XLM Market Action & TVL Analytics */}
                   <VaultAnalytics currentTvl={currentTvl} />
 
-                  {/* Liquidity Providers */}
-                  {isTestnet && (
-                    <div className="glass-panel animate-in fade-in slide-in-from-bottom-4 duration-500 delay-75">
-                      <h3 className="font-black text-white mb-6 uppercase tracking-wider text-sm">Liquidity Providers (Sandbox)</h3>
-                      <div className="space-y-4">
-                        {[
-                          { name: 'Swiss Re Capital', share: '52%', amount: '1,248,000 XLM' },
-                          { name: 'Luzon Agriculture Fund', share: '20%', amount: '480,000 XLM' },
-                          { name: 'Asian Development Bank', share: '18%', amount: '432,000 XLM' },
-                          { name: 'Protocol Reserves', share: '10%', amount: '240,000 XLM' },
-                          ...(userLpBalance + lockedLpBalance > 0 ? [{ name: 'Your Reinsurance Stake', share: `${(((userLpBalance + lockedLpBalance) / currentTvl) * 100).toFixed(1)}%`, amount: `${(userLpBalance + lockedLpBalance).toLocaleString()} XLM` }] : [])
-                        ].map((lp, i) => (
-                          <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 border-b border-white/5 last:border-0 hover:bg-white/[0.01] rounded-lg transition-colors">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-2 h-2 rounded-full ${lp.name.startsWith('Your') ? 'bg-sky-500 animate-pulse' : 'bg-slate-700'}`} />
-                              <div className="text-sm font-bold text-slate-300">{lp.name}</div>
-                            </div>
-                            <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
-                              <div className="text-right">
-                                <div className="text-[10px] text-slate-500 uppercase font-black">Underwritten Amount</div>
-                                <div className="text-xs font-bold text-white">{lp.amount}</div>
-                              </div>
-                              <div className="text-right">
-                                <div className="text-[10px] text-slate-500 uppercase font-black">Share</div>
-                                <div className="text-xs font-bold text-white">{lp.share}</div>
-                              </div>
-                              <div className="text-right w-20">
-                                <div className="text-[10px] text-slate-500 uppercase font-black">Status</div>
-                                <div className="text-xs font-bold text-emerald-400">Active</div>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   {userLpBalance + lockedLpBalance > 0 && (
                      <div className="glass-panel animate-in fade-in slide-in-from-bottom-4 duration-500 delay-75">
                         <h3 className="font-black text-white mb-6 uppercase tracking-wider text-sm">Your Reinsurance Positions</h3>
@@ -2668,7 +2630,6 @@ function App() {
                         <div>
                           <div className="flex justify-between items-center mb-2">
                             <h4 className="font-black text-white text-sm">💰 Reinsurance Pool (LP)</h4>
-                            <span className={`text-[10px] ${'text-sky-400 bg-sky-500/10'} px-2 py-0.5 rounded font-bold`}>APY ~8.4%</span>
                           </div>
                           <p className="text-[11px] text-slate-400 leading-relaxed mb-4">
                             Stake your XLM to back parametric risk limits in exchange for premium payouts, gaining proportional yield and LP shares.
@@ -2734,45 +2695,6 @@ function App() {
                                 </button>
                               </div>
 
-                              {/* Yield calculator sub-panel */}
-                              <div className="bg-slate-950/40 border border-white/5 rounded-xl p-3 space-y-2.5">
-                                <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
-                                  <span>APY Yield Estimator</span>
-                                  <div className="flex gap-1 bg-slate-950 px-1.5 py-0.5 rounded border border-white/5">
-                                    {(['1m', '6m', '1y'] as const).map(p => (
-                                      <button
-                                        key={p}
-                                        type="button"
-                                        onClick={() => setProjectionPeriod(p)}
-                                        className={`min-w-9 h-8 px-2 md:min-w-0 md:h-auto md:px-1.5 md:py-0.5 rounded text-[11px] md:text-[8px] font-black uppercase transition-all ${
-                                          projectionPeriod === p ? ('bg-sky-500 text-white') : 'text-slate-500 hover:text-white'
-                                        }`}
-                                      >
-                                        {p}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                                <div className="flex justify-between items-end">
-                                  <div>
-                                    <div className="text-[8px] text-slate-500 uppercase font-black">
-                                      Projected Yield ({projectionPeriod === '1m' ? '1 Month' : projectionPeriod === '6m' ? '6 Months' : '1 Year'})
-                                    </div>
-                                    <div className="text-sm font-black text-emerald-400 font-mono">
-                                      +{((fundingAmount || userLpBalance) * 0.084 * (projectionPeriod === '1m' ? (1/12) : projectionPeriod === '6m' ? (0.5) : 1)).toFixed(2)} XLM
-                                    </div>
-                                    <div className="text-[8px] text-slate-500 font-bold font-mono">
-                                      {formatPhp((fundingAmount || userLpBalance) * 0.084 * (projectionPeriod === '1m' ? (1/12) : projectionPeriod === '6m' ? (0.5) : 1))} PHP
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div className="text-[8px] text-slate-500 uppercase font-black">Total Value</div>
-                                    <div className="text-xs font-black text-white font-mono">
-                                      {((fundingAmount || userLpBalance) * (1 + 0.084 * (projectionPeriod === '1m' ? (1/12) : projectionPeriod === '6m' ? (0.5) : 1))).toFixed(2)} XLM
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
                             </>
                         </div>
                       </div>
