@@ -31,6 +31,10 @@ pub enum Error {
     PolicyInWaitingPeriod = 19,  // claim rejected: consensus predates the policy's waiting period
     AlertNotFound = 20,          // clear_storm_alert: no alert stored for the region
     GuardianNotSet = 21,         // guardian action attempted before set_guardians
+    PayoutHeld = 22,             // consensus is inside its dispute window
+    PayoutCancelled = 23,        // the guardians cancelled this consensus
+    HoldNotFound = 24,           // no hold stored for this typhoon and region
+    HoldNotCancellable = 25,     // hold already cancelled, or already released
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -57,6 +61,19 @@ pub struct StormAlert {
     pub set_at: u64,
     pub expires_at: u64,
     pub set_by: Address,
+}
+
+/// The dispute window of one consensus. Fixed when consensus is reached: a
+/// later change of the window length never moves `release_at`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ConsensusHold {
+    pub release_at: u64,
+    pub cancelled: bool,
+    pub created_at: u64,
+    /// Set by `finalize_hold` so `hold_released` is emitted once. Informational:
+    /// claims never read it.
+    pub released: bool,
 }
 
 #[derive(Clone)]
@@ -100,6 +117,9 @@ pub enum DataKey {
     ConsensusAt(Symbol, Symbol),        // (typhoon_id, region) -> unix ts consensus was reached (u64)
     GuardianMultisig,                   // GuardianMultisig (instance)
     GuardianNonce,                      // Monotonic nonce for guardian replay protection (u64, instance)
+    // --- Month 2 / Week 2: payout circuit breaker (append-only) ---
+    ConsensusHold(Symbol, Symbol),      // (typhoon_id, region) -> ConsensusHold (persistent)
+    DisputeWindowSecs,                  // Dispute window in seconds (u64, instance); unset = 24h
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -149,6 +169,13 @@ const DEFAULT_WAITING_PERIOD_SECS: u64 = 259_200;
 const MAX_WAITING_PERIOD_SECS: u64 = 2_592_000;
 /// A storm alert may be set at most 14 days ahead, so a stuck alert self-expires.
 const MAX_ALERT_DURATION_SECS: u64 = 1_209_600;
+
+/// Default dispute window when `DisputeWindowSecs` is unset: 24 hours.
+const DEFAULT_DISPUTE_WINDOW_SECS: u64 = 86_400;
+/// Dispute window bounds on every network: it can never be switched off, and
+/// can never hold a payout for more than 7 days.
+const MIN_DISPUTE_WINDOW_SECS: u64 = 60;
+const MAX_DISPUTE_WINDOW_SECS: u64 = 604_800;
 
 pub fn bump_persistent(env: &Env, key: &DataKey) {
     env.storage().persistent().extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
@@ -339,6 +366,71 @@ pub fn require_active_oracle(env: &Env, oracle: &Address) -> Result<(), Error> {
     Ok(())
 }
 
+/// Length of the dispute window applied to new consensus, in seconds.
+fn dispute_window(env: &Env) -> u64 {
+    env.storage().instance().get(&DataKey::DisputeWindowSecs).unwrap_or(DEFAULT_DISPUTE_WINDOW_SECS)
+}
+
+/// Store a new dispute window. Only consensus reached afterwards uses it.
+fn store_dispute_window(env: &Env, secs: u64) -> Result<(), Error> {
+    if !(MIN_DISPUTE_WINDOW_SECS..=MAX_DISPUTE_WINDOW_SECS).contains(&secs) {
+        return Err(Error::InvalidAmount);
+    }
+    env.storage().instance().set(&DataKey::DisputeWindowSecs, &secs);
+    Ok(())
+}
+
+/// Hold a consensus that was just reached: claims stay blocked until
+/// `release_at`, then open by themselves (`claim_gate` compares timestamps).
+fn create_hold(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Error> {
+    let now = env.ledger().timestamp();
+    let release_at = now.checked_add(dispute_window(env)).ok_or(Error::Overflow)?;
+    let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+    env.storage().persistent().set(&key, &ConsensusHold { release_at, cancelled: false, created_at: now, released: false });
+    bump_persistent(env, &key);
+    env.events().publish((Symbol::new(env, "hold_created"), typhoon_id.clone(), region.clone()), release_at);
+    Ok(())
+}
+
+/// Let oracles report again after a cancel: if this consensus was cancelled,
+/// remove everything it left behind, so nothing from the cancelled round can
+/// count towards the new one. Callers must have authorised the oracle first.
+fn clear_cancelled_consensus(env: &Env, typhoon_id: &Symbol, region: &Symbol) {
+    let storage = env.storage().persistent();
+    let pair = (typhoon_id.clone(), region.clone());
+    let hold_key = DataKey::ConsensusHold(pair.0.clone(), pair.1.clone());
+    if !storage.get::<_, ConsensusHold>(&hold_key).is_some_and(|h| h.cancelled) {
+        return;
+    }
+    let reported_key = DataKey::ReportedOracles(pair.0.clone(), pair.1.clone());
+    let reported: Vec<Address> = storage.get(&reported_key).unwrap_or(Vec::new(env));
+    for oracle in reported.iter() {
+        storage.remove(&DataKey::Report(pair.0.clone(), pair.1.clone(), oracle));
+    }
+    storage.remove(&reported_key);
+    storage.remove(&DataKey::ConsensusReached(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::ConsensusDamagePercentage(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::OracleWindSpeed(pair.0.clone(), pair.1.clone()));
+    storage.remove(&DataKey::ConsensusAt(pair.0, pair.1));
+    storage.remove(&hold_key);
+}
+
+/// The one rule deciding whether a consensus can be claimed, shared by
+/// `claim_payout` and `is_claimable`. Consensus reached before holds existed
+/// has no hold and stays claimable.
+fn claim_gate(env: &Env, typhoon_id: &Symbol, region: &Symbol) -> Result<(), Error> {
+    let reached: bool = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone())).unwrap_or(false);
+    if !reached {
+        return Err(Error::NoConsensus);
+    }
+    let hold: Option<ConsensusHold> = env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id.clone(), region.clone()));
+    match hold {
+        Some(h) if h.cancelled => Err(Error::PayoutCancelled),
+        Some(h) if env.ledger().timestamp() < h.release_at => Err(Error::PayoutHeld),
+        _ => Ok(()),
+    }
+}
+
 /// A multisig needs at least one signer and cannot require more signers than it has keys.
 fn validate_multisig(keys: &Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
     if threshold == 0 || threshold > keys.len() {
@@ -514,6 +606,48 @@ impl TyphoonVault {
         Self::remove_storm_alert(&env, region)
     }
 
+    /// Guardian circuit breaker: cancel a held consensus before it releases.
+    /// Signed message is `sha256(guardian_nonce_be_8 || b"guardian_cancel_hold"
+    /// || xdr((typhoon_id, region)))`.
+    ///
+    /// Only flips the hold's `cancelled` flag: no token moves and no policy
+    /// changes. Once the window has ended the guardians have no say.
+    pub fn guardian_cancel_hold(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, typhoon_id: Symbol, region: Symbol) -> Result<(), Error> {
+        let args = (typhoon_id.clone(), region.clone()).to_xdr(&env);
+        require_guardian_auth(&env, b"guardian_cancel_hold", args, signatures)?;
+
+        let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+        let mut hold: ConsensusHold = env.storage().persistent().get(&key).ok_or(Error::HoldNotFound)?;
+        if hold.cancelled || env.ledger().timestamp() >= hold.release_at {
+            return Err(Error::HoldNotCancellable);
+        }
+        hold.cancelled = true;
+        env.storage().persistent().set(&key, &hold);
+        bump_persistent(&env, &key);
+        env.events().publish((Symbol::new(&env, "hold_cancelled"), typhoon_id, region), env.ledger().timestamp());
+        Ok(())
+    }
+
+    /// Announce that a hold's window has ended (anyone may call). Emits
+    /// `hold_released` once per hold, for indexers; a repeat call succeeds
+    /// silently. Claims open without it.
+    pub fn finalize_hold(env: Env, typhoon_id: Symbol, region: Symbol) -> Result<(), Error> {
+        let key = DataKey::ConsensusHold(typhoon_id.clone(), region.clone());
+        let mut hold: ConsensusHold = env.storage().persistent().get(&key).ok_or(Error::HoldNotFound)?;
+        if hold.cancelled {
+            return Err(Error::PayoutCancelled);
+        }
+        if env.ledger().timestamp() < hold.release_at {
+            return Err(Error::PayoutHeld);
+        }
+        if !hold.released {
+            hold.released = true;
+            env.storage().persistent().set(&key, &hold);
+            env.events().publish((Symbol::new(&env, "hold_released"), typhoon_id, region), hold.release_at);
+        }
+        Ok(())
+    }
+
     fn store_storm_alert(env: &Env, set_by: Address, region: Symbol, typhoon_id: Symbol, expires_at: u64) -> Result<(), Error> {
         let now = env.ledger().timestamp();
         if expires_at <= now || expires_at > now.saturating_add(MAX_ALERT_DURATION_SECS) {
@@ -676,6 +810,23 @@ impl TyphoonVault {
         env.storage().instance().get(&DataKey::WaitingPeriodSecs).unwrap_or(DEFAULT_WAITING_PERIOD_SECS)
     }
 
+    /// Set the dispute window for future consensus (admin multisig), 60 s to 7 days.
+    ///
+    /// The signature is bound to `secs`, like `set_guardians`: signers sign
+    /// `sha256( admin_nonce_be_8 || b"set_dispute_window" || sha256(xdr((secs,))) )`,
+    /// so a signature for one window cannot be used to set a shorter one.
+    pub fn set_dispute_window(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
+        let args_hash = env.crypto().sha256(&(secs,).to_xdr(&env)).to_array();
+        let mut fn_name = [0u8; 18 + 32];
+        fn_name[..18].copy_from_slice(b"set_dispute_window");
+        fn_name[18..].copy_from_slice(&args_hash);
+        require_multisig_auth(&env, &fn_name, signatures)?;
+
+        store_dispute_window(&env, secs)?;
+        env.events().publish((Symbol::new(&env, "dispute_window_set"),), secs);
+        Ok(())
+    }
+
     /// Set the consensus quorum threshold
     ///
     /// Signers must produce ed25519 signatures over:
@@ -758,6 +909,15 @@ impl TyphoonVault {
             new_cap_bps,
         );
         log!(&env, "DAO updated solvency cap (bps):", new_cap_bps);
+        Ok(())
+    }
+
+    /// DAO ONLY: Update the dispute window for future consensus, 60 s to 7 days.
+    pub fn dao_update_dispute_window(env: Env, secs: u64) -> Result<(), Error> {
+        let dao: Address = env.storage().instance().get(&DataKey::DaoAddress).ok_or(Error::Unauthorized)?;
+        dao.require_auth();
+        store_dispute_window(&env, secs)?;
+        env.events().publish((Symbol::new(&env, "dao_dispute_window_set"),), secs);
         Ok(())
     }
 
@@ -1326,12 +1486,15 @@ impl TyphoonVault {
             return Err(Error::InvalidAmount);
         }
 
+        // Before anything is cleared: only an active oracle may reopen a
+        // cancelled consensus.
+        require_active_oracle(env, oracle)?;
+        clear_cancelled_consensus(env, typhoon_id, region);
+
         let already_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), region.clone())).unwrap_or(false);
         if already_reached {
             return Err(Error::AlreadyInitialized);
         }
-
-        require_active_oracle(env, oracle)?;
 
         let is_mainnet = env.storage().instance().get(&DataKey::IsMainnetMode).unwrap_or(false);
 
@@ -1343,6 +1506,7 @@ impl TyphoonVault {
             bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
             env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
             bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
+            create_hold(env, typhoon_id, region)?;
 
             env.events().publish(
                 (Symbol::new(env, "consensus_reached"), typhoon_id.clone(), region.clone()),
@@ -1388,6 +1552,7 @@ impl TyphoonVault {
                 bump_persistent(env, &DataKey::ConsensusAt(typhoon_id.clone(), region.clone()));
                 env.storage().persistent().set(&DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()), &wind_speed);
                 bump_persistent(env, &DataKey::OracleWindSpeed(typhoon_id.clone(), region.clone()));
+                create_hold(env, typhoon_id, region)?;
 
                 env.events().publish(
                     (Symbol::new(env, "consensus_reached"), typhoon_id.clone(), region.clone()),
@@ -1408,19 +1573,18 @@ impl TyphoonVault {
             return Err(Error::PolicyNotActive);
         }
 
-        let consensus_reached = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon_id.clone(), policy.region.clone())).unwrap_or(false);
-        if !consensus_reached {
-            return Err(Error::NoConsensus);
-        }
+        // Consensus reached, not cancelled, and past its dispute window.
+        claim_gate(&env, &typhoon_id, &policy.region)?;
 
         // Waiting period: cover bought after the storm formed must not pay out.
-        // If either timestamp is missing the policy or the consensus predates
-        // this feature (written before the upgrade), so there is nothing to
-        // compare and the claim is allowed, as it was before.
+        // subscribe always writes PolicyActiveFrom and every consensus writes
+        // ConsensusAt, so a missing one means it predates this feature:
+        // - policy without a start time: a Month 1 policy, claims as before;
+        // - dated policy, undated consensus: the storm is older than the policy.
         let active_from: Option<u64> = env.storage().persistent().get(&DataKey::PolicyActiveFrom(farmer.clone(), farm_id.clone(), season.clone()));
         let consensus_at: Option<u64> = env.storage().persistent().get(&DataKey::ConsensusAt(typhoon_id.clone(), policy.region.clone()));
-        if let (Some(active_from), Some(consensus_at)) = (active_from, consensus_at) {
-            if consensus_at < active_from {
+        if let Some(active_from) = active_from {
+            if consensus_at.map_or(true, |at| at < active_from) {
                 return Err(Error::PolicyInWaitingPeriod);
             }
         }
@@ -1486,6 +1650,25 @@ impl TyphoonVault {
     }
 
     // --- Getters ---
+
+    /// The dispute window of a consensus. None before consensus, and for
+    /// consensus reached before holds existed.
+    pub fn get_consensus_hold(env: Env, typhoon_id: Symbol, region: Symbol) -> Option<ConsensusHold> {
+        env.storage().persistent().get(&DataKey::ConsensusHold(typhoon_id, region))
+    }
+
+    /// Whether this storm's consensus is open for claims in this region. It
+    /// does not check the farmer's own policy or waiting period, so it stays
+    /// true for old storms that newer policies cannot claim. To check one
+    /// policy, simulate `claim_payout`.
+    pub fn is_claimable(env: Env, typhoon_id: Symbol, region: Symbol) -> bool {
+        claim_gate(&env, &typhoon_id, &region).is_ok()
+    }
+
+    /// Dispute window applied to new consensus, in seconds (24 h when never set).
+    pub fn get_dispute_window(env: Env) -> u64 {
+        dispute_window(&env)
+    }
 
     /// When a policy becomes payout-eligible (unix seconds). None for policies
     /// bought before the waiting period existed.
@@ -1572,3 +1755,9 @@ mod test_guardian;
 
 #[cfg(test)]
 mod test_lockout;
+
+#[cfg(test)]
+mod test_circuit_breaker;
+
+#[cfg(test)]
+mod test_vectors;

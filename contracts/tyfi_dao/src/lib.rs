@@ -56,6 +56,7 @@ pub enum ActionType {
     UpdateQuorumThreshold,
     UpdateSolvencyCap,
     RegisterOracle,
+    UpdateDisputeWindow,
 }
 
 // ─── Proposal Status ─────────────────────────────────────────────────────────
@@ -185,6 +186,7 @@ fn threshold_for(action: &ActionType) -> u32 {
         ActionType::UpdateSolvencyCap        => SUPERMAJORITY_BPS,
         ActionType::UpdateQuorumThreshold    => SUPERMAJORITY_BPS,
         ActionType::RegisterOracle           => SIMPLE_MAJORITY_BPS,
+        ActionType::UpdateDisputeWindow      => SUPERMAJORITY_BPS,
     }
 }
 
@@ -285,14 +287,15 @@ impl TyfiDaoContract {
 
     /// Create a new typed proposal.
     ///
-    /// RBAC: Admin required for UpdateSolvencyCap & RegisterOracle.
+    /// RBAC: Admin required for UpdateSolvencyCap, RegisterOracle & UpdateDisputeWindow.
     ///       Proposer role OR sufficient LP shares for UpdatePremiumRate & UpdateQuorumThreshold.
     pub fn create_proposal(
         env: Env,
         creator: Address,
         description: String,
         action_type: ActionType,
-        // Numeric value: multiplier (1–1000), threshold (1–100), cap_bps (100–9500)
+        // Numeric value: multiplier (1–1000), threshold (1–100), cap_bps (100–9500),
+        // dispute window in seconds (60–604800)
         param_value: u32,
         // Region symbol for UpdatePremiumRate; empty symbol otherwise
         param_region: Symbol,
@@ -308,7 +311,7 @@ impl TyfiDaoContract {
         }
 
         // Role gate
-        let high_risk = matches!(action_type, ActionType::UpdateSolvencyCap | ActionType::RegisterOracle);
+        let high_risk = matches!(action_type, ActionType::UpdateSolvencyCap | ActionType::RegisterOracle | ActionType::UpdateDisputeWindow);
         if high_risk {
             if !has_role_inner(&env, &creator, &DaoRole::Admin) {
                 return Err(DaoError::InsufficientRole);
@@ -344,6 +347,12 @@ impl TyfiDaoContract {
             }
             ActionType::RegisterOracle => {
                 if param_oracle_active > 1 {
+                    return Err(DaoError::InvalidPayload);
+                }
+            }
+            ActionType::UpdateDisputeWindow => {
+                // Same bounds as the vault: 60 s to 7 days.
+                if !(60..=604_800).contains(&param_value) {
                     return Err(DaoError::InvalidPayload);
                 }
             }
@@ -568,6 +577,15 @@ impl TyfiDaoContract {
                 );
                 log!(&env, "Bridge: dao_set_oracle executed. Active:", proposal.param_oracle_active);
             }
+            ActionType::UpdateDisputeWindow => {
+                let secs = proposal.param_value as u64;
+                let _: () = env.invoke_contract(
+                    &vault_id,
+                    &Symbol::new(&env, "dao_update_dispute_window"),
+                    (secs,).into_val(&env),
+                );
+                log!(&env, "Bridge: dao_update_dispute_window executed:", proposal.param_value);
+            }
         }
         // ── END BRIDGE ───────────────────────────────────────────────────────
 
@@ -695,6 +713,7 @@ mod test {
         pub fn dao_update_quorum_threshold(_env: Env, _threshold: u32) {}
         pub fn dao_update_solvency_cap(_env: Env, _cap_bps: u32) {}
         pub fn dao_set_oracle(_env: Env, _oracle: Address, _active: bool) {}
+        pub fn dao_update_dispute_window(_env: Env, _secs: u64) {}
     }
 
     fn setup_dao(env: &Env) -> (TyfiDaoContractClient<'_>, Address, Address) {
@@ -977,6 +996,57 @@ mod test {
             &ActionType::UpdateSolvencyCap, &9501u32,
             &Symbol::new(&env, ""), &dummy_oracle(&env), &0u32, &100u64,
         );
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // UpdateDisputeWindow: Admin proposer, supermajority, 60 s to 7 days
+    // ──────────────────────────────────────────────────────────────────────────
+
+    fn propose_window(env: &Env, client: &TyfiDaoContractClient, creator: &Address, secs: u32) -> Result<u64, DaoError> {
+        client
+            .try_create_proposal(
+                creator, &String::from_str(env, "Dispute window"),
+                &ActionType::UpdateDisputeWindow, &secs,
+                &Symbol::new(env, ""), &dummy_oracle(env), &0u32, &100u64,
+            )
+            .map(|r| r.unwrap())
+            .map_err(|e| e.unwrap())
+    }
+
+    #[test]
+    fn test_dispute_window_proposal_requires_admin_role() {
+        let env = Env::default();
+        let (client, admin, _) = setup_dao(&env);
+        let proposer = Address::generate(&env);
+        client.grant_role(&admin, &proposer, &DaoRole::Proposer);
+        assert_eq!(propose_window(&env, &client, &proposer, 600), Err(DaoError::InsufficientRole));
+        assert_eq!(propose_window(&env, &client, &admin, 600), Ok(1));
+    }
+
+    #[test]
+    fn test_dispute_window_payload_bounds() {
+        let env = Env::default();
+        let (client, admin, _) = setup_dao(&env);
+        for bad in [0, 59, 604_801, u32::MAX] {
+            assert_eq!(propose_window(&env, &client, &admin, bad), Err(DaoError::InvalidPayload));
+        }
+        assert!(propose_window(&env, &client, &admin, 60).is_ok());
+        assert!(propose_window(&env, &client, &admin, 604_800).is_ok());
+    }
+
+    #[test]
+    fn test_dispute_window_needs_a_supermajority() {
+        let env = Env::default();
+        let (client, admin, _) = setup_dao(&env);
+        let id = propose_window(&env, &client, &admin, 600).unwrap();
+        assert_eq!(client.get_proposal(&id).unwrap().required_threshold_bps, SUPERMAJORITY_BPS);
+        // Every mock voter holds 1_000 shares: 4 for, 3 against = 57%, a simple
+        // majority with quorum met, but below 60%.
+        for i in 0..7 {
+            client.vote(&Address::generate(&env), &id, &(i < 4));
+        }
+        advance_ledger(&env, 101);
+        assert_eq!(client.execute_proposal(&id), ProposalStatus::Failed);
     }
 
     // ──────────────────────────────────────────────────────────────────────────

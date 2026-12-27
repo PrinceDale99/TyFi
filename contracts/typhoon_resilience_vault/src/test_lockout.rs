@@ -1,28 +1,28 @@
 //! Approaching-storm lock-out, policy waiting period and guardian backup.
 
 use super::*;
-use crate::test::{set_farmer_verified, set_oracle_active, setup};
+use crate::test::{pass_dispute_window, set_farmer_verified, set_oracle_active, setup};
 use soroban_sdk::{
     testutils::{Address as _, Ledger},
     token, Address, Env, Symbol,
 };
 
-const T0: u64 = 1_000_000;
+pub(crate) const T0: u64 = 1_000_000;
 const DAY: u64 = 86_400;
 
-struct Fx {
-    env: Env,
-    client: TyphoonVaultClient<'static>,
-    id: Address,
-    oracle: Address,
-    farmer: Address,
-    token: token::Client<'static>,
-    minter: token::StellarAssetClient<'static>,
+pub(crate) struct Fx {
+    pub env: Env,
+    pub client: TyphoonVaultClient<'static>,
+    pub id: Address,
+    pub oracle: Address,
+    pub farmer: Address,
+    pub token: token::Client<'static>,
+    pub minter: token::StellarAssetClient<'static>,
 }
 
 /// Verified farmer with 1_000 XLM, an active oracle, a funded pool, and the
 /// ledger clock at T0. The waiting period is 0 (setup() default for tests).
-fn fx() -> Fx {
+pub(crate) fn fx() -> Fx {
     let (env, client, id, oracle, _xlm, token, minter) = setup();
     env.mock_all_auths();
     env.ledger().with_mut(|l| l.timestamp = T0);
@@ -36,7 +36,7 @@ fn fx() -> Fx {
     Fx { env, client, id, oracle, farmer, token, minter }
 }
 
-fn sym(env: &Env, s: &str) -> Symbol {
+pub(crate) fn sym(env: &Env, s: &str) -> Symbol {
     Symbol::new(env, s)
 }
 
@@ -44,7 +44,7 @@ fn set_alert(f: &Fx, region: &str, secs_ahead: u64) {
     f.client.set_storm_alert(&f.oracle, &sym(&f.env, region), &sym(&f.env, "YOLANDA"), &(T0 + secs_ahead));
 }
 
-fn subscribe(f: &Fx, farm: &str, region: &str, season: &str) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+pub(crate) fn subscribe(f: &Fx, farm: &str, region: &str, season: &str) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
     f.client
         .try_subscribe(&f.farmer, &sym(&f.env, farm), &sym(&f.env, region), &sym(&f.env, season), &100)
         .map(|r| r.unwrap())
@@ -248,11 +248,11 @@ fn unverified_farmer_still_fails_with_not_verified() {
 use crate::test_guardian::{guardian_sigs, keys_vec, Key};
 use soroban_sdk::{xdr::ToXdr, Bytes, BytesN, Vec};
 
-type Sigs = Vec<(BytesN<32>, BytesN<64>)>;
+pub(crate) type Sigs = Vec<(BytesN<32>, BytesN<64>)>;
 
 /// Installs a guardian set straight into storage; the real admin path for
 /// set_guardians is covered in test_guardian.rs.
-fn install_guardians(f: &Fx, keys: &[&Key], threshold: u32) {
+pub(crate) fn install_guardians(f: &Fx, keys: &[&Key], threshold: u32) {
     let ms = GuardianMultisig { keys: keys_vec(&f.env, keys), threshold };
     f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::GuardianMultisig, &ms));
 }
@@ -279,7 +279,7 @@ fn g_set(f: &Fx, sigs: &Sigs, region: &str, expires_at: u64) -> bool {
         .is_ok()
 }
 
-fn guardians() -> [Key; 3] {
+pub(crate) fn guardians() -> [Key; 3] {
     [Key::new(11), Key::new(12), Key::new(13)]
 }
 
@@ -428,19 +428,24 @@ fn oracle_and_guardian_alerts_share_one_lockout() {
 // Waiting period (tests 8 and 9)
 // =============================================================================
 
-fn set_wait(f: &Fx, secs: u64) {
+pub(crate) fn set_wait(f: &Fx, secs: u64) {
     f.env.as_contract(&f.id, || f.env.storage().instance().set(&DataKey::WaitingPeriodSecs, &secs));
 }
 
-fn at(f: &Fx, ts: u64) {
+pub(crate) fn at(f: &Fx, ts: u64) {
     f.env.ledger().with_mut(|l| l.timestamp = ts);
 }
 
-fn consensus(f: &Fx, typhoon: &str, region: &str) {
+pub(crate) fn consensus(f: &Fx, typhoon: &str, region: &str) {
     f.client.submit_weather_report(&f.oracle, &sym(&f.env, typhoon), &sym(&f.env, region), &100, &150);
 }
 
-fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
+/// Lets the dispute window end. The clock moves only after consensus is recorded.
+pub(crate) fn release(f: &Fx, typhoon: &str, region: &str) {
+    pass_dispute_window(&f.env, &f.client, &sym(&f.env, typhoon), &sym(&f.env, region));
+}
+
+pub(crate) fn claim(f: &Fx, farm: &str, season: &str, typhoon: &str) -> Result<i128, Result<Error, soroban_sdk::InvokeError>> {
     f.client
         .try_claim_payout(&f.farmer, &sym(&f.env, farm), &sym(&f.env, season), &sym(&f.env, typhoon))
         .map(|r| r.unwrap())
@@ -476,7 +481,7 @@ fn consensus_before_active_from_is_in_waiting_period() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 300);
     consensus(&f, "YOLANDA", "Luzon");
-    at(&f, T0 + 5_000); // claiming later does not help: it is consensus time that counts
+    release(&f, "YOLANDA", "Luzon"); // claiming later does not help: it is consensus time that counts
     let before = f.token.balance(&f.farmer);
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
     assert_eq!(f.token.balance(&f.farmer), before);
@@ -493,6 +498,7 @@ fn buying_cover_after_the_storm_formed_is_useless() {
     consensus(&f, "YOLANDA", "Luzon");
     at(&f, T0 + 200);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Err(Ok(Error::PolicyInWaitingPeriod)));
 }
 
@@ -503,6 +509,7 @@ fn consensus_after_active_from_pays() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 601);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     let before = f.token.balance(&f.farmer);
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
     assert_eq!(f.token.balance(&f.farmer), before + 1_000);
@@ -515,15 +522,17 @@ fn consensus_exactly_at_active_from_pays() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 600);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
 #[test]
-fn zero_waiting_period_pays_in_the_same_second() {
+fn zero_waiting_period_pays_for_consensus_in_the_same_second() {
     let f = fx();
     set_wait(&f, 0);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
@@ -535,9 +544,10 @@ fn waiting_period_does_not_stop_a_later_storm_paying_the_same_policy() {
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     at(&f, T0 + 100);
     consensus(&f, "AGATON", "Luzon");
-    assert_eq!(claim(&f, "Farm1", "Wet2026", "AGATON"), Err(Ok(Error::PolicyInWaitingPeriod)));
     at(&f, T0 + 700);
     consensus(&f, "BASYANG", "Luzon");
+    release(&f, "BASYANG", "Luzon"); // the later of the two windows
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "AGATON"), Err(Ok(Error::PolicyInWaitingPeriod)));
     assert_eq!(claim(&f, "Farm1", "Wet2026", "BASYANG"), Ok(1_000));
 }
 
@@ -553,21 +563,74 @@ fn legacy_policy_without_active_from_still_pays() {
     assert!(active_from(&f, "Farm1", "Wet2026").is_none());
     at(&f, T0 + 10);
     consensus(&f, "YOLANDA", "Luzon");
+    release(&f, "YOLANDA", "Luzon");
     assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
 }
 
+/// Consensus as the Month 1 code left it: no ConsensusAt and no ConsensusHold key.
+fn legacy_consensus(f: &Fx, typhoon: &str, region: &str) {
+    consensus(f, typhoon, region);
+    f.env.as_contract(&f.id, || {
+        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, typhoon), sym(&f.env, region)));
+        f.env.storage().persistent().remove(&DataKey::ConsensusHold(sym(&f.env, typhoon), sym(&f.env, region)));
+    });
+}
+
 #[test]
-fn legacy_consensus_without_consensus_at_still_pays() {
+fn new_policy_cannot_claim_a_legacy_consensus() {
+    // The storm resolved before the upgrades; the policy was bought afterwards
+    // and its own waiting period is long over.
     let f = fx();
     set_wait(&f, 600);
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    at(&f, T0 + DAY);
     assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
-    at(&f, T0 + 10);
-    consensus(&f, "YOLANDA", "Luzon");
-    // Simulate consensus recorded before the upgrade: no ConsensusAt key.
+    at(&f, T0 + 30 * DAY);
+
+    let farmer_before = f.token.balance(&f.farmer);
+    let vault_before = f.token.balance(&f.id);
+    let coverage_before = f.client.get_total_outstanding_coverage();
+    let deposited_before = f.client.get_total_reinsurance_deposited();
+
+    // The storm itself is open: only this policy is refused.
+    assert!(f.client.is_claimable(&sym(&f.env, "ODETTE"), &sym(&f.env, "Luzon")));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Err(Ok(Error::PolicyInWaitingPeriod)));
+
+    assert_eq!(f.token.balance(&f.farmer), farmer_before);
+    assert_eq!(f.token.balance(&f.id), vault_before);
+    assert_eq!(f.client.get_total_outstanding_coverage(), coverage_before);
+    assert_eq!(f.client.get_total_reinsurance_deposited(), deposited_before);
+    let p = f.client.get_farm_policy(&f.farmer, &sym(&f.env, "Farm1"), &sym(&f.env, "Wet2026")).unwrap();
+    assert!(p.is_active, "a refused claim must leave the policy active");
+
+    // The same policy still pays for a storm reported after its cover started.
+    consensus(&f, "PEPITO", "Luzon");
+    release(&f, "PEPITO", "Luzon");
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "PEPITO"), Ok(1_000));
+}
+
+#[test]
+fn zero_waiting_period_does_not_open_a_legacy_consensus() {
+    let f = fx();
+    set_wait(&f, 0);
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
+    assert_eq!(active_from(&f, "Farm1", "Wet2026"), Some(T0));
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Err(Ok(Error::PolicyInWaitingPeriod)));
+}
+
+#[test]
+fn legacy_policy_still_claims_a_legacy_consensus() {
+    // Both written by the Month 1 code: no timestamps and no hold.
+    let f = fx();
+    assert_eq!(subscribe(&f, "Farm1", "Luzon", "Wet2026"), Ok(()));
     f.env.as_contract(&f.id, || {
-        f.env.storage().persistent().remove(&DataKey::ConsensusAt(sym(&f.env, "YOLANDA"), sym(&f.env, "Luzon")))
+        f.env.storage().persistent().remove(&DataKey::PolicyActiveFrom(f.farmer.clone(), sym(&f.env, "Farm1"), sym(&f.env, "Wet2026")))
     });
-    assert_eq!(claim(&f, "Farm1", "Wet2026", "YOLANDA"), Ok(1_000));
+    legacy_consensus(&f, "ODETTE", "Luzon");
+    let before = f.token.balance(&f.farmer);
+    assert_eq!(claim(&f, "Farm1", "Wet2026", "ODETTE"), Ok(1_000));
+    assert_eq!(f.token.balance(&f.farmer), before + 1_000);
 }
 
 #[test]

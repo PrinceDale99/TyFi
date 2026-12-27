@@ -1,5 +1,5 @@
 use super::*;
-use soroban_sdk::{testutils::Address as _, Address, Env, Symbol, token};
+use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env, Symbol, token};
 
 // ---------------------------------------------------------------------------
 // Setup helpers
@@ -62,6 +62,14 @@ pub(crate) fn set_oracle_active(env: &Env, contract_id: &Address, oracle: &Addre
             .persistent()
             .set(&DataKey::Oracle(oracle.clone()), &active);
     });
+}
+
+/// Moves the clock to the end of the consensus's dispute window. Call it after
+/// the report: `ConsensusAt` is already recorded, so the waiting period is
+/// still judged on the original consensus time.
+pub(crate) fn pass_dispute_window(env: &Env, client: &TyphoonVaultClient, typhoon_id: &Symbol, region: &Symbol) {
+    let hold = client.get_consensus_hold(typhoon_id, region).expect("consensus must have a hold");
+    env.ledger().with_mut(|l| l.timestamp = hold.release_at);
 }
 
 // ---------------------------------------------------------------------------
@@ -144,6 +152,7 @@ fn test_successful_payout_with_subsidy() {
         "quorum=2: second report establishes consensus at average 100%");
 
     // Claim parametric payout (100% damage = 100% payout = 2000 tokens)
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 
     // Farmer: 100 (remaining) + 2000 (payout) = 2100 tokens
@@ -193,6 +202,7 @@ fn test_yield_bearing_reinsurance_pool() {
     // Settle the claim via oracle + farmer claim
     let typhoon_id = Symbol::new(&env, "Odette");
     client.submit_weather_report(&oracle, &typhoon_id, &region, &100, &0);
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 
     // Outstanding coverage released after payout
@@ -236,6 +246,7 @@ fn test_sliding_scale_damage_curve() {
     client.submit_weather_report(&oracle, &typhoon_id, &region, &30, &90);
 
     // Claim payout
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 
     // 30% of 2000 payout_amount is 600 tokens.
@@ -282,6 +293,7 @@ fn test_low_wind_speed_no_payout() {
     client.submit_weather_report(&oracle, &typhoon_id, &region, &0, &0);
 
     // Claim payout should fail with ThresholdNotMet (Contract error 6)
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 }
 
@@ -310,6 +322,7 @@ fn test_double_payout_prevention() {
     client.submit_weather_report(&oracle, &typhoon_id, &region, &100, &150);
 
     // First payout claim succeeds
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 
     // Second payout claim on same policy must fail with PolicyNotActive (Contract error 5)
@@ -357,6 +370,7 @@ fn test_mainnet_mode_strict_threshold() {
     client.submit_weather_report(&oracle, &typhoon_id, &region, &75, &130);
 
     // Claim payout
+    pass_dispute_window(&env, &client, &typhoon_id, &region);
     client.claim_payout(&farmer, &farm_id, &season, &typhoon_id);
 
     // 75% damage = 75% payout = 1500 tokens

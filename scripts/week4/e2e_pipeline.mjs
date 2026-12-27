@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execSync, spawnSync } from 'node:child_process';
-import { DAO, ID, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, invoke, root, view } from './lib.mjs';
+import { DAO, ID, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, invoke, root, view, waitUntilClaimable } from './lib.mjs';
 
 const APP_URL = process.env.APP_URL || 'http://localhost:5173';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001';
@@ -265,6 +265,7 @@ async function payout() {
     });
   }
   if (!log.has('passkey_claim_payout')) {
+    await waitUntilClaimable(TYPHOON, REGION);
     const { browser, page } = await openApp(state);
     try {
       const before = view(XLM_SAC, 'balance', ['--id', state.wallet]);
@@ -310,6 +311,7 @@ async function noirPayout() {
     });
   }
   if (!log.has('passkey_claim_payout_noir')) {
+    await waitUntilClaimable(NOIR.typhoon, REGION);
     const { browser, page } = await openApp(state);
     try {
       const before = view(XLM_SAC, 'balance', ['--id', state.wallet]);

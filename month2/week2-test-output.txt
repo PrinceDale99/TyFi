@@ -1,0 +1,285 @@
+# Week 2 test runs (2026-12-24, branch month2/week2-circuit-breaker)
+
+$ cd contracts && CARGO_BUILD_JOBS=1 cargo test --workspace
+     Running unittests src\lib.rs (smart_wallet_factory)
+running 16 tests
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+     Running unittests src\lib.rs (smart_wallet)
+running 30 tests
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+     Running unittests src\lib.rs (tyfi_dao)
+running 24 tests
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+     Running unittests src\lib.rs (typhoon_resilience_vault)
+running 129 tests
+test result: ok. 129 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
+     Running tests\helpers.rs (helpers)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\test_admin_multisig.rs (test_admin_multisig)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests\test_dao_bridge.rs (test_dao_bridge)
+running 12 tests
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+     Running tests\test_microloan.rs (test_microloan)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+     Running tests\test_multisig_auth.rs (test_multisig_auth)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+   Doc-tests smart_wallet_factory
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests smart_wallet
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests tyfi_dao
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests typhoon_resilience_vault
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+total: 235 passed, 0 failed
+
+$ cd functions && npm test   # all test files at once: FAILED, out of memory
+✔ proves a reading with the Noir circuit in the verifier's format (14696.5799ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+✖ zk\prover.test.ts (11377.2765ms)
+ℹ tests 81
+ℹ pass 80
+ℹ fail 1
+ℹ skipped 0
+
+$ npm test   # same setup, rerun 1 of 3
+✔ proves a reading with the Noir circuit in the verifier's format (13639.5534ms)
+✔ a signed reading above the floor proves and verifies (5781.8367ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
+Could not allocate 536805376 bytes. This may cause severe instability. Trying with 268402688 bytes
+✔ the raw proof verifies off-chain and fails with a tampered signal (4352.6348ms)
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0
+ℹ skipped 0
+
+$ npm test   # same setup, rerun 2 of 3
+✔ proves a reading with the Noir circuit in the verifier's format (13305.1968ms)
+✔ a signed reading above the floor proves and verifies (5290.6654ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
+✔ the raw proof verifies off-chain and fails with a tampered signal (4199.7657ms)
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0
+ℹ skipped 0
+
+$ npm test   # same setup, rerun 3 of 3
+✔ proves a reading with the Noir circuit in the verifier's format (13154.7553ms)
+✔ a signed reading above the floor proves and verifies (5124.6204ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
+✔ the raw proof verifies off-chain and fails with a tampered signal (4219.2591ms)
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0
+ℹ skipped 0
+
+$ npm test   # from here on one file at a time: FAILED, out of memory
+✔ proves a reading with the Noir circuit in the verifier's format (6690.8924ms)
+✔ a signed reading above the floor proves and verifies (3082.7686ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+✖ the raw proof verifies off-chain and fails with a tampered signal (1932.7053ms)
+ℹ tests 85
+ℹ pass 84
+ℹ fail 1
+ℹ skipped 0
+DataCloneError: Data cannot be cloned, out of memory.
+
+$ npm test   # one file at a time, second run
+✔ proves a reading with the Noir circuit in the verifier's format (6224.2346ms)
+✔ a signed reading above the floor proves and verifies (3078.5812ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+✔ the raw proof verifies off-chain and fails with a tampered signal (2285.7575ms)
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0
+ℹ skipped 0
+
+$ npm test   # one file at a time, third run: FAILED, out of memory
+✔ proves a reading with the Noir circuit in the verifier's format (6567.0776ms)
+✔ a signed reading above the floor proves and verifies (2861.3295ms)
+Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
+✖ the raw proof verifies off-chain and fails with a tampered signal (1906.9487ms)
+ℹ tests 85
+ℹ pass 84
+ℹ fail 1
+ℹ skipped 0
+DataCloneError: Data cannot be cloned, out of memory.
+$ node --test scripts/month2/lib.test.mjs
+✔ guardian_cancel_hold message matches the shared vector (32.6456ms)
+✔ set_dispute_window message matches the shared vector (4.951ms)
+✔ changing any argument or the nonce changes the message (0.7123ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+
+$ cd frontend && npx vitest run && npm run build
+ ✓ src/lib/stroops.test.ts (17 tests) 11ms
+ ✓ src/lib/stormLockout.test.ts (15 tests) 48ms
+ ✓ src/lib/premium.test.ts (18 tests) 55ms
+ ✓ src/lib/demoMode.test.ts (3 tests) 12ms
+ ✓ src/lib/passkey/passkey.test.ts (10 tests) 110ms
+ ✓ src/lib/payoutHold.test.ts (21 tests) 41ms
+ ✓ src/lib/claimEligibility.test.ts (6 tests) 46ms
+ Test Files  7 passed (7)
+      Tests  90 passed (90)
+✓ built in 3.15s
+
+# Final run before the PR (2026-12-25), after the claim amount fix
+
+$ cd contracts && CARGO_BUILD_JOBS=1 cargo test --workspace
+     Running unittests src\lib.rs (smart_wallet_factory)
+running 16 tests
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+     Running unittests src\lib.rs (smart_wallet)
+running 30 tests
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running unittests src\lib.rs (tyfi_dao)
+running 24 tests
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+     Running unittests src\lib.rs (typhoon_resilience_vault)
+running 129 tests
+test result: ok. 129 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+     Running tests\helpers.rs (helpers)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\test_admin_multisig.rs (test_admin_multisig)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests\test_dao_bridge.rs (test_dao_bridge)
+running 12 tests
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+     Running tests\test_microloan.rs (test_microloan)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests\test_multisig_auth.rs (test_multisig_auth)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+   Doc-tests smart_wallet_factory
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests smart_wallet
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests tyfi_dao
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests typhoon_resilience_vault
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+total: 235 passed, 0 failed
+
+$ cd functions && npm test   # one file at a time, heavy programs closed
+✔ page: the live "No Active Tropical Cyclone" page means none (38.4634ms)
+✔ page: an active page yields one cyclone with its bulletin PDF (14.2103ms)
+✔ page: unreadable HTML is unreadable, never "none" (1.0707ms)
+✔ page: a PDF link to a non-PAGASA host is ignored (30.4591ms)
+✔ bulletin 2 (TCWS #1): Visayas, Caraga and Northern Mindanao regions (162.7657ms)
+✔ bulletin 24 (Palawan only): MIMAROPA, and not the towns Quezon / Rizal / Roxas (54.1953ms)
+✔ bulletin 29F (final): all signals lifted, and rainfall provinces are not read (27.0713ms)
+✔ a bulletin without a TCWS section is indeterminate (0.1944ms)
+✔ a TCWS section that names nothing and does not say lifted is indeterminate (0.3678ms)
+✔ a TCWS section without an end marker is indeterminate (could be truncated) (0.1308ms)
+✔ "No Tropical Cyclone Wind Signal" counts as lifted (0.1215ms)
+✔ matchRegions: longest name wins and neighbours do not leak (0.2052ms)
+✔ matchRegions: whole words only, case-insensitive, bodies of water ignored (0.1034ms)
+✔ matchRegions: parenthesised municipalities are ignored, including nested (0.0475ms)
+✔ matchRegions: macro areas in the table header match nothing (0.1397ms)
+✔ fetch: no active cyclone (9.797ms)
+✔ fetch: active cyclone with signals (48.9196ms)
+✔ fetch: page request failure is unreadable, not "none" (0.2169ms)
+✔ fetch: PDF failure leaves that cyclone indeterminate (13.8485ms)
+✔ no active cyclone is authoritative with nothing to set (34.147ms)
+✔ Odette bulletin 2 sets four regions under ODETTE (148.8192ms)
+✔ Odette final bulletin lifts everything and is authoritative (43.3686ms)
+✔ an unreadable page or an indeterminate bulletin is not authoritative (0.1631ms)
+✔ one indeterminate cyclone makes the whole run non-authoritative but still sets the readable one (0.1363ms)
+✔ plan: sets an alert for a signalled region with the standard TTL (0.3188ms)
+✔ plan: skips when an equal or later alert exists (0.1737ms)
+✔ plan: refreshes an alert that is about to run out (0.1334ms)
+✔ plan: clears our own alert for a region PAGASA no longer lists (authoritative) (0.1249ms)
+✔ plan: never clears when the status is not authoritative (0.135ms)
+✔ plan: never clears an alert someone else set (guardian, other oracle) (0.0907ms)
+✔ plan: a still-listed region is not cleared while others are (0.1172ms)
+✔ plan is idempotent: replanning after applying the actions does nothing (0.161ms)
+✔ simulate: region names are normalised to vault symbols, others untouched (0.1534ms)
+✔ simulate: "none" is an authoritative no-cyclone status (0.0487ms)
+✔ run: DRY_RUN logs the intended calls and sends nothing (0.4529ms)
+✔ run: SIMULATE_ALERT sets the region without reading PAGASA (0.1687ms)
+✔ run: SIMULATE_ALERT=none clears alerts this oracle set (0.1514ms)
+✔ run: a failed fetch NEVER clears an existing alert (0.136ms)
+✔ run: an explicit no-active-cyclone page clears our alert (0.1989ms)
+✔ run: running twice sends transactions only the first time (0.2115ms)
+✔ run: one failing transaction does not stop the others and is reported (0.2768ms)
+✔ run: Open-Meteo is only a log line and a failure does not block the alert (0.1948ms)
+✔ parseKeyId accepts base64url credential ids (1.4097ms)
+✔ parseKeyId rejects empty, oversized and non-base64url values (0.4029ms)
+✔ parsePublicKey accepts real P-256 keys as base64url and hex (2.1755ms)
+✔ parsePublicKey rejects compressed points and points off the curve (0.3203ms)
+✔ codes are long, prefixed and unguessable (1.1774ms)
+✔ full pairing flow: claim once, approve, new device learns the wallet (2.11ms)
+✔ status needs the private claim token; other wallets cannot resolve (0.231ms)
+✔ codes expire, and a new code cancels the old one (0.1996ms)
+✔ accepts an allowlisted invocation authorized by a smart wallet (3.2199ms)
+✔ rejects contracts that are not allowlisted (0.7401ms)
+✔ rejects the factory on the generic endpoint (deployments use /deploy) (0.3527ms)
+✔ rejects source-account credentials that the sponsor signature would satisfy (0.2724ms)
+✔ rejects the sponsor as an explicit authorizer (0.3592ms)
+✔ rejects classic G-account authorizers (0.8177ms)
+✔ requires at least one authorization entry (0.1882ms)
+✔ rejects non-invoke host functions such as contract uploads (0.2686ms)
+✔ decodeInvocation rejects malformed payloads and too many entries (1.4377ms)
+✔ decodeInvocation round-trips valid XDR (0.7151ms)
+✔ allows a wallet to manage its own passkeys when it is the only authorizer (0.4643ms)
+✔ rejects self-admin calls authorized by another wallet, and other self-calls (0.4084ms)
+✔ challenges are single-use, wallet-bound and expire (1.5949ms)
+✔ session tokens verify, expire and resist tampering (1.1009ms)
+✔ describes common devices (0.7026ms)
+✔ handles missing or hostile user agents (0.1769ms)
+✔ accepts a genuine biometric assertion (2.3985ms)
+✔ rejects a signature from a different passkey (0.7823ms)
+✔ rejects a replayed assertion for another challenge (0.3785ms)
+✔ rejects assertions without user verification, wrong site, wrong origin or wrong type (0.5849ms)
+✔ rejects tampered authenticator data (0.5606ms)
+✔ proves a reading with the Noir circuit in the verifier's format (5011.2317ms)
+✔ a reading below the claimed band has no proof (89.6238ms)
+✔ symbolToField fits the BN254 scalar field and is deterministic (1.091ms)
+✔ g2Bytes puts the imaginary component first (0.1681ms)
+✔ a signed reading above the floor proves and verifies (2028.8496ms)
+✔ the raw proof verifies off-chain and fails with a tampered signal (1456.8359ms)
+✔ a reading below the floor cannot be proven (69.1032ms)
+✔ a reading signed by a different key cannot be proven against the registered hash (83.4759ms)
+✔ loadOracleZkKey rejects malformed secrets (0.2173ms)
+✔ windFloorFor picks the highest band the reading clears (0.5309ms)
+✔ toSymbol matches the frontend sanitizeSymbol rule (0.1599ms)
+✔ parseWeatherTrigger accepts a valid reading and derives the floor (0.708ms)
+✔ parseWeatherTrigger rejects bad input (0.1866ms)
+✔ proofToScVal encodes the Groth16Proof struct as a sorted a/b/c map (1.7064ms)
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0
+ℹ skipped 0
+
+$ cd frontend && npx vitest run
+ ✓ src/lib/stormLockout.test.ts (15 tests) 35ms
+ ✓ src/lib/stroops.test.ts (17 tests) 10ms
+ ✓ src/lib/premium.test.ts (18 tests) 42ms
+ ✓ src/lib/demoMode.test.ts (3 tests) 16ms
+ ✓ src/components/ClaimOffer.test.tsx (4 tests) 49ms
+ ✓ src/lib/passkey/passkey.test.ts (10 tests) 81ms
+ ✓ src/lib/payoutHold.test.ts (21 tests) 25ms
+ ✓ src/lib/claimEligibility.test.ts (8 tests) 48ms
+ Test Files  8 passed (8)
+      Tests  96 passed (96)
+
+$ npm run build
+✓ built in 3.73s
+
+$ node --test scripts/month2/lib.test.mjs
+✔ guardian_cancel_hold message matches the shared vector (26.4872ms)
+✔ set_dispute_window message matches the shared vector (3.7973ms)
+✔ changing any argument or the nonce changes the message (0.5235ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0

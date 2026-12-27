@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node -r ts-node/register/transpile-only --test \"passkey/**/*.test.ts\" \"zk/**/*.test.ts\" \"oracles/**/*.test.ts\"",
+    "test": "node -r ts-node/register/transpile-only --test --test-concurrency=1 \"passkey/**/*.test.ts\" \"zk/**/*.test.ts\" \"oracles/**/*.test.ts\"",
     "dev": "ts-node server.ts",
     "start": "node --max-old-space-size=384 -r ts-node/register/transpile-only server.ts",
     "listener": "ts-node --transpile-only listener.ts",

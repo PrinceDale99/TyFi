@@ -43,9 +43,10 @@ export function describePasskeyError(err: unknown): string {
     return RELAYER_ERRORS[err.code] ?? err.message;
   }
   if (err instanceof PasskeyAuthorizationError && err.stage === 'simulation') {
-    // Vault #18 (region locked out) and #19 (waiting period). #4 is left out on purpose:
+    // Vault #18 (region locked out), #19 (waiting period), #22 (payout held) and #23
+    // (payout cancelled). #4 is left out on purpose:
     // the smart wallet also has an error #4, and this message cannot say which contract raised it.
-    const vault = /Error\(Contract, #(18|19)\)/.test(message) ? describeVaultError(message) : null;
+    const vault = /Error\(Contract, #(18|19|22|23)\)/.test(message) ? describeVaultError(message) : null;
     if (vault) return vault;
     if (/balance|insufficient|#10\b/i.test(message)) return 'Your wallet balance is too low for this action.';
     return `The network rejected this action: ${message.split('\n')[0].slice(0, 160)}`;

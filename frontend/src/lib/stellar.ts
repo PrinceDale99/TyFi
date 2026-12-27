@@ -28,6 +28,8 @@ import {
 import { getRelayerConfig, hostFunctionOf, invokeWithPasskey, loadPasskeySession } from "./passkey";
 import { analytics, type TxAction, type TxEventContext, type TxStage, type VaultDepositInitiatedProps } from "./analytics";
 import { toStormAlert, type StormAlertInfo } from './stormLockout';
+import { claimRefusal, heldRefusal, isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
+import { toVaultPayout, type VaultPayout } from './claimAmount';
 
 export interface NetworkConfig {
   name: string;
@@ -433,16 +435,20 @@ export const claimPayoutOnChain = async (
   }
 };
 
-export interface ClaimEligibility {
+export interface ClaimEligibility extends ConsensusStatus {
   /** An active (unpaid) policy exists on-chain for this farm and season. */
   policyActive: boolean;
-  /** The vault has oracle consensus for this typhoon in the policy's region. */
-  consensusReached: boolean;
+  /** Why the vault would refuse this policy even though the storm is held or open; null when it would not. */
+  refusal: string | null;
+  /** What the simulated claim pays; null unless the claim is open and the vault returned an amount. */
+  payout: VaultPayout | null;
 }
 
 /**
- * Mirrors the checks `claim_payout` makes before paying, so the UI only offers
- * a claim the contract will accept (PolicyNotActive / NoConsensus otherwise).
+ * Whether the vault would pay this policy for this storm, so the UI only
+ * offers a claim the contract will accept. `is_claimable` knows the storm but
+ * not the policy, so once a storm is open the claim itself is simulated: the
+ * real on-chain rule, with nothing signed or sent.
  */
 export const getClaimEligibility = async (
   farmer: string,
@@ -451,34 +457,56 @@ export const getClaimEligibility = async (
   season: string = 'Wet Season 2026',
   network: 'testnet' | 'mainnet' = 'testnet'
 ): Promise<ClaimEligibility> => {
-  const config = NETWORK_CONFIGS[network];
-  const server = new rpc.Server(config.sorobanRpcUrl);
-  const contract = new Contract(config.vaultContractId);
-  const dummyAccount = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
-  const read = async (method: string, ...args: xdr.ScVal[]) => {
-    const tx = new TransactionBuilder(dummyAccount, { fee: '1000000', networkPassphrase: config.passphrase })
-      .addOperation(contract.call(method, ...args))
-      .setTimeout(300)
-      .build();
-    const result = await server.simulateTransaction(tx);
-    if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed`);
-    return result.result?.retval ? scValToNative(result.result.retval) : undefined;
-  };
-
-  const policy = await read(
-    'get_farm_policy',
+  const policyArgs = [
     Address.fromString(farmer).toScVal(),
     xdr.ScVal.scvSymbol(sanitizeSymbol(farmId)),
-    xdr.ScVal.scvSymbol(sanitizeSymbol(season))
-  ) as { is_active?: boolean; region?: string } | undefined;
-  if (!policy?.is_active || !policy.region) return { policyActive: false, consensusReached: false };
+    xdr.ScVal.scvSymbol(sanitizeSymbol(season)),
+  ];
+  const policy = await readVault(network, 'get_farm_policy', ...policyArgs) as { is_active?: boolean; region?: string; payout_amount?: bigint } | undefined;
+  if (!policy?.is_active || !policy.region) return { policyActive: false, refusal: null, payout: null, consensusReached: false, claimable: false, hold: null };
 
-  const damage = await read(
-    'get_consensus_damage_percentage',
-    xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)),
-    xdr.ScVal.scvSymbol(policy.region)
-  );
-  return { policyActive: true, consensusReached: damage !== undefined && damage !== null };
+  const status = await getConsensusStatus(typhoonId, policy.region, network);
+  let refusal: string | null = null;
+  let payout: VaultPayout | null = null;
+  if (status.claimable) {
+    try {
+      const paid = await readVault(network, 'claim_payout', ...policyArgs, xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)));
+      payout = toVaultPayout(paid, policy.payout_amount);
+    } catch (e) {
+      refusal = claimRefusal(e);
+      if (refusal === null) throw e; // could not ask the vault: not the same as a refusal
+    }
+  } else if (status.hold && !status.hold.cancelled) {
+    refusal = heldRefusal(status.hold, await getPolicyActiveFrom(farmer, farmId, season, network));
+  }
+  return { policyActive: true, refusal, payout, ...status };
+};
+
+/**
+ * Whether a storm's payout is held, cancelled or open to claim in a region.
+ * A vault that predates holds (no `is_claimable`) behaves as before: claimable
+ * as soon as consensus is reached. Any other failure throws, so a network
+ * problem is never mistaken for an open claim.
+ */
+export const getConsensusStatus = async (
+  typhoonId: string,
+  region: string,
+  network: 'testnet' | 'mainnet' = 'testnet'
+): Promise<ConsensusStatus> => {
+  const args = [xdr.ScVal.scvSymbol(sanitizeSymbol(typhoonId)), xdr.ScVal.scvSymbol(sanitizeSymbol(region))];
+  const damage = await readVault(network, 'get_consensus_damage_percentage', ...args);
+  const consensusReached = damage !== undefined && damage !== null;
+  if (!consensusReached) return { consensusReached, claimable: false, hold: null };
+  try {
+    const [claimable, hold] = await Promise.all([
+      readVault(network, 'is_claimable', ...args),
+      readVault(network, 'get_consensus_hold', ...args),
+    ]);
+    return { consensusReached, claimable: claimable === true, hold: toConsensusHold(hold) };
+  } catch (e) {
+    if (isMissingFunctionError(e)) return { consensusReached, claimable: true, hold: null };
+    throw e;
+  }
 };
 
 /** Read-only vault view via simulation (no wallet, no fee). */
@@ -492,7 +520,7 @@ const readVault = async (network: 'testnet' | 'mainnet', method: string, ...args
     .setTimeout(300)
     .build();
   const result = await server.simulateTransaction(tx);
-  if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed`);
+  if (!rpc.Api.isSimulationSuccess(result)) throw new Error(`${method} simulation failed: ${rpc.Api.isSimulationError(result) ? result.error : 'needs restore'}`);
   return result.result?.retval ? scValToNative(result.result.retval) : undefined;
 };
 

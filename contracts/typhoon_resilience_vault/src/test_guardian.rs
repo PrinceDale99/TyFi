@@ -32,7 +32,7 @@ pub(crate) fn digest(nonce: u64, fn_name: &[u8], args: &[u8]) -> [u8; 32] {
     h.finalize().into()
 }
 
-fn xdr_bytes(b: &Bytes) -> std::vec::Vec<u8> {
+pub(crate) fn xdr_bytes(b: &Bytes) -> std::vec::Vec<u8> {
     let mut out = std::vec![0u8; b.len() as usize];
     b.copy_into_slice(&mut out);
     out

@@ -134,6 +134,7 @@ fn control_single_policy_on_a_solvent_pool_is_paid() {
 
     let farmer_balance_before = token_client.balance(&farmer);
 
+    crate::test::pass_dispute_window(&env, &client, &Symbol::new(&env, "TY001"), &Symbol::new(&env, "R01"));
     let payout = client.claim_payout(
         &farmer,
         &Symbol::new(&env, "F001"),
@@ -231,6 +232,7 @@ fn sec_v1_lp_cannot_exit_after_consensus_while_coverage_outstanding() {
     // diagnostic removed (no_std)
 
     // [step4] Farmer claim must now succeed (pool is intact)
+    crate::test::pass_dispute_window(&env, &client, &Symbol::new(&env, "TY001"), &Symbol::new(&env, "R01"));
     let payout = client.claim_payout(
         &farmer,
         &Symbol::new(&env, "F001"),
@@ -293,6 +295,7 @@ fn sec_v2_paid_out_policy_key_cannot_be_reused() {
         &100,
         &0,
     );
+    crate::test::pass_dispute_window(&env, &client, &Symbol::new(&env, "TY001"), &Symbol::new(&env, "R01"));
     let payout1 = client.claim_payout(
         &farmer,
         &Symbol::new(&env, "F001"),
@@ -509,6 +512,7 @@ fn sec_v3_coverage_released_after_claim_allows_new_subscription() {
         &100,
         &0,
     );
+    crate::test::pass_dispute_window(&env, &client, &Symbol::new(&env, "TY001"), &Symbol::new(&env, "R01"));
     client.claim_payout(
         &farmer1,
         &Symbol::new(&env, "F001"),

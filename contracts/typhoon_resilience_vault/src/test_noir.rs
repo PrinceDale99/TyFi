@@ -66,6 +66,10 @@ fn valid_proof_reaches_consensus() {
     client.submit_weather_report_noir(&oracle, &typhoon, &region, &fx::DAMAGE, &fx::WIND_FLOOR, &proof(&env));
 
     assert_eq!(client.get_weather_report(&typhoon, &region, &oracle), fx::DAMAGE);
+    // Proof-backed reports are held for the dispute window like any other.
+    let hold = client.get_consensus_hold(&typhoon, &region).expect("hold");
+    assert_eq!(hold.release_at, env.ledger().timestamp() + client.get_dispute_window());
+    assert!(!client.is_claimable(&typhoon, &region));
     env.as_contract(&contract_id, || {
         let reached: bool = env.storage().persistent().get(&DataKey::ConsensusReached(typhoon.clone(), region.clone())).unwrap();
         let wind: u32 = env.storage().persistent().get(&DataKey::OracleWindSpeed(typhoon.clone(), region.clone())).unwrap();
