@@ -766,28 +766,35 @@ function App() {
     }
   };
 
-  const handleContributeLiquidity = async (type: 'lp' | 'subsidy') => {
-    if (fundingAmount <= 0) {
+  /** Without `typed`, uses the amount, currency and mode of the Vault page form. */
+  const handleContributeLiquidity = async (
+    type: 'lp' | 'subsidy',
+    typed?: { amountXlm: number; mode: 'deposit' | 'withdraw' },
+  ) => {
+    const amount = typed ? typed.amountXlm : fundingAmount;
+    const currency = typed ? 'XLM' : fundingCurrency;
+    const mode = typed ? typed.mode : stakingMode;
+    if (!(amount > 0)) {
       addNotification(`Please enter a valid amount greater than 0`, 'warning');
       return;
     }
 
     // Without a live price an amount in pesos cannot be turned into XLM.
-    if (fundingCurrency === 'PHP' && xlmRate === null) {
+    if (currency === 'PHP' && xlmRate === null) {
       addNotification('The peso price is unavailable right now. Please enter the amount in XLM.', 'warning');
       return;
     }
-    const amountXlm = fundingCurrency === 'XLM' ? fundingAmount : fundingAmount / (xlmRate as number);
+    const amountXlm = currency === 'XLM' ? amount : amount / (xlmRate as number);
 
     // For withdraw, we don't need a payment modal, just use web3 wallet
-    if (type === 'lp' && stakingMode === 'withdraw') {
+    if (type === 'lp' && mode === 'withdraw') {
       if (!isWalletConnected || !walletAddress) {
         addNotification('Please connect your wallet first', 'warning');
         return;
       }
       addNotification(`Initiating withdrawal of ${amountXlm.toLocaleString()} XLM on ${network}...`, 'info');
       try {
-        const txHash = await contributeLiquidityOnChain(walletAddress, amountXlm, type, stakingMode, network);
+        const txHash = await contributeLiquidityOnChain(walletAddress, amountXlm, type, mode, network);
         capturePostHogEvent('liquidity_withdrawal_completed', {
           amount_xlm: amountXlm,
           network,
@@ -803,7 +810,7 @@ function App() {
     setPaymentIntent({
       type,
       amountXlm,
-      stakingMode
+      stakingMode: mode
     });
   };
 
@@ -2344,8 +2351,8 @@ function App() {
             totalVaultTVL={currentTvl}
             activeCoverage={contractCoverage}
             notificationHistory={notificationHistory}
-            onAddLiquidity={handleContributeLiquidity}
-            onWithdrawLiquidity={(amount: string) => { setFundingAmount(Number(amount)); setStakingMode('withdraw'); handleContributeLiquidity('lp'); }}
+            onAddLiquidity={(amountXlm) => handleContributeLiquidity('lp', { amountXlm, mode: 'deposit' })}
+            onWithdrawLiquidity={(amountXlm) => handleContributeLiquidity('lp', { amountXlm, mode: 'withdraw' })}
           />
         ) : (
           <div className="container mx-auto max-w-5xl">
@@ -3795,6 +3802,7 @@ function App() {
                             iconAnchor: [12, 24],
                           })}
                         />
+                        )}
                       </MapContainer>
                     </div>
                   </div>

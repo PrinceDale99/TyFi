@@ -43,7 +43,21 @@ const ParallaxCard = ({ children, className = '' }: any) => {
   );
 };
 
-export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance, lockedLpBalance = 0, totalVaultTVL, activeCoverage, onAddLiquidity, onWithdrawLiquidity }: any) => {
+interface LPDashboardProps {
+  sponsorInfo: any;
+  network?: string;
+  walletAddress: string;
+  userLpBalance: any;
+  lockedLpBalance?: number;
+  totalVaultTVL: number | null;
+  activeCoverage: number | null;
+  notificationHistory?: any[];
+  /** Both get the typed amount, in XLM. */
+  onAddLiquidity: (amountXlm: number) => void;
+  onWithdrawLiquidity: (amountXlm: number) => void;
+}
+
+export const LPDashboard = ({ sponsorInfo, walletAddress, userLpBalance, lockedLpBalance = 0, totalVaultTVL, activeCoverage, onAddLiquidity, onWithdrawLiquidity }: LPDashboardProps) => {
   const [amount, setAmount] = useState('');
   const [actionType, setActionType] = useState<'add' | 'withdraw'>('add');
 
@@ -132,8 +146,8 @@ export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance
              <button
                disabled={!amount || isNaN(Number(amount)) || Number(amount) <= 0}
                onClick={() => {
-                 if (actionType === 'add') onAddLiquidity(amount);
-                 else onWithdrawLiquidity(amount);
+                 if (actionType === 'add') onAddLiquidity(Number(amount));
+                 else onWithdrawLiquidity(Number(amount));
                }}
                className="w-full py-4 bg-indigo-500 hover:bg-indigo-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-lg hover:shadow-indigo-500/20 disabled:shadow-none flex items-center justify-center gap-2"
              >
