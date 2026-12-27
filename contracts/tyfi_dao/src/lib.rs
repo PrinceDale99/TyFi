@@ -175,6 +175,8 @@ const MAX_VOTING_LEDGERS: u64 = 518_400;
 const MIN_PROPOSAL_SHARES: i128 = 1_000;
 /// Max role history entries per address
 const MAX_ROLE_HISTORY: u32 = 10;
+/// How long a lock record stays live after its shares unlock, ~30 days.
+const LOCK_TTL_MARGIN: u32 = 518_400;
 const PERSISTENT_TTL_THRESHOLD: u32 = 1_728_000;
 const PERSISTENT_TTL_EXTEND: u32    = 3_456_000;
 
@@ -480,7 +482,10 @@ impl TyfiDaoContract {
 
         let lock_key = DataKey::LockedShares(voter.clone());
         env.storage().persistent().set(&lock_key, &lock);
-        bump_persistent(&env, &lock_key);
+        // Pay storage rent only for as long as the lock matters. An entry past
+        // its TTL is archived and can be restored; the shares are never lost.
+        let keep_for = (lock.unlock_ledger - env.ledger().sequence() as u64) as u32 + LOCK_TTL_MARGIN;
+        env.storage().persistent().extend_ttl(&lock_key, keep_for, keep_for);
         if in_wallet > 0 {
             transfer_shares(&env, &vault_id, &voter, &env.current_contract_address(), in_wallet);
         }
