@@ -76,3 +76,24 @@ export const formatCountdown = (releaseAtSec: number, nowMs: number): string | n
   if (h > 0) return `${h}h ${pad(m)}m ${pad(left % 60)}s`;
   return `${m}m ${pad(left % 60)}s`;
 };
+
+/** Limits the DAO and the vault put on the payout hold (UpdateDisputeWindow), in seconds: 1 minute to 7 days. */
+export const HOLD_MIN_SECONDS = 60;
+export const HOLD_MAX_SECONDS = 604_800;
+export type HoldUnit = 'minutes' | 'hours';
+export const HOLD_UNIT_SECONDS: Record<HoldUnit, number> = { minutes: 60, hours: 3_600 };
+
+/** Seconds for a whole number of minutes or hours, or null when it is not whole or outside the limits. */
+export const holdSeconds = (value: string, unit: HoldUnit): number | null => {
+  if (!/^\d+$/.test(value.trim())) return null;
+  const seconds = Number(value) * HOLD_UNIT_SECONDS[unit];
+  return seconds >= HOLD_MIN_SECONDS && seconds <= HOLD_MAX_SECONDS ? seconds : null;
+};
+
+/** "15 minutes", "1 hour 30 minutes", "7 days" */
+export const formatHoldTime = (seconds: number): string => {
+  const parts = ([['day', Math.floor(seconds / 86_400)], ['hour', Math.floor(seconds / 3_600) % 24], ['minute', Math.floor(seconds / 60) % 60], ['second', seconds % 60]] as const)
+    .filter(([, n]) => n > 0)
+    .map(([unit, n]) => `${n} ${unit}${n === 1 ? '' : 's'}`);
+  return parts.join(' ') || '0 seconds';
+};

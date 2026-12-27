@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimRefusal, formatCountdown, heldMessage, heldRefusal, isMissingFunctionError, payoutPhase, toConsensusHold } from './payoutHold';
+import { claimRefusal, formatCountdown, formatHoldTime, heldMessage, heldRefusal, holdSeconds, isMissingFunctionError, payoutPhase, toConsensusHold } from './payoutHold';
 import { describeVaultError } from './stormLockout';
 import { describePasskeyError } from './passkey/errors';
 import { PasskeyAuthorizationError } from './passkey/authorize';
@@ -100,5 +100,25 @@ describe('isMissingFunctionError', () => {
     expect(isMissingFunctionError(new Error('is_claimable simulation failed: HostError: Error(WasmVm, MissingValue)'))).toBe(true);
     expect(isMissingFunctionError(new Error('Error(Storage, MissingValue)'))).toBe(false);
     expect(isMissingFunctionError(new Error('fetch failed'))).toBe(false);
+  });
+});
+
+describe('payout hold time in a proposal', () => {
+  it.each([
+    ['1', 'minutes', 60], ['15', 'minutes', 900], ['10080', 'minutes', 604_800], ['1', 'hours', 3_600], ['168', 'hours', 604_800], [' 24 ', 'hours', 86_400],
+  ] as const)('%s %s is %i seconds', (value, unit, seconds) => {
+    expect(holdSeconds(value, unit)).toBe(seconds);
+  });
+
+  it.each([
+    ['0', 'minutes'], ['10081', 'minutes'], ['169', 'hours'], ['1.5', 'hours'], ['-5', 'minutes'], ['', 'hours'], ['1e2', 'minutes'],
+  ] as const)('refuses "%s" %s', (value, unit) => {
+    expect(holdSeconds(value, unit)).toBeNull();
+  });
+
+  it.each([
+    [60, '1 minute'], [600, '10 minutes'], [900, '15 minutes'], [5_400, '1 hour 30 minutes'], [86_400, '1 day'], [604_800, '7 days'], [90, '1 minute 30 seconds'],
+  ])('%i seconds reads "%s"', (seconds, text) => {
+    expect(formatHoldTime(seconds)).toBe(text);
   });
 });
