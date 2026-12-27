@@ -85,17 +85,33 @@ export async function predictCropYieldAndLoan(
     }
 }
 
+export interface MicroloanDeps {
+    predict: typeof predictCropYieldAndLoan;
+    /** Sends the loan to the vault. Resolves to the confirmed transaction hash, or null when it was not confirmed. */
+    originate: (address: string, amountXlm: number) => Promise<string | null>;
+    payout: typeof safeInitiatePayout;
+}
+
+const defaultDeps: MicroloanDeps = {
+    predict: predictCropYieldAndLoan,
+    // The backend does not send the vault's loan transaction yet, so no loan can be confirmed.
+    originate: async () => null,
+    payout: safeInitiatePayout,
+};
+
 /**
- * Executes the entire microloan pipeline: AI Prediction -> Soroban (mocked state for backend) -> PDAX Fiat Offramp
+ * Microloan pipeline: AI prediction, then the loan on Soroban, then the fiat payout.
+ * Without a confirmed on-chain transaction the loan is not recorded as made and nothing is paid.
  */
 export async function executeMicroloanPipeline(
     address: string, 
     farmData: any, 
     paymentMethod: string, 
-    paymentAccount: string
+    paymentAccount: string,
+    deps: MicroloanDeps = defaultDeps
 ) {
     // 1. AI Prediction
-    const prediction = await predictCropYieldAndLoan(
+    const prediction = await deps.predict(
         farmData.farmSizeHectares,
         farmData.cropType,
         farmData.region,
@@ -109,21 +125,29 @@ export async function executeMicroloanPipeline(
         return { success: false, reason: prediction.reasoning };
     }
 
-    // 2. We would call Soroban `originate_microloan` here using Stellar SDK.
-    // Assuming Soroban transaction succeeds...
-    await logEvent('INFO', `Soroban origination successful for loan of ${prediction.recommendedAmountXlm} XLM`, { address });
+    // 2. The loan itself, on-chain
+    const txHash = await deps.originate(address, prediction.recommendedAmountXlm).catch(async (error: any) => {
+        await logEvent('ERROR', 'Microloan transaction failed', { address, error: error.message });
+        return null;
+    });
+    if (!txHash) {
+        await logEvent('WARNING', 'Microloan not made: no confirmed on-chain transaction', { address });
+        return { success: false, reason: 'The loan was not made: it was not confirmed on-chain. No money was sent.' };
+    }
+    await logEvent('INFO', `Microloan of ${prediction.recommendedAmountXlm} XLM confirmed on-chain`, { address, txHash });
 
-    // 3. Instant payout to fiat via safe abstraction layer
-    const offrampResult = await safeInitiatePayout(
+    // 3. Fiat payout
+    const offrampResult = await deps.payout(
       prediction.recommendedAmountXlm,
       { provider: paymentMethod, accountNumber: paymentAccount, method: 'fiat' },
       { source: 'MICROLOAN_PIPELINE', walletAddress: address }
     );
     
-    await logEvent('INFO', 'Microloan fiat payout complete', { address, mode: offrampResult.mode, txId: offrampResult.txId });
+    await logEvent('INFO', 'Microloan payout handed over', { address, mode: offrampResult.mode, txId: offrampResult.txId });
 
     return { 
         success: true, 
+        txHash,
         loanAmount: prediction.recommendedAmountXlm, 
         prediction: prediction.predictedYieldPercentage,
         offrampResult 
