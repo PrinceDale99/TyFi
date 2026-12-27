@@ -1,6 +1,9 @@
 import axios from 'axios';
 import * as cheerio from 'cheerio';
+import { toSymbol } from '../zk/request';
 import { BulletinStatus, fetchBulletinStatus } from './pagasaBulletin';
+import { PH_REGION_SYMBOLS } from './phRegions';
+import { resolveStatus } from './stormAlerts';
 
 /**
  * Data the app shows to farmers: crop prices and storm status.
@@ -60,6 +63,10 @@ export interface CycloneStatus {
   url: string;
   /** Open severe storms NASA EONET lists worldwide, or null when it could not be read. */
   worldwideStorms: number | null;
+  /** Vault region symbols PAGASA lists under a wind signal. */
+  signalRegions: string[];
+  /** False when part of the bulletin could not be read, so a missing region proves nothing. */
+  signalsComplete: boolean;
 }
 
 export interface CycloneIo {
@@ -84,6 +91,8 @@ export async function fetchCycloneStatus(io: CycloneIo = defaultCycloneIo): Prom
     ? bulletinResult.value
     : { kind: 'unreadable', reason: String(bulletinResult.reason) };
   const storms = stormsResult.status === 'fulfilled' ? stormsResult.value : null;
+
+  const signals = resolveStatus(bulletin);
 
   let status: CycloneStatus['status'];
   let title: string;
@@ -114,22 +123,42 @@ export async function fetchCycloneStatus(io: CycloneIo = defaultCycloneIo): Prom
     date: new Date().toISOString(),
     url: PAGASA_URL,
     worldwideStorms: storms ? storms.length : null,
+    signalRegions: [...signals.sets.keys()],
+    signalsComplete: signals.authoritative,
   };
 }
 
+export type ClaimCheck = 'confirmed' | 'none' | 'unknown' | 'outside' | 'no-region';
+
 /**
- * Whether a text-message claim may go on. It needs a PAGASA bulletin and a storm
- * that NASA also lists. Anything less is 'unknown', and nothing is paid.
+ * Whether a text-message claim may go on. It needs a PAGASA bulletin, a storm
+ * that NASA also lists, and a PAGASA wind signal over the farmer's registered
+ * region. Anything less stops the claim, and nothing is paid.
  */
-export function claimStormCheck(s: Pick<CycloneStatus, 'status' | 'worldwideStorms'>): 'confirmed' | 'none' | 'unknown' {
+export function claimStormCheck(
+  s: Pick<CycloneStatus, 'status' | 'worldwideStorms' | 'signalRegions' | 'signalsComplete'>,
+  registeredRegion: unknown,
+): ClaimCheck {
   if (s.status === 'none') return 'none';
-  return s.status === 'active' && (s.worldwideStorms ?? 0) > 0 ? 'confirmed' : 'unknown';
+  if (s.status !== 'active' || !((s.worldwideStorms ?? 0) > 0)) return 'unknown';
+  const region = typeof registeredRegion === 'string' ? toSymbol(registeredRegion.trim()) : '';
+  if (!PH_REGION_SYMBOLS.includes(region)) return 'no-region';
+  if (s.signalRegions.includes(region)) return 'confirmed';
+  return s.signalsComplete ? 'outside' : 'unknown';
 }
 
 /** The text message for a claim that cannot go on, or null when it can. */
-export function claimStopMessage(check: ReturnType<typeof claimStormCheck>): string | null {
-  if (check === 'confirmed') return null;
-  return check === 'none'
-    ? 'CLAIM NOT STARTED: PAGASA lists no active tropical cyclone bulletin right now, so we cannot process a claim.'
-    : `CLAIM NOT STARTED: We cannot confirm the storm information right now. This does not mean there is no storm. Check PAGASA at ${PAGASA_URL} and try again later.`;
+export function claimStopMessage(check: ClaimCheck): string | null {
+  switch (check) {
+    case 'confirmed':
+      return null;
+    case 'none':
+      return 'CLAIM NOT STARTED: PAGASA lists no active tropical cyclone bulletin right now, so we cannot process a claim.';
+    case 'outside':
+      return `CLAIM NOT STARTED: PAGASA lists no wind signal over your registered region right now. Check ${PAGASA_URL}`;
+    case 'no-region':
+      return 'CLAIM NOT STARTED: Your registration has no valid region. Please update your farmer profile in the TyFi app.';
+    default:
+      return `CLAIM NOT STARTED: We cannot confirm the storm information right now. This does not mean there is no storm. Check PAGASA at ${PAGASA_URL} and try again later.`;
+  }
 }

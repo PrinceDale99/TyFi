@@ -216,6 +216,23 @@ async function extractClaimData(messages: any[], context: AiConversationContext)
   }
 }
 
+type ClaimGate = { stop: string } | { farmerDoc: admin.firestore.QueryDocumentSnapshot };
+
+/** Every text-message claim passes here first: a registered phone number, and a storm over that farmer's region. */
+export async function checkClaim(
+  db: admin.firestore.Firestore,
+  fromNumber: string,
+  getStatus: typeof fetchCycloneStatus = fetchCycloneStatus,
+): Promise<ClaimGate> {
+  const farmers = await db.collection('farmers').where('phoneNumber', '==', fromNumber).limit(1).get();
+  if (farmers.empty) {
+    return { stop: 'CLAIM NOT STARTED: Your phone number is not registered to a farm in the TyFi system. Please register first.' };
+  }
+  const farmerDoc = farmers.docs[0];
+  const stop = claimStopMessage(claimStormCheck(await getStatus(), farmerDoc.data().region));
+  return stop ? { stop } : { farmerDoc };
+}
+
 export async function handleIncomingSms(req: any, res: any, db: admin.firestore.Firestore | null, isRetry: boolean = false) {
   // Twilio sends Form-Encoded data: 'From', 'Body', and possibly 'MediaUrl0'
   const fromNumber = req.body.From || req.query.From;
@@ -253,22 +270,12 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
     if (!isRetry) res.status(200).send('OK');
     if (!db) return;
     
-    // Check if farmer is registered securely by phone number
-    const farmersQuery = await db.collection('farmers').where('phoneNumber', '==', fromNumber).limit(1).get();
-    
-    if (farmersQuery.empty) {
-      await sendSms(fromNumber, "AUTO CLAIM DENIED: Your phone number is not registered to a farm in the TyFi system. Please register first.");
-      return;
-    }
-    
-    const farmerDoc = farmersQuery.docs[0];
-    const farmerData = farmerDoc.data();
-    
-    // Only pay when the storm is confirmed
-    const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
-    if (stop) {
-      await sendSms(fromNumber, stop);
+    const gate = await checkClaim(db, fromNumber);
+    if ('stop' in gate) {
+      await sendSms(fromNumber, gate.stop);
     } else {
+      const { farmerDoc } = gate;
+      const farmerData = farmerDoc.data();
       const prefs = {
         provider: farmerData.paymentMethod || 'gcash',
         accountNumber: farmerData.paymentAccount || '09000000000',
@@ -311,22 +318,20 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
 
   if (normalizedMsg === 'CLAIM') {
     if (!isRetry) res.status(200).send('OK');
-    // Check the storm information first
-    const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
-    if (stop) {
-      await sendSms(fromNumber, stop);
+    if (!db) return;
+    const gate = await checkClaim(db, fromNumber);
+    if ('stop' in gate) {
+      await sendSms(fromNumber, gate.stop);
       return;
     }
     
     // Just start the AI process
     await sendSms(fromNumber, "TyFi Claim Started. Please reply with your City/Region and describe the crop damage.");
-    if (db) {
-      const sessionRef = db.collection('smsSessions').doc(fromNumber);
-      await sessionRef.set({
-        messages: [{ role: 'model', parts: [{ text: "TyFi Claim Started. Please reply with your City/Region and describe the crop damage." }] }],
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-    }
+    const sessionRef = db.collection('smsSessions').doc(fromNumber);
+    await sessionRef.set({
+      messages: [{ role: 'model', parts: [{ text: "TyFi Claim Started. Please reply with your City/Region and describe the crop damage." }] }],
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
     return;
   }
 
@@ -400,26 +405,24 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
     }
 
     if (geminiReply.includes('[CLAIM_COMPLETE]')) {
-      // The storm must still be confirmed when the claim is complete
-      const stop = claimStopMessage(claimStormCheck(await fetchCycloneStatus()));
-      if (stop) {
-        await sendSms(fromNumber, stop);
+      // Checked again when the claim is complete
+      const gate = await checkClaim(db, fromNumber);
+      if ('stop' in gate) {
+        await sendSms(fromNumber, gate.stop);
         return;
       }
+      const { farmerDoc } = gate;
+      const farmerData = farmerDoc.data();
 
       // Claim is done, extract data
       const claimData = await extractClaimData(messages, aiContext);
       
-      const farmersQuery = await db.collection('farmers').where('phoneNumber', '==', fromNumber).limit(1).get();
-      const farmerDoc = !farmersQuery.empty ? farmersQuery.docs[0] : null;
-      const farmerData = farmerDoc ? farmerDoc.data() : {};
-      
-      const payoutAmount = imageAnalysisData?.repair_estimate_php || farmerData?.insuredValue || 15000;
+      const payoutAmount = imageAnalysisData?.repair_estimate_php || farmerData.insuredValue || 15000;
       
       const prefs = {
         provider: claimData.payment_method || 'gcash',
         accountNumber: claimData.payment_account || '09000000000',
-        accountName: farmerData?.name || 'Typhoon Survivor',
+        accountName: farmerData.name || 'Typhoon Survivor',
         method: 'fiat'
       };
 
@@ -428,14 +431,14 @@ export async function handleIncomingSms(req: any, res: any, db: admin.firestore.
 
         const result = await safeInitiatePayout(payoutAmount, prefs, {
           phoneNumber: fromNumber,
-          walletAddress: farmerDoc ? farmerDoc.id : undefined,
+          walletAddress: farmerDoc.id,
           source: 'CLAIM_SMS_WITH_VISION'
         });
         
         // Save claim
         await db.collection('claims').add({
           phoneNumber: fromNumber,
-          walletAddress: farmerDoc ? farmerDoc.id : null,
+          walletAddress: farmerDoc.id,
           ...claimData,
           ipfs_hash: imageAnalysisData?.ipfs_hash || null,
           damage_score: imageAnalysisData?.damage_score || null,
