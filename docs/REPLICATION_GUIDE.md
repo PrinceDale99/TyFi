@@ -273,7 +273,7 @@ and point the vault at it with `set_noir_verifier`.
 | Symptom | Cause / fix |
 |---|---|
 | `transaction submission timeout` | Testnet congestion. Re-run the script; steps are idempotent. |
-| Relayer `FEE_LIMIT_EXCEEDED` | Raise `PASSKEY_MAX_FEE_STROOPS` (default 1 XLM). A DAO vote, which also locks the voter's shares, was measured at up to ~0.8 XLM. A quote in the hundreds of XLM means a contract's code or instance was archived: restore it with `stellar contract restore` and extend its TTL. |
+| Relayer `FEE_LIMIT_EXCEEDED` | Raise `PASSKEY_MAX_FEE_STROOPS` (default 1 XLM). A DAO vote, which also locks the voter's shares, is estimated at up to ~0.8 XLM. A quote in the hundreds of XLM means a contract's code or instance was archived: restore it with `stellar contract restore` and extend its TTL. |
 | `Error(Contract, #17)` from the vault | `InvalidProof`: the proof does not match the inputs the vault rebuilt (wrong region/typhoon symbol, oracle key, band or damage). |
 | `Error(Contract, #16)` | `ZkNotConfigured`: no verifying key, or the oracle has no registered key hash. Run the rollout. |
 | DAO `Error(Contract, #12)` on finalize | Still in the timelock; `e2e_pipeline.mjs status` shows the remaining time. |
