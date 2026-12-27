@@ -1,0 +1,30 @@
+{
+  "network": "testnet",
+  "oldDao": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
+  "steps": [
+    {
+      "step": "old_dao_revoke_CBC6URNH",
+      "actor": "deployer",
+      "txHash": "a5f6c3e6912bbf1842dffa6e511ee0b421371cd1ef6f73ea76e1d7e3aac525ac",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a5f6c3e6912bbf1842dffa6e511ee0b421371cd1ef6f73ea76e1d7e3aac525ac",
+      "ledger": 6466181,
+      "closedAt": "2026-12-27T06:56:05.000Z",
+      "contract": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
+      "target": "CBC6URNHFXRGCOT5U3H7H2WH5SE5X43EE3XMMDAEXWAWDBCLJ6IOLTE2",
+      "roleBefore": "Executor",
+      "at": "2026-12-27T06:56:09.034Z"
+    },
+    {
+      "step": "old_dao_revoke_CC3URXMR",
+      "actor": "deployer",
+      "txHash": "dae2e7e535b3bee8401cedf87e3f128c3185347c5147eb580415d90464b89eeb",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/dae2e7e535b3bee8401cedf87e3f128c3185347c5147eb580415d90464b89eeb",
+      "ledger": 6466183,
+      "closedAt": "2026-12-27T06:56:15.000Z",
+      "contract": "CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY",
+      "target": "CC3URXMR75TCD46NCPRSRSFQ7ZITAPDGX6VPERNRXSSHYT3N25MFPHDO",
+      "roleBefore": "Executor",
+      "at": "2026-12-27T06:56:17.473Z"
+    }
+  ]
+}
