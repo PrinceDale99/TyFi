@@ -60,10 +60,11 @@ fully remediated and are verified by automated test suites that exercise the **p
 - **Remediation**:
   - **Removed** the caller-supplied `payload: Bytes` parameter from all six admin entry points.
   - The contract now **constructs** the signed message itself:
-    `sha256( nonce_be_8_bytes || fn_name_bytes )`
-    where `fn_name_bytes` is a static byte literal embedded at each call site (e.g. `b"set_oracle"`).
+    `sha256( nonce_be_8_bytes || fn_name_bytes || sha256(args_xdr) )`
+    where `fn_name_bytes` is a static byte literal embedded at each call site (e.g. `b"set_oracle"`)
+    and `args_xdr` is the XDR of the tuple of that call's arguments.
   - A monotonic `AdminNonce` (u64, stored in instance storage, initialised to 0) is read before
-    verification and **incremented** after each successful auth call. Each `(nonce, fn_name)` pair is
+    verification and **incremented** after each successful auth call. Each signed message is
     therefore valid for exactly one invocation; once consumed, the same signatures are permanently
     stale.
   - A `seen_keys: Vec<BytesN<32>>` list is maintained within the verification loop; any public key

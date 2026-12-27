@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Account, Address, Contract, Operation, TransactionBuilder, Networks, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSignaturesFor, root, sourceArgs, view } from './lib.mjs';
+import { ID, NET, TxLog, VAULT, XLM_SAC, addressOf, adminSigs, root, sourceArgs, sv, view } from './lib.mjs';
 
 const WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
 /** The build the suites were run on. Nothing else may be uploaded. */
@@ -138,7 +138,7 @@ async function sendOnce(step, isDone, args, details) {
   log.record(step, { hash, actor: ID.deployer, ledger: tx.ledger, closedAt: new Date(Number(tx.createdAt) * 1000).toISOString(), ...details });
 }
 
-const upgradeArgs = (hash, send) => ['contract', 'invoke', '--id', VAULT, ...sourceArgs(ID.deployer), ...NET, `--send=${send}`, '--', 'upgrade', '--signatures', adminSignaturesFor('upgrade'), '--new_wasm_hash', hash];
+const upgradeArgs = (hash, send) => ['contract', 'invoke', '--id', VAULT, ...sourceArgs(ID.deployer), ...NET, `--send=${send}`, '--', 'upgrade', '--signatures', adminSigs('upgrade', sv.bytes(hash)), '--new_wasm_hash', hash];
 
 const stages = {
   async status() {

@@ -60,7 +60,7 @@ fn setup(
 
     // Use real admin signature to verify the farmer.
     let n0 = client.admin_nonce();
-    let sigs = make_sigs(env, b"verify_farmer", n0, &[&k1]);
+    let sigs = make_sigs(env, b"verify_farmer", (farmer.clone(), true), n0, &[&k1]);
     client.verify_farmer(&sigs, &farmer, &true);
 
     (client, xlm_client, xlm_admin, k1, farmer, lp)

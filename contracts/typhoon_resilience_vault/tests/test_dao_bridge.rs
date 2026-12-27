@@ -76,7 +76,7 @@ fn setup_bridge<'a>(env: &'a Env) -> BridgeFixture<'a> {
 
     // Link DAO address in vault using 2-of-3 admin multisig
     let nonce = vault.admin_nonce();
-    let sigs = make_sigs(env, b"set_dao_address", nonce, &[&k1, &k2]);
+    let sigs = make_sigs(env, b"set_dao_address", (dao_addr.clone(),), nonce, &[&k1, &k2]);
     vault.set_dao_address(&sigs, &dao_addr);
 
     // Setup an LP with shares in the vault
@@ -114,7 +114,7 @@ fn setup_unauthorized_vault(env: &Env) -> TyphoonVaultClient<'static> {
 
     let dao_addr = Address::generate(env);
     let nonce = vault.admin_nonce();
-    let sigs = make_sigs(env, b"set_dao_address", nonce, &[&k1, &k2]);
+    let sigs = make_sigs(env, b"set_dao_address", (dao_addr.clone(),), nonce, &[&k1, &k2]);
     vault.set_dao_address(&sigs, &dao_addr);
 
     vault

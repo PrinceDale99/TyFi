@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Keypair } from '@stellar/stellar-sdk';
-import { DAO, ID, NET, TxLog, VAULT, addressOf, adminSigs, invoke, root, secretOf, sendCli, stellar, view } from './lib.mjs';
+import { DAO, ID, NET, TxLog, VAULT, addressOf, adminSigs, invoke, root, secretOf, sendCli, stellar, sv, view } from './lib.mjs';
 
 const BUILT_WASM = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
 const WASM = path.join(root, 'contracts', 'target', 'typhoon_resilience_vault.optimized.wasm');
@@ -108,10 +108,12 @@ async function main() {
     process.stdout.write(JSON.stringify({ alpha: hex(vk.alpha), beta: hex(vk.beta), gamma: hex(vk.gamma), delta: hex(vk.delta), ic: vk.ic.map(hex) }));
   `);
   if (view(VAULT, 'get_zk_verifying_key') === 'null') {
-    vaultTx('set_zk_verifying_key', 'set_zk_verifying_key', ['--signatures', adminSigs('set_zk_verifying_key'), '--vk', vkArg]);
+    const { ic, ...points } = JSON.parse(vkArg);
+    const vk = sv.struct({ ...Object.fromEntries(Object.entries(points).map(([k, hex]) => [k, sv.bytes(hex)])), ic: sv.vec(ic.map(sv.bytes)) });
+    vaultTx('set_zk_verifying_key', 'set_zk_verifying_key', ['--signatures', adminSigs('set_zk_verifying_key', vk), '--vk', vkArg]);
   }
 
-  vaultTx('set_oracle_active', 'set_oracle', ['--signatures', adminSigs('set_oracle'), '--oracle', oracle, '--is_active', 'true']);
+  vaultTx('set_oracle_active', 'set_oracle', ['--signatures', adminSigs('set_oracle', sv.address(oracle), sv.bool(true)), '--oracle', oracle, '--is_active', 'true']);
 
   const zkSecret = ensureZkSecret();
   const keyHash = inFunctions(`
@@ -123,14 +125,14 @@ async function main() {
   log.data.oracleZkKeyHash = keyHash;
   log.save();
   if (view(VAULT, 'get_oracle_zk_key', ['--oracle', oracle]).replace(/"/g, '') !== keyHash) {
-    vaultTx('set_oracle_zk_key', 'set_oracle_zk_key', ['--signatures', adminSigs('set_oracle_zk_key'), '--oracle', oracle, '--key_hash', keyHash]);
+    vaultTx('set_oracle_zk_key', 'set_oracle_zk_key', ['--signatures', adminSigs('set_oracle_zk_key', sv.address(oracle), sv.u256(keyHash)), '--oracle', oracle, '--key_hash', keyHash]);
   }
 
   // 6. Link the DAO so finalize_proposal's cross-contract calls are accepted.
   //    The vault has no getter for it, so read its instance storage directly.
   const instance = stellar(['contract', 'read', '--id', VAULT, ...NET, '--durability', 'persistent', '--output', 'json'], { quiet: true });
   if (!new RegExp(`DaoAddress[\\s\\S]{0,300}${DAO}`).test(instance)) {
-    vaultTx('set_dao_address', 'set_dao_address', ['--signatures', adminSigs('set_dao_address'), '--dao', DAO]);
+    vaultTx('set_dao_address', 'set_dao_address', ['--signatures', adminSigs('set_dao_address', sv.address(DAO)), '--dao', DAO]);
   }
   log.data.dao = DAO;
   log.save();

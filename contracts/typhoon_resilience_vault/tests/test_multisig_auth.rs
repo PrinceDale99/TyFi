@@ -7,7 +7,7 @@
 //! Every admin call here uses a real ed25519 keypair and a real signature
 //! constructed over the contract's canonical message format:
 //!
-//!   `sha256( nonce_be_8_bytes || fn_name_bytes )`
+//!   `sha256( nonce_be_8_bytes || fn_name_bytes || sha256(xdr(args)) )`
 //!
 //! No mock bypasses. If a test passes, the crypto verified correctly.
 
@@ -74,7 +74,7 @@ fn admin_call_with_valid_2of3_signatures_succeeds() {
     let new_oracle = Address::generate(&env);
 
     let nonce = client.admin_nonce();
-    let sigs = make_sigs(&env, b"set_single_oracle", nonce, &[&k1, &k2]);
+    let sigs = make_sigs(&env, b"set_single_oracle", (new_oracle.clone(),), nonce, &[&k1, &k2]);
 
     let result = client.try_set_single_oracle(&sigs, &new_oracle);
     assert!(result.is_ok(), "2-of-3 valid signatures must be accepted: {:?}", result);
@@ -95,7 +95,7 @@ fn duplicate_signer_cannot_satisfy_threshold() {
 
     // threshold = 2; K1 submitted twice.  Before the fix this would return Ok.
     let nonce = client.admin_nonce();
-    let msg = helpers::build_message(nonce, b"set_single_oracle");
+    let msg = helpers::build_message(&env, nonce, b"set_single_oracle", (attacker_oracle.clone(),));
     let sig1 = helpers::sign(&env, &k1, &msg);
     let pub1 = k1.pub_key_bytes(&env);
 
@@ -123,8 +123,8 @@ fn signatures_for_set_oracle_cannot_be_replayed_into_set_single_oracle() {
 
     // Step 1 — perform a legitimate set_oracle call with valid signatures.
     let nonce_before = client.admin_nonce();
-    let sigs_for_set_oracle = make_sigs(&env, b"set_oracle", nonce_before, &[&k1, &k2]);
     let legit_oracle = Address::generate(&env);
+    let sigs_for_set_oracle = make_sigs(&env, b"set_oracle", (legit_oracle.clone(), true), nonce_before, &[&k1, &k2]);
     let r1 = client.try_set_oracle(&sigs_for_set_oracle, &legit_oracle, &true);
     assert!(r1.is_ok(), "legitimate set_oracle call must succeed");
     let nonce_after = client.admin_nonce();
@@ -149,10 +149,10 @@ fn fresh_signatures_for_wrong_function_name_are_rejected() {
 
     // Build signatures with the CORRECT nonce but for the WRONG function name.
     let nonce = client.admin_nonce();
-    let sigs_wrong_fn = make_sigs(&env, b"set_oracle", nonce, &[&k1, &k2]);
-
-    // Try to use them for set_single_oracle (different fn_name in the message).
     let attacker = Address::generate(&env);
+    let sigs_wrong_fn = make_sigs(&env, b"set_oracle", (attacker.clone(),), nonce, &[&k1, &k2]);
+
+    // Try to use them for set_single_oracle (only the fn_name differs).
     let result = client.try_set_single_oracle(&sigs_wrong_fn, &attacker);
     assert!(
         result.is_err(),
@@ -162,7 +162,7 @@ fn fresh_signatures_for_wrong_function_name_are_rejected() {
 }
 
 // ---------------------------------------------------------------------------
-// Nonce increment prevents any replay of the same (fn_name, nonce) pair
+// Nonce increment prevents any replay of the same signed message
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -173,7 +173,7 @@ fn same_signatures_cannot_be_used_twice() {
 
     // First call — should succeed.
     let nonce = client.admin_nonce();
-    let sigs = make_sigs(&env, b"set_oracle", nonce, &[&k1, &k2]);
+    let sigs = make_sigs(&env, b"set_oracle", (oracle_addr.clone(), true), nonce, &[&k1, &k2]);
     let r1 = client.try_set_oracle(&sigs, &oracle_addr, &true);
     assert!(r1.is_ok(), "first call must succeed");
 
@@ -204,7 +204,7 @@ fn one_signature_rejected_for_threshold_2() {
     let oracle = Address::generate(&env);
 
     let nonce = client.admin_nonce();
-    let sigs = make_sigs(&env, b"set_single_oracle", nonce, &[&k1]);
+    let sigs = make_sigs(&env, b"set_single_oracle", (oracle.clone(),), nonce, &[&k1]);
     let result = client.try_set_single_oracle(&sigs, &oracle);
     assert!(result.is_err(), "1-of-3 must not satisfy threshold 2");
 }
@@ -222,11 +222,11 @@ fn nonce_advances_independently_per_call() {
 
     assert_eq!(client.admin_nonce(), 0);
 
-    let sigs0 = make_sigs(&env, b"set_oracle", 0, &[&k1, &k2]);
+    let sigs0 = make_sigs(&env, b"set_oracle", (oracle1.clone(), true), 0, &[&k1, &k2]);
     client.set_oracle(&sigs0, &oracle1, &true);
     assert_eq!(client.admin_nonce(), 1);
 
-    let sigs1 = make_sigs(&env, b"set_single_oracle", 1, &[&k1, &k2]);
+    let sigs1 = make_sigs(&env, b"set_single_oracle", (oracle2.clone(),), 1, &[&k1, &k2]);
     client.set_single_oracle(&sigs1, &oracle2);
     assert_eq!(client.admin_nonce(), 2);
 }
@@ -272,14 +272,14 @@ fn full_admin_multisig_to_payout_flow() {
 
     // --- Admin: verify farmer (nonce = 0) ---
     let n0 = client.admin_nonce();
-    let sigs_verify = make_sigs(&env, b"verify_farmer", n0, &[&k1, &k2]);
+    let sigs_verify = make_sigs(&env, b"verify_farmer", (farmer.clone(), true), n0, &[&k1, &k2]);
     client.verify_farmer(&sigs_verify, &farmer, &true);
     assert!(client.is_farmer_verified(&farmer));
     assert_eq!(client.admin_nonce(), 1);
 
     // Admin: no waiting period, since this flow subscribes and settles in the
     // same ledger second (nonce = 1).
-    let sigs_wait = make_sigs(&env, b"set_waiting_period", client.admin_nonce(), &[&k1, &k2]);
+    let sigs_wait = make_sigs(&env, b"set_waiting_period", (0u64,), client.admin_nonce(), &[&k1, &k2]);
     client.set_waiting_period(&sigs_wait, &0);
     assert_eq!(client.get_waiting_period(), 0);
     assert_eq!(client.admin_nonce(), 2);
@@ -317,12 +317,12 @@ fn upgrade_multisig_auth_enforced() {
 
     // 2. Wrong function name signature fails
     let nonce = client.admin_nonce();
-    let wrong_sigs = make_sigs(&env, b"set_oracle", nonce, &[&k1, &k2]);
+    let wrong_sigs = make_sigs(&env, b"set_oracle", (dummy_hash.clone(),), nonce, &[&k1, &k2]);
     let r2 = client.try_upgrade(&wrong_sigs, &dummy_hash);
     assert!(r2.is_err(), "upgrade with mismatched fn signatures must fail");
 
     // 3. Single signature fails threshold 2
-    let single_sig = make_sigs(&env, b"upgrade", nonce, &[&k1]);
+    let single_sig = make_sigs(&env, b"upgrade", (dummy_hash.clone(),), nonce, &[&k1]);
     let r3 = client.try_upgrade(&single_sig, &dummy_hash);
     assert!(r3.is_err(), "upgrade with single signature must fail 2-of-3 threshold");
 }

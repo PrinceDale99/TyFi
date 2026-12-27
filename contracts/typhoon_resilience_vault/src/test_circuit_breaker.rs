@@ -5,7 +5,7 @@ extern crate std;
 
 use super::*;
 use crate::test::{pass_dispute_window, set_oracle_active};
-use crate::test_guardian::{digest, guardian_sigs, vault, xdr_bytes, Key};
+use crate::test_guardian::{admin_sigs, guardian_sigs, vault, Key};
 use crate::test_lockout::*;
 use soroban_sdk::{testutils::{Address as _, Events, Ledger}, vec, Address, Env, Vec};
 
@@ -121,19 +121,7 @@ fn mainnet_mode_single_oracle_consensus_is_held_too() {
 
 /// Admin signatures for `set_dispute_window`, bound to `secs`.
 fn window_sigs(env: &Env, client: &TyphoonVaultClient, signers: &[&Key], secs: u64) -> Sigs {
-    let mut fn_name = b"set_dispute_window".to_vec();
-    fn_name.extend_from_slice(&digest_of_args(env, secs));
-    let d = digest(client.admin_nonce(), &fn_name, &[]);
-    let mut sigs = Vec::new(env);
-    for s in signers {
-        sigs.push_back(s.sign(env, d));
-    }
-    sigs
-}
-
-fn digest_of_args(env: &Env, secs: u64) -> [u8; 32] {
-    use sha2::Digest;
-    sha2::Sha256::digest(xdr_bytes(&(secs,).to_xdr(env))).into()
+    admin_sigs(env, client, signers, b"set_dispute_window", (secs,))
 }
 
 #[test]

@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ID, NET, TxLog, VAULT, adminSigs, invoke, latestTx, addressOf, root, stellar, view } from './lib.mjs';
+import { ID, NET, TxLog, VAULT, adminSigs, invoke, latestTx, addressOf, root, stellar, sv, view } from './lib.mjs';
 
 const VAULT_BUILT = path.join(root, 'contracts', 'target', 'wasm32v1-none', 'release', 'typhoon_resilience_vault.wasm');
 const VAULT_WASM = path.join(root, 'contracts', 'target', 'typhoon_resilience_vault.optimized.wasm');
@@ -36,7 +36,7 @@ function main() {
   if (!log.has('upgrade_vault_noir')) {
     stellar(['contract', 'upload', '--wasm', VAULT_WASM, '--source', ID.deployer, ...NET], { quiet: true });
     log.record('upload_vault_wasm', { hash: latestTx(addressOf(ID.deployer)), actor: ID.deployer, wasmHash: vaultHash });
-    const { hash } = invoke(VAULT, ID.deployer, 'upgrade', ['--signatures', adminSigs('upgrade'), '--new_wasm_hash', vaultHash]);
+    const { hash } = invoke(VAULT, ID.deployer, 'upgrade', ['--signatures', adminSigs('upgrade', sv.bytes(vaultHash)), '--new_wasm_hash', vaultHash]);
     log.record('upgrade_vault_noir', { hash, actor: 'vault admin multisig', wasmHash: vaultHash });
   }
 
@@ -53,7 +53,7 @@ function main() {
   // 3. The vault only accepts Noir proofs checked by this verifier.
   const current = view(VAULT, 'get_noir_verifier').replace(/"/g, '');
   if (current !== log.data.noirVerifier) {
-    const { hash } = invoke(VAULT, ID.deployer, 'set_noir_verifier', ['--signatures', adminSigs('set_noir_verifier'), '--verifier', log.data.noirVerifier]);
+    const { hash } = invoke(VAULT, ID.deployer, 'set_noir_verifier', ['--signatures', adminSigs('set_noir_verifier', sv.address(log.data.noirVerifier)), '--verifier', log.data.noirVerifier]);
     log.record('set_noir_verifier', { hash, actor: 'vault admin multisig', verifier: log.data.noirVerifier });
   }
   console.log(`vault ${VAULT} -> noir verifier ${log.data.noirVerifier}`);

@@ -82,8 +82,9 @@ fn legacy_zero_threshold_can_be_repaired_once_then_needs_quorum() {
     assert_eq!(hijack, Err(Ok(Error::InsufficientSignatures)));
 
     // And the restored key can now authorize admin calls.
-    let sigs = make_sigs(&env, b"set_oracle", client.admin_nonce(), &[&a]);
-    client.set_oracle(&sigs, &Address::generate(&env), &true);
+    let oracle = Address::generate(&env);
+    let sigs = make_sigs(&env, b"set_oracle", (oracle.clone(), true), client.admin_nonce(), &[&a]);
+    client.set_oracle(&sigs, &oracle, &true);
 }
 
 #[test]
@@ -95,14 +96,14 @@ fn rotation_requires_current_quorum_and_valid_new_config() {
     client.initialize(&keys(&env, &[&a]), &1, &Address::generate(&env), &1, &false, &Address::generate(&env));
 
     // A new config with threshold 0 is rejected even with valid signatures.
-    let sigs = make_sigs(&env, b"rotate_admin_multisig", client.admin_nonce(), &[&a]);
+    let sigs = make_sigs(&env, b"rotate_admin_multisig", (keys(&env, &[&b]), 0u32), client.admin_nonce(), &[&a]);
     assert_eq!(client.try_rotate_admin_multisig(&sigs, &keys(&env, &[&b]), &0), Err(Ok(Error::InsufficientSignatures)));
 
     // A signature from the incoming key does not count; only the current set does.
-    let wrong = make_sigs(&env, b"rotate_admin_multisig", client.admin_nonce(), &[&b]);
+    let wrong = make_sigs(&env, b"rotate_admin_multisig", (keys(&env, &[&b]), 1u32), client.admin_nonce(), &[&b]);
     assert_eq!(client.try_rotate_admin_multisig(&wrong, &keys(&env, &[&b]), &1), Err(Ok(Error::InsufficientSignatures)));
 
-    let sigs = make_sigs(&env, b"rotate_admin_multisig", client.admin_nonce(), &[&a]);
+    let sigs = make_sigs(&env, b"rotate_admin_multisig", (keys(&env, &[&a, &b]), 2u32), client.admin_nonce(), &[&a]);
     client.rotate_admin_multisig(&sigs, &keys(&env, &[&a, &b]), &2);
     assert_eq!(client.get_admin_multisig().unwrap().threshold, 2);
 }
@@ -117,7 +118,7 @@ fn invalid_parametric_bands_are_rejected_with_valid_signatures() {
     let mut bands = Vec::new(&env);
     bands.push_back(PayoutBand { min_wind_speed: 100, payout_percentage: 120 }); // > 100%
 
-    let sigs = make_sigs(&env, b"update_parametric_bands", client.admin_nonce(), &[&a]);
+    let sigs = make_sigs(&env, b"update_parametric_bands", (Symbol::new(&env, "Luzon"), bands.clone()), client.admin_nonce(), &[&a]);
     let r = client.try_update_parametric_bands(&sigs, &Symbol::new(&env, "Luzon"), &bands);
     assert_eq!(r, Err(Ok(Error::InvalidAmount)));
 }

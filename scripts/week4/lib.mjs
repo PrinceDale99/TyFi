@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
 export const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..', '..');
 export const NET = ['--network', 'testnet'];
@@ -70,12 +70,64 @@ export function invoke(contract, source, fn, args = []) {
   return { hash: latestTx(addressOf(source)), result: res.stdout.trim() };
 }
 
-/** 1-of-1 vault admin multisig signature over sha256(nonce_be_u64 || fn_name). */
-export function adminSigs(fnName) {
-  const nonce = BigInt(view(VAULT, 'admin_nonce').replace(/"/g, ''));
-  const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(nonce);
-  const digest = crypto.createHash('sha256').update(Buffer.concat([msg, Buffer.from(fnName)])).digest();
+/** Contract argument builders, one per Rust type the vault's admin calls take. */
+export const sv = {
+  address: (a) => Address.fromString(a).toScVal(),
+  bool: (b) => xdr.ScVal.scvBool(b),
+  bytes: (hex) => xdr.ScVal.scvBytes(Buffer.from(hex, 'hex')),
+  symbol: (s) => xdr.ScVal.scvSymbol(s),
+  u32: (n) => xdr.ScVal.scvU32(n),
+  u64: (n) => nativeToScVal(BigInt(n), { type: 'u64' }),
+  u256: (n) => nativeToScVal(BigInt(n), { type: 'u256' }),
+  vec: (items) => xdr.ScVal.scvVec(items),
+  /** A #[contracttype] struct: a map with its field names in alphabetical order. */
+  struct: (fields) => xdr.ScVal.scvMap(Object.keys(fields).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] }))),
+};
+
+const sha256 = (...parts) => crypto.createHash('sha256').update(Buffer.concat(parts)).digest();
+
+/** XDR of a Rust tuple of arguments, as `(a, b).to_xdr(env)` produces. */
+export const tupleXdr = (...args) => xdr.ScVal.scvVec(args).toXDR();
+
+/** The 32 bytes a multisig signer signs: sha256(nonce_be_8 || fn_name || suffix). */
+export function multisigDigest(nonce, fnName, suffix = Buffer.alloc(0)) {
+  const be = Buffer.alloc(8);
+  be.writeBigUInt64BE(BigInt(nonce));
+  return sha256(be, Buffer.from(fnName), suffix);
+}
+
+/** What an admin signs: sha256(nonce_be_8 || fn_name || sha256(xdr((args...)))). */
+export const adminDigest = (nonce, fnName, args) => multisigDigest(nonce, fnName, sha256(tupleXdr(...args)));
+
+/**
+ * Testnet vault builds that check most admin calls against
+ * sha256(nonce_be_8 || fn_name) only. The code that is live when a call is
+ * made decides the format, so these are recognised by their wasm hash: they are
+ * the live code before the upgrade to signed arguments, or after a rollback.
+ */
+const NAME_ONLY_BUILDS = new Set([
+  '9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14',
+  '662d97905d54d3b225e6b287fa280985c275c179eee4004ff88d95c8cb199ab4',
+  '63fe875f0ff64f05442e5c9e930213b53f9d9a914566a2d42cedc3c522395ca8',
+  'e8b3a620bca49f4670fac835f674d78273566fb29842310e67268c4c8955c189',
+  '86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b',
+]);
+/** These two signed their arguments in those builds as well. */
+const ALWAYS_BOUND = new Set(['set_guardians', 'set_dispute_window']);
+
+/** The digest a vault running `wasmHash` checks for an admin call. */
+export const adminDigestFor = (wasmHash, nonce, fnName, args) =>
+  NAME_ONLY_BUILDS.has(wasmHash) && !ALWAYS_BOUND.has(fnName) ? multisigDigest(nonce, fnName) : adminDigest(nonce, fnName, args);
+
+/** sha256 of the code the vault runs now. */
+export const liveVaultHash = () =>
+  sha256(execFileSync('stellar', ['contract', 'fetch', '--id', VAULT, ...NET], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 24 })).toString('hex');
+
+/** 1-of-1 vault admin multisig signature for one call with exactly these arguments (see `sv`). */
+export function adminSigs(fnName, ...args) {
+  if (args.length === 0) throw new Error(`${fnName}: pass the arguments the signature approves`);
+  const nonce = view(VAULT, 'admin_nonce').replace(/"/g, '');
+  const digest = adminDigestFor(liveVaultHash(), nonce, fnName, args);
   const admin = Keypair.fromSecret(secretOf(ID.admin));
   return JSON.stringify([[admin.rawPublicKey().toString('hex'), admin.sign(digest).toString('hex')]]);
 }

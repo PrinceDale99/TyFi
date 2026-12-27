@@ -199,14 +199,15 @@ pub fn bump_temporary(env: &Env, key: &DataKey) {
 /// # Security properties
 ///
 /// **Message binding** — the contract constructs the signed message itself:
-///   `sha256( nonce_be_8_bytes || fn_name_bytes )`
+///   `sha256( nonce_be_8_bytes || fn_name_bytes || sha256(args_xdr) )`
 /// The caller supplies only the signatures. `fn_name_bytes` is a static byte
-/// literal embedded at each call site, so a signature produced for one admin
-/// function cannot be replayed into a different one.
+/// literal embedded at each call site and `args_xdr` is the XDR of the tuple of
+/// that call's other arguments, so a signature approves one function with
+/// exactly the values the signer saw, and nothing else.
 ///
 /// **Replay protection** — `AdminNonce` is a monotonically increasing u64
 /// stored in instance storage. It is incremented after every successful auth
-/// call, so each (nonce, fn_name) combination is valid exactly once.
+/// call, so each signature is valid at most once.
 ///
 /// **Signer deduplication** — the function maintains a `seen_keys` list and
 /// skips any public key that has already been counted in this invocation,
@@ -214,6 +215,7 @@ pub fn bump_temporary(env: &Env, key: &DataKey) {
 pub fn require_multisig_auth(
     env: &Env,
     fn_name_bytes: &[u8],
+    args_xdr: Bytes,
     signatures: Vec<(BytesN<32>, BytesN<64>)>,
 ) -> Result<(), Error> {
     let multisig: AdminMultisig = env
@@ -228,17 +230,18 @@ pub fn require_multisig_auth(
     }
 
     // Read the current nonce. Every successful call increments it, so each
-    // (nonce, fn_name) pair is valid for exactly one invocation.
+    // signed message is valid for exactly one invocation.
     let nonce: u64 = env
         .storage()
         .instance()
         .get(&DataKey::AdminNonce)
         .unwrap_or(0u64);
 
-    // Construct the expected message: nonce (8 bytes BE) || fn_name
+    // Construct the expected message: nonce (8 bytes BE) || fn_name || sha256(args)
     let nonce_bytes: [u8; 8] = nonce.to_be_bytes();
     let mut msg = Bytes::from_slice(env, &nonce_bytes);
     msg.append(&Bytes::from_slice(env, fn_name_bytes));
+    msg.append(&env.crypto().sha256(&args_xdr).into());
     let msg_hash: BytesN<32> = env.crypto().sha256(&msg).into();
 
     // Verify signatures, deduplicating by public key.
@@ -292,8 +295,7 @@ pub fn require_multisig_auth(
 /// Require a valid guardian multisig authorization.
 ///
 /// Signed message: `sha256( guardian_nonce_be_8 || fn_name || args )` where
-/// `args` is the XDR of the call's arguments, so unlike the admin multisig a
-/// guardian signature is bound to the exact call it approves (a signature for
+/// `args` is the XDR of the call's arguments, so a guardian signature is bound to the exact call it approves (a signature for
 /// region X cannot be replayed for region Y).
 ///
 /// Stricter than `require_multisig_auth`: a duplicate pubkey or a pubkey that
@@ -528,11 +530,7 @@ impl TyphoonVault {
     /// sign `sha256( admin_nonce_be_8 || b"set_guardians" || sha256(xdr((keys, threshold))) )`,
     /// so a captured signature cannot install different guardians.
     pub fn set_guardians(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, keys: Vec<BytesN<32>>, threshold: u32) -> Result<(), Error> {
-        let args_hash = env.crypto().sha256(&(keys.clone(), threshold).to_xdr(&env)).to_array();
-        let mut fn_name = [0u8; 13 + 32];
-        fn_name[..13].copy_from_slice(b"set_guardians");
-        fn_name[13..].copy_from_slice(&args_hash);
-        require_multisig_auth(&env, &fn_name, signatures)?;
+        require_multisig_auth(&env, b"set_guardians", (keys.clone(), threshold).to_xdr(&env), signatures)?;
 
         validate_multisig(&keys, threshold)?;
         // Duplicate keys would let one signer count once but inflate key-set size.
@@ -676,7 +674,7 @@ impl TyphoonVault {
     /// Replace the admin key set and threshold.
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"rotate_admin_multisig" )`
+    ///   `sha256( nonce_be_8_bytes || b"rotate_admin_multisig" || sha256(xdr((keys, threshold))) )`
     ///
     /// Vaults initialized before threshold validation existed may hold a
     /// zero-threshold multisig, which accepted any admin call. That state can
@@ -688,7 +686,7 @@ impl TyphoonVault {
             let nonce = get_admin_nonce(&env);
             env.storage().instance().set(&DataKey::AdminNonce, &(nonce + 1));
         } else {
-            require_multisig_auth(&env, b"rotate_admin_multisig", signatures)?;
+            require_multisig_auth(&env, b"rotate_admin_multisig", (keys.clone(), threshold).to_xdr(&env), signatures)?;
         }
         validate_multisig(&keys, threshold)?;
 
@@ -704,10 +702,10 @@ impl TyphoonVault {
     /// Set the active status of a weather oracle (Testnet consensus)
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_oracle" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_oracle" || sha256(xdr((oracle, is_active))) )`
     /// where `nonce` is the value returned by `admin_nonce()`.
     pub fn set_oracle(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, oracle: Address, is_active: bool) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_oracle", signatures)?;
+        require_multisig_auth(&env, b"set_oracle", (oracle.clone(), is_active).to_xdr(&env), signatures)?;
 
         env.storage().persistent().set(&DataKey::Oracle(oracle.clone()), &is_active);
         log!(&env, "Oracle status updated", oracle, is_active);
@@ -717,9 +715,9 @@ impl TyphoonVault {
     /// Set the single authorized oracle (Mainnet mode)
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_single_oracle" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_single_oracle" || sha256(xdr((single_oracle,))) )`
     pub fn set_single_oracle(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, single_oracle: Address) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_single_oracle", signatures)?;
+        require_multisig_auth(&env, b"set_single_oracle", (single_oracle.clone(),).to_xdr(&env), signatures)?;
 
         env.storage().instance().set(&DataKey::SingleOracle, &single_oracle);
         log!(&env, "Single oracle updated for mainnet", single_oracle);
@@ -729,9 +727,9 @@ impl TyphoonVault {
     /// Install the Groth16 verifying key for the weather_threshold circuit.
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_zk_verifying_key" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_zk_verifying_key" || sha256(xdr((vk,))) )`
     pub fn set_zk_verifying_key(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, vk: Groth16VerifyingKey) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_zk_verifying_key", signatures)?;
+        require_multisig_auth(&env, b"set_zk_verifying_key", (vk.clone(),).to_xdr(&env), signatures)?;
 
         // One IC point per public input, plus IC[0].
         if vk.ic.len() != ZK_PUBLIC_INPUTS + 1 {
@@ -750,9 +748,9 @@ impl TyphoonVault {
     /// ZK reports from that oracle must be signed by this key.
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_oracle_zk_key" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_oracle_zk_key" || sha256(xdr((oracle, key_hash))) )`
     pub fn set_oracle_zk_key(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, oracle: Address, key_hash: U256) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_oracle_zk_key", signatures)?;
+        require_multisig_auth(&env, b"set_oracle_zk_key", (oracle.clone(), key_hash.clone()).to_xdr(&env), signatures)?;
 
         env.storage().persistent().set(&DataKey::OracleZkKeyHash(oracle.clone()), &key_hash);
         bump_persistent(&env, &DataKey::OracleZkKeyHash(oracle.clone()));
@@ -769,9 +767,9 @@ impl TyphoonVault {
     /// fixed at deployment, so pointing the vault at it pins the circuit.
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_noir_verifier" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_noir_verifier" || sha256(xdr((verifier,))) )`
     pub fn set_noir_verifier(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, verifier: Address) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_noir_verifier", signatures)?;
+        require_multisig_auth(&env, b"set_noir_verifier", (verifier.clone(),).to_xdr(&env), signatures)?;
         env.storage().instance().set(&DataKey::NoirVerifier, &verifier);
         log!(&env, "Noir verifier set", verifier);
         Ok(())
@@ -784,9 +782,9 @@ impl TyphoonVault {
     /// Official KYC/RSBSA Verification of farmers
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"verify_farmer" )`
+    ///   `sha256( nonce_be_8_bytes || b"verify_farmer" || sha256(xdr((farmer, is_verified))) )`
     pub fn verify_farmer(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, farmer: Address, is_verified: bool) -> Result<(), Error> {
-        require_multisig_auth(&env, b"verify_farmer", signatures)?;
+        require_multisig_auth(&env, b"verify_farmer", (farmer.clone(), is_verified).to_xdr(&env), signatures)?;
 
         env.storage().persistent().set(&DataKey::Verified(farmer.clone()), &is_verified);
         log!(&env, "Farmer verification status set", farmer, is_verified);
@@ -795,8 +793,11 @@ impl TyphoonVault {
 
     /// Set how long after purchase a policy stays ineligible for payouts
     /// (admin multisig). 0 disables the wait (tests); capped at 30 days.
+    ///
+    /// Signers must produce ed25519 signatures over:
+    ///   `sha256( nonce_be_8_bytes || b"set_waiting_period" || sha256(xdr((secs,))) )`
     pub fn set_waiting_period(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_waiting_period", signatures)?;
+        require_multisig_auth(&env, b"set_waiting_period", (secs,).to_xdr(&env), signatures)?;
         if secs > MAX_WAITING_PERIOD_SECS {
             return Err(Error::InvalidAmount);
         }
@@ -816,11 +817,7 @@ impl TyphoonVault {
     /// `sha256( admin_nonce_be_8 || b"set_dispute_window" || sha256(xdr((secs,))) )`,
     /// so a signature for one window cannot be used to set a shorter one.
     pub fn set_dispute_window(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, secs: u64) -> Result<(), Error> {
-        let args_hash = env.crypto().sha256(&(secs,).to_xdr(&env)).to_array();
-        let mut fn_name = [0u8; 18 + 32];
-        fn_name[..18].copy_from_slice(b"set_dispute_window");
-        fn_name[18..].copy_from_slice(&args_hash);
-        require_multisig_auth(&env, &fn_name, signatures)?;
+        require_multisig_auth(&env, b"set_dispute_window", (secs,).to_xdr(&env), signatures)?;
 
         store_dispute_window(&env, secs)?;
         env.events().publish((Symbol::new(&env, "dispute_window_set"),), secs);
@@ -830,9 +827,9 @@ impl TyphoonVault {
     /// Set the consensus quorum threshold
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_quorum_threshold" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_quorum_threshold" || sha256(xdr((threshold,))) )`
     pub fn set_quorum_threshold(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, threshold: u32) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_quorum_threshold", signatures)?;
+        require_multisig_auth(&env, b"set_quorum_threshold", (threshold,).to_xdr(&env), signatures)?;
 
         env.storage().instance().set(&DataKey::QuorumThreshold, &threshold);
         Ok(())
@@ -841,9 +838,9 @@ impl TyphoonVault {
     /// Set the DAO Address (Admin transition)
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"set_dao_address" )`
+    ///   `sha256( nonce_be_8_bytes || b"set_dao_address" || sha256(xdr((dao,))) )`
     pub fn set_dao_address(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, dao: Address) -> Result<(), Error> {
-        require_multisig_auth(&env, b"set_dao_address", signatures)?;
+        require_multisig_auth(&env, b"set_dao_address", (dao.clone(),).to_xdr(&env), signatures)?;
         env.storage().instance().set(&DataKey::DaoAddress, &dao);
         Ok(())
     }
@@ -851,9 +848,9 @@ impl TyphoonVault {
     /// Upgrade the contract WASM bytecode (Admin multisig authorized)
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"upgrade" )`
+    ///   `sha256( nonce_be_8_bytes || b"upgrade" || sha256(xdr((new_wasm_hash,))) )`
     pub fn upgrade(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
-        require_multisig_auth(&env, b"upgrade", signatures)?;
+        require_multisig_auth(&env, b"upgrade", (new_wasm_hash.clone(),).to_xdr(&env), signatures)?;
         env.deployer().update_current_contract_wasm(new_wasm_hash);
         Ok(())
     }
@@ -1721,9 +1718,9 @@ impl TyphoonVault {
     /// Admin Multi-sig: Update parametric payout bands for a region
     ///
     /// Signers must produce ed25519 signatures over:
-    ///   `sha256( nonce_be_8_bytes || b"update_parametric_bands" )`
+    ///   `sha256( nonce_be_8_bytes || b"update_parametric_bands" || sha256(xdr((region, bands))) )`
     pub fn update_parametric_bands(env: Env, signatures: Vec<(BytesN<32>, BytesN<64>)>, region: Symbol, bands: Vec<PayoutBand>) -> Result<(), Error> {
-        require_multisig_auth(&env, b"update_parametric_bands", signatures)?;
+        require_multisig_auth(&env, b"update_parametric_bands", (region.clone(), bands.clone()).to_xdr(&env), signatures)?;
         for band in bands.iter() {
             if band.payout_percentage > 100 {
                 return Err(Error::InvalidAmount);
