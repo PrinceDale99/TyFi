@@ -9,7 +9,7 @@ Goal: a single bad oracle report must not be able to drain the vault. Nothing he
 3. **Two of three guardians can cancel during the window.** Claims then fail with #23. The guardians cannot move funds, change an amount or redirect a payout, and have no power once the window ends.
 4. **An oracle can report the storm again after a cancel.** The new report gets its own full window, and nothing from the cancelled one counts.
 
-**The window on testnet is 600 s (10 minutes), a demo value. The contract default is 24 h**, with bounds of 60 s to 7 days. The admin multisig sets it, and the signature covers the value. The DAO control for it is **built and tested but not live**: the deployed testnet DAO is not upgradable and was not redeployed this week.
+**The window on testnet is 600 s (10 minutes), a demo value. The contract default is 24 h**, with bounds of 60 s to 7 days. The admin multisig sets it, and the signature covers the value. The DAO can change it too, since a new DAO was deployed and linked on 2026-12-27 (see [DEPLOYMENTS.md](../contracts/DEPLOYMENTS.md)). No vote has changed it yet.
 
 ## Bug found this week: new policies could claim old storms
 
