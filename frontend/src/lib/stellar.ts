@@ -30,6 +30,7 @@ import { analytics, type TxAction, type TxEventContext, type TxStage, type Vault
 import { toStormAlert, type StormAlertInfo } from './stormLockout';
 import { claimRefusal, heldRefusal, isMissingFunctionError, toConsensusHold, type ConsensusStatus } from './payoutHold';
 import { toVaultPayout, type VaultPayout } from './claimAmount';
+import { toVoteLock, type VoteLock } from './voteLock';
 
 export interface NetworkConfig {
   name: string;
@@ -51,7 +52,7 @@ export const NETWORK_CONFIGS: Record<'testnet' | 'mainnet', NetworkConfig> = {
     horizonUrl: 'https://horizon-testnet.stellar.org',
     sorobanRpcUrl: 'https://soroban-testnet.stellar.org',
     passphrase: Networks.TESTNET,
-    daoContractId: import.meta.env.VITE_TESTNET_DAO_ID || 'CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY', // Week 2 testnet DAO (see contracts/deployments/testnet.json)
+    daoContractId: import.meta.env.VITE_TESTNET_DAO_ID || 'CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ', // see contracts/deployments/current.json
   },
   mainnet: {
     name: 'Mainnet',
@@ -638,7 +639,12 @@ export const getContractSubsidy = async (network: 'testnet' | 'mainnet' = 'testn
   }
 };
 
-export const getUserLpBalance = async (user: string, network: 'testnet' | 'mainnet' = 'testnet'): Promise<number> => {
+/**
+ * A user's reinsurance stake in XLM: `walletXlm` can be withdrawn now,
+ * `lockedXlm` is held by the DAO until the votes it was used for have ended.
+ */
+export const getUserLpPosition = async (user: string, network: 'testnet' | 'mainnet' = 'testnet'): Promise<{ walletXlm: number; lockedXlm: number }> => {
+  const none = { walletXlm: 0, lockedXlm: 0 };
   try {
     const config = NETWORK_CONFIGS[network];
     const server = new rpc.Server(config.sorobanRpcUrl);
@@ -663,10 +669,11 @@ export const getUserLpBalance = async (user: string, network: 'testnet' | 'mainn
       .addOperation(contract.call("get_total_reinsurance_deposited"))
       .setTimeout(300).build();
 
-    const [resShares, resTotalShares, resTotalDeposited] = await Promise.all([
+    const [resShares, resTotalShares, resTotalDeposited, lock] = await Promise.all([
       server.simulateTransaction(txShares),
       server.simulateTransaction(txTotalShares),
-      server.simulateTransaction(txTotalDeposited)
+      server.simulateTransaction(txTotalDeposited),
+      getVoteLock(user, network).catch(() => null)
     ]);
 
     if (rpc.Api.isSimulationSuccess(resShares) && 
@@ -677,25 +684,58 @@ export const getUserLpBalance = async (user: string, network: 'testnet' | 'mainn
       const totalShares = BigInt(scValToNative(resTotalShares.result!.retval!));
       const totalDeposited = BigInt(scValToNative(resTotalDeposited.result!.retval!));
 
-      if (totalShares === 0n) return 0;
+      if (totalShares === 0n) return none;
 
       // amount = (shares * total_deposited) / total_shares
-      const amountStroops = (shares * totalDeposited) / totalShares;
-      const val = amountStroops;
-      let rawVal: string;
-      if (val !== undefined) {
-        rawVal = val.toString();
-      } else {
-        rawVal = "0";
-      }
-      return Number(rawVal) / 10000000;
+      const toXlm = (s: bigint) => Number((s * totalDeposited) / totalShares) / 10000000;
+      return { walletXlm: toXlm(shares), lockedXlm: toXlm(BigInt(lock?.shares ?? 0)) };
     }
-    return 0;
+    return none;
   } catch (error) {
     console.error("Error fetching user LP balance:", error);
-    return 0;
+    return none;
   }
 };
+
+/**
+ * The LP shares the DAO holds for a voter. Null when the DAO at this address
+ * does not lock shares (a deployment from before vote locking).
+ */
+export const getVoteLock = async (voter: string, network: 'testnet' | 'mainnet'): Promise<VoteLock | null> => {
+  const config = NETWORK_CONFIGS[network];
+  const server = new rpc.Server(config.sorobanRpcUrl);
+  const dummyAccount = new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0');
+  const result = await server.simulateTransaction(
+    new TransactionBuilder(dummyAccount, { fee: '100', networkPassphrase: config.passphrase })
+      .addOperation(new Contract(config.daoContractId).call('get_locked_shares', Address.fromString(voter).toScVal()))
+      .setTimeout(30)
+      .build()
+  );
+  if (rpc.Api.isSimulationError(result)) {
+    if (isMissingFunctionError(result.error)) return null;
+    throw new Error(result.error);
+  }
+  return toVoteLock(result.result ? scValToNative(result.result.retval) : null);
+};
+
+/** Take back LP shares the DAO locked for voting, once voting has ended (withdraw_locked_shares). */
+export async function withdrawLockedShares(
+  network: 'testnet' | 'mainnet',
+  walletAddress: string,
+  sign?: (xdr: string) => Promise<string>
+): Promise<string> {
+  const config = NETWORK_CONFIGS[network];
+  return executeTrackedTx(
+    { action: 'dao_withdraw_locked_shares', network, walletAddress, contractId: config.daoContractId, sign },
+    async (server) => {
+      const account = await server.getAccount(walletAddress);
+      return new TransactionBuilder(account, { fee: '1000000', networkPassphrase: config.passphrase })
+        .addOperation(new Contract(config.daoContractId).call('withdraw_locked_shares', Address.fromString(walletAddress).toScVal()))
+        .setTimeout(300)
+        .build();
+    }
+  );
+}
 
 // ---------------------------------------------------------------------------
 // DAO Governance Integration
@@ -842,7 +882,7 @@ export async function voteOnDaoProposal(
 // ─── TyFi DAO (Week 2 contract) ──────────────────────────────────────────────
 
 /** Mirrors the contract's ActionType enum (contracts/tyfi_dao/src/lib.rs). */
-export type DaoActionType = 'UpdatePremiumRate' | 'UpdateQuorumThreshold' | 'UpdateSolvencyCap' | 'RegisterOracle';
+export type DaoActionType = 'UpdatePremiumRate' | 'UpdateQuorumThreshold' | 'UpdateSolvencyCap' | 'RegisterOracle' | 'UpdateDisputeWindow';
 
 /** Mirrors the contract's ProposalStatus enum. */
 export type DaoProposalStatus = 'Active' | 'Passed' | 'Failed' | 'TimelockPending' | 'Executed' | 'Vetoed';
@@ -850,14 +890,14 @@ export type DaoProposalStatus = 'Active' | 'Passed' | 'Failed' | 'TimelockPendin
 export type DaoRole = 'Proposer' | 'Voter' | 'Executor' | 'Admin';
 
 /** Actions the contract restricts to the Admin role. */
-export const DAO_ADMIN_ONLY_ACTIONS: DaoActionType[] = ['UpdateSolvencyCap', 'RegisterOracle'];
+export const DAO_ADMIN_ONLY_ACTIONS: DaoActionType[] = ['UpdateSolvencyCap', 'RegisterOracle', 'UpdateDisputeWindow'];
 
 /** LP shares (stroops) needed to propose without the Proposer role (MIN_PROPOSAL_SHARES). */
 export const DAO_MIN_PROPOSAL_SHARES = 1_000;
 
 export interface DaoProposalParams {
   actionType: DaoActionType;
-  /** Multiplier 1–1000 (premium rate), threshold 1–100 (quorum) or bps 100–9500 (solvency cap). */
+  /** Multiplier 1–1000 (premium rate), threshold 1–100 (quorum), bps 100–9500 (solvency cap) or seconds 60–604800 (payout hold). */
   value?: number;
   /** Region symbol for UpdatePremiumRate. */
   region?: string;
@@ -884,6 +924,9 @@ const DAO_ERROR_MESSAGES: Record<number, string> = {
   15: 'The proposal value is outside the allowed range.',
   16: 'The DAO could not apply this change to the vault.',
   17: 'The voting period must be longer than zero.',
+  18: 'Your shares are still locked: voting has not ended on every proposal you voted on.',
+  19: 'You have no shares locked in the DAO.',
+  20: 'The voting period can be 30 days at most.',
 };
 
 /** Turns a DaoError (surfaced as "Error(Contract, #N)") into a readable message, or null. */

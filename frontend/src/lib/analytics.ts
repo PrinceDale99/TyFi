@@ -12,6 +12,7 @@ export type TxAction =
   | 'claim_payout'
   | 'submit_weather_report'
   | 'dao_vote'
+  | 'dao_withdraw_locked_shares'
   | 'dao_create_proposal'
   | 'dao_execute_proposal'
   | 'dao_finalize_proposal';

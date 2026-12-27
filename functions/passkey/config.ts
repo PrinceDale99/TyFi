@@ -30,8 +30,8 @@ export interface PasskeyConfig {
   sessionSecret?: string;
 }
 
-// 1 XLM. A DAO vote (cross-contract LP-share lookup + vote record writes)
-// prepares at ~0.59 XLM including the 0.1 XLM inclusion fee, over the old 0.5 cap.
+// 1 XLM. A DAO vote (share lock in the vault + lock and vote records) is
+// estimated at up to ~0.8 XLM at the highest storage prices seen on testnet.
 const DEFAULT_MAX_FEE_STROOPS = 10_000_000;
 
 // Every booth visitor shares the booth's IP, so a demo of more than 5 new

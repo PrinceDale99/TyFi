@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Wallet, TrendingUp, BarChart3, ArrowRight, ShieldCheck, PieChart, Activity } from 'lucide-react';
+import { LockedStakeNote } from './VoteLock';
 
 const ParallaxCard = ({ children, className = '' }: any) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ const ParallaxCard = ({ children, className = '' }: any) => {
   );
 };
 
-export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance, totalVaultTVL, onAddLiquidity, onWithdrawLiquidity }: any) => {
+export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance, lockedLpBalance = 0, totalVaultTVL, onAddLiquidity, onWithdrawLiquidity }: any) => {
   const [amount, setAmount] = useState('');
   const [actionType, setActionType] = useState<'add' | 'withdraw'>('add');
 
@@ -79,6 +80,7 @@ export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance
             <div className="bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
               <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Your Contribution</div>
               <div className="text-2xl font-black text-white">{Number(userLpBalance || 0).toLocaleString()} <span className="text-sm text-slate-500">XLM</span></div>
+              <LockedStakeNote lockedXlm={lockedLpBalance} />
             </div>
             <div className="bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
               <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Current APY</div>

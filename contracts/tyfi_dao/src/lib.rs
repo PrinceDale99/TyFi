@@ -27,6 +27,9 @@ pub enum DaoError {
     InvalidPayload          = 15,
     BridgeCallFailed        = 16,
     ZeroDuration            = 17,
+    SharesStillLocked       = 18,
+    NoLockedShares          = 19,
+    VotingPeriodTooLong     = 20,
 }
 
 // ─── Roles ─────────────────────────────────────────────────────────────────
@@ -96,7 +99,9 @@ pub struct Proposal {
     pub required_threshold_bps:  u32,
     pub votes_for:               i128,
     pub votes_against:           i128,
-    /// Total vault LP shares at proposal creation — quorum baseline
+    /// The share total the 30% quorum is taken from: the vault's total when the
+    /// proposal was created. If the total has grown since, each vote raises this
+    /// towards it, by at most the shares that vote carries.
     pub quorum_snapshot:         i128,
     /// Ledger at which voting closes
     pub deadline:                u64,
@@ -113,6 +118,19 @@ pub struct Proposal {
 pub struct VoteRecord {
     pub weight:  i128,
     pub support: bool,
+}
+
+// ─── Locked Shares ───────────────────────────────────────────────────────────
+
+/// LP shares the DAO is holding for one voter. Held in the vault under the
+/// DAO's own address, so they cannot be moved or withdrawn while votes count.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct LockedShares {
+    pub shares:        i128,
+    /// Latest deadline among the proposals these shares voted on. The voter
+    /// can take the shares back once the ledger is past it.
+    pub unlock_ledger: u64,
 }
 
 // ─── Role History ─────────────────────────────────────────────────────────────
@@ -139,6 +157,7 @@ pub enum DataKey {
     ProposalPassed(u64),
     Role(Address),
     RoleHistory(Address),
+    LockedShares(Address),
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -151,10 +170,15 @@ const SUPERMAJORITY_BPS: u32 = 6_000;
 const SIMPLE_MAJORITY_BPS: u32 = 5_001;
 /// Timelock after voting ends: ~48 hours at 20s/ledger
 const TIMELOCK_LEDGERS: u64 = 8_640;
+/// Longest voting period, ~30 days at 5s/ledger. Voting locks shares until the
+/// deadline, so without a limit one proposal could lock them for years.
+const MAX_VOTING_LEDGERS: u64 = 518_400;
 /// Min LP shares to propose without Proposer role
 const MIN_PROPOSAL_SHARES: i128 = 1_000;
 /// Max role history entries per address
 const MAX_ROLE_HISTORY: u32 = 10;
+/// How long a lock record stays live after its shares unlock, ~30 days.
+const LOCK_TTL_MARGIN: u32 = 518_400;
 const PERSISTENT_TTL_THRESHOLD: u32 = 1_728_000;
 const PERSISTENT_TTL_EXTEND: u32    = 3_456_000;
 
@@ -178,6 +202,25 @@ fn get_total_reinsurance_shares(env: &Env, vault_id: &Address) -> i128 {
         &Symbol::new(env, "get_total_reinsurance_shares"),
         ().into_val(env),
     )
+}
+
+fn transfer_shares(env: &Env, vault_id: &Address, from: &Address, to: &Address, amount: i128) {
+    let _: () = env.invoke_contract(
+        vault_id,
+        &Symbol::new(env, "transfer_shares"),
+        (from.clone(), to.clone(), amount).into_val(env),
+    );
+}
+
+fn locked_shares(env: &Env, voter: &Address) -> LockedShares {
+    env.storage().persistent()
+        .get(&DataKey::LockedShares(voter.clone()))
+        .unwrap_or(LockedShares { shares: 0, unlock_ledger: 0 })
+}
+
+/// Shares in the wallet plus shares the DAO is holding for it.
+fn voting_power(env: &Env, vault_id: &Address, voter: &Address) -> i128 {
+    get_lp_shares(env, vault_id, voter).saturating_add(locked_shares(env, voter).shares)
 }
 
 fn threshold_for(action: &ActionType) -> u32 {
@@ -309,6 +352,9 @@ impl TyfiDaoContract {
         if duration_ledgers == 0 {
             return Err(DaoError::ZeroDuration);
         }
+        if duration_ledgers > MAX_VOTING_LEDGERS {
+            return Err(DaoError::VotingPeriodTooLong);
+        }
 
         // Role gate
         let high_risk = matches!(action_type, ActionType::UpdateSolvencyCap | ActionType::RegisterOracle | ActionType::UpdateDisputeWindow);
@@ -321,7 +367,7 @@ impl TyfiDaoContract {
                 || has_role_inner(&env, &creator, &DaoRole::Admin);
             if !has_proposer {
                 let vault_id: Address = env.storage().instance().get(&DataKey::VaultId).ok_or(DaoError::NotInitialized)?;
-                let shares = get_lp_shares(&env, &vault_id, &creator);
+                let shares = voting_power(&env, &vault_id, &creator);
                 if shares < MIN_PROPOSAL_SHARES {
                     return Err(DaoError::InsufficientRole);
                 }
@@ -401,7 +447,16 @@ impl TyfiDaoContract {
         Ok(count)
     }
 
-    /// Cast a vote on an active proposal. Weight = LP shares held.
+    /// Cast a vote on an active proposal.
+    ///
+    /// All LP shares in the voter's wallet move into the DAO's custody and stay
+    /// there until voting ends. Weight = the shares the DAO then holds for the
+    /// voter, never the wallet balance, so a share that has voted cannot move to
+    /// another wallet and vote again.
+    ///
+    /// Shares already locked can vote on other proposals, once each. Shares that
+    /// reach the wallet later are locked by the next vote and count from that
+    /// vote on; earlier votes keep their weight.
     pub fn vote(env: Env, voter: Address, proposal_id: u64, support: bool) -> Result<(), DaoError> {
         voter.require_auth();
 
@@ -420,14 +475,36 @@ impl TyfiDaoContract {
         }
 
         let vault_id: Address = env.storage().instance().get(&DataKey::VaultId).unwrap();
-        let weight: i128 = get_lp_shares(&env, &vault_id, &voter);
+        let in_wallet = get_lp_shares(&env, &vault_id, &voter);
+        let mut lock = locked_shares(&env, &voter);
+        lock.shares = lock.shares.saturating_add(in_wallet);
+        lock.unlock_ledger = lock.unlock_ledger.max(proposal.deadline);
+        let weight = lock.shares;
         if weight <= 0 { return Err(DaoError::NoVotingPower); }
+
+        let lock_key = DataKey::LockedShares(voter.clone());
+        env.storage().persistent().set(&lock_key, &lock);
+        // Pay storage rent only for as long as the lock matters. An entry past
+        // its TTL is archived and can be restored; the shares are never lost.
+        let keep_for = (lock.unlock_ledger - env.ledger().sequence() as u64) as u32 + LOCK_TTL_MARGIN;
+        env.storage().persistent().extend_ttl(&lock_key, keep_for, keep_for);
+        if in_wallet > 0 {
+            transfer_shares(&env, &vault_id, &voter, &env.current_contract_address(), in_wallet);
+        }
 
         if support {
             proposal.votes_for = proposal.votes_for.saturating_add(weight);
         } else {
             proposal.votes_against = proposal.votes_against.saturating_add(weight);
         }
+
+        // Shares deposited after the proposal was created can vote, so they must
+        // also count towards the quorum. A vote adds at most its own weight:
+        // otherwise a deposit that never votes, and leaves again at once, could
+        // raise the quorum out of reach. Withdrawals never lower it.
+        let total_shares = get_total_reinsurance_shares(&env, &vault_id);
+        let raised = proposal.quorum_snapshot.saturating_add(weight).min(total_shares);
+        proposal.quorum_snapshot = proposal.quorum_snapshot.max(raised);
 
         env.storage().persistent().set(&DataKey::Proposal(proposal_id), &proposal);
         bump_persistent(&env, &DataKey::Proposal(proposal_id));
@@ -442,6 +519,27 @@ impl TyfiDaoContract {
         );
         log!(&env, "Vote cast on proposal:", proposal_id, "weight:", weight, "support:", support);
         Ok(())
+    }
+
+    /// Return a voter's locked shares once every proposal they voted on has
+    /// closed. Returns the number of shares sent back.
+    ///
+    /// Only the voter can call it. It depends on nothing but the unlock ledger:
+    /// not on the result, on anyone settling the proposal, or on a veto.
+    pub fn withdraw_locked_shares(env: Env, voter: Address) -> Result<i128, DaoError> {
+        voter.require_auth();
+        let key = DataKey::LockedShares(voter.clone());
+        let lock: LockedShares = env.storage().persistent().get(&key).ok_or(DaoError::NoLockedShares)?;
+        if (env.ledger().sequence() as u64) <= lock.unlock_ledger {
+            return Err(DaoError::SharesStillLocked);
+        }
+
+        env.storage().persistent().remove(&key);
+        let vault_id: Address = env.storage().instance().get(&DataKey::VaultId).ok_or(DaoError::NotInitialized)?;
+        transfer_shares(&env, &vault_id, &env.current_contract_address(), &voter, lock.shares);
+
+        env.events().publish((Symbol::new(&env, "shares_unlocked"), voter), lock.shares);
+        Ok(lock.shares)
     }
 
     /// Settle a proposal after voting deadline. Checks quorum + threshold.
@@ -635,9 +733,15 @@ impl TyfiDaoContract {
         env.storage().instance().get(&DataKey::ProposalCount).unwrap_or(0)
     }
 
+    /// Shares the voter can vote with: in the wallet plus locked in the DAO.
     pub fn get_voting_power(env: Env, voter: Address) -> i128 {
         let vault_id: Address = env.storage().instance().get(&DataKey::VaultId).unwrap();
-        get_lp_shares(&env, &vault_id, &voter)
+        voting_power(&env, &vault_id, &voter)
+    }
+
+    /// The shares the DAO is holding for a voter, and when they unlock.
+    pub fn get_locked_shares(env: Env, voter: Address) -> Option<LockedShares> {
+        env.storage().persistent().get(&DataKey::LockedShares(voter))
     }
 
     pub fn get_vote_record(env: Env, proposal_id: u64, voter: Address) -> Option<VoteRecord> {
@@ -709,6 +813,7 @@ mod test {
         pub fn get_lp_shares(_env: Env, _lp: Address) -> i128 {
             1_000
         }
+        pub fn transfer_shares(_env: Env, _from: Address, _to: Address, _amount: i128) {}
         pub fn update_premium_rate(_env: Env, _region: Symbol, _multiplier: u32) {}
         pub fn dao_update_quorum_threshold(_env: Env, _threshold: u32) {}
         pub fn dao_update_solvency_cap(_env: Env, _cap_bps: u32) {}
@@ -811,6 +916,22 @@ mod test {
         advance_ledger(&env, 100);
         let voter = Address::generate(&env);
         client.vote(&voter, &id, &true); // should panic — past deadline
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Voting period limit: voting locks shares until the deadline
+    // ──────────────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn test_voting_period_is_limited_to_30_days() {
+        let env = Env::default();
+        let (client, admin, _) = setup_dao(&env);
+        let (at, pv, pr, po, poa) = update_rate_args(&env);
+        let create = |ledgers: u64| client.try_create_proposal(&admin, &String::from_str(&env, "t"), &at, &pv, &pr, &po, &poa, &ledgers);
+        for too_long in [MAX_VOTING_LEDGERS + 1, u64::MAX] {
+            assert_eq!(create(too_long), Err(Ok(DaoError::VotingPeriodTooLong)));
+        }
+        assert_eq!(create(MAX_VOTING_LEDGERS), Ok(Ok(1)));
     }
 
     // ──────────────────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ sequenceDiagram
 
     Farmer->>Relayer: WebAuthn-signed auth entry (deposit_reinsurance / subscribe / vote)
     Relayer->>Vault: deposit_reinsurance, subscribe (wallet __check_auth = secp256r1)
-    Relayer->>DAO: vote(proposal, support) — weight = LP shares
+    Relayer->>DAO: vote(proposal, support) — locks LP shares, weight = locked shares
     DAO->>DAO: execute_proposal (quorum 30%, supermajority 60%) → timelock
     DAO->>Vault: finalize_proposal → update_premium_rate (cross-contract, DAO-only)
     Oracle->>Oracle: sign reading (EdDSA-Poseidon), Groth16 prove
@@ -285,25 +285,39 @@ the oracle process.
 ```rust
 // contracts/tyfi_dao/src/lib.rs
 create_proposal(creator, description, action_type, param_value, param_region, param_oracle, param_oracle_active, duration_ledgers) -> u64
-vote(voter, proposal_id, support)                // weight = vault LP shares of `voter`
+vote(voter, proposal_id, support)                // locks all of `voter`'s LP shares; weight = locked shares
+withdraw_locked_shares(voter) -> i128            // after voting ends on everything `voter` voted on
+get_locked_shares(voter) -> Option<LockedShares> // { shares, unlock_ledger }
+get_voting_power(voter) -> i128                  // wallet + locked shares
 execute_proposal(proposal_id) -> ProposalStatus  // after the deadline: quorum + threshold
 finalize_proposal(caller, proposal_id)           // Executor/Admin, after the timelock
 ```
 
 | `action_type` | `param_value` | Who may propose | Threshold | Vault call made by `finalize_proposal` |
 |---|---|---|---|---|
-| `UpdatePremiumRate` | multiplier 1–1000 (+ `param_region`) | Proposer role or ≥ 1,000 LP shares | 60% | `update_premium_rate(region, multiplier)` |
-| `UpdateQuorumThreshold` | 1–100 | Proposer role or LP shares | 60% | `dao_update_quorum_threshold` |
+| `UpdatePremiumRate` | multiplier 1–1000 (+ `param_region`) | Proposer role or ≥ 1,000 raw share units (0.0001 LP share) | 60% | `update_premium_rate(region, multiplier)` |
+| `UpdateQuorumThreshold` | 1–100 | same as above | 60% | `dao_update_quorum_threshold` |
 | `UpdateSolvencyCap` | bps 100–9500 | Admin | 60% | `dao_update_solvency_cap` |
+| `UpdateDisputeWindow` | seconds 60–604800 | Admin | 60% | `dao_update_dispute_window` |
 | `RegisterOracle` | `param_oracle`, `param_oracle_active` | Admin | 50.01% | `dao_set_oracle` |
+
+**Vote locking.** `vote` calls the vault's `transfer_shares(voter → DAO)` for every
+share in the voter's wallet, so the voter's signature covers that nested call. The
+shares can vote on several proposals, once each, and unlock after the latest of
+their deadlines. The voter then calls `withdraw_locked_shares`; nobody else can
+move them, and a veto or a failed vote does not delay it. Shares that arrive later
+are locked by the next vote and do not change earlier votes. A proposal can be
+open for at most 518,400 ledgers (~30 days).
 
 **Solvency cap.** `subscribe` refuses a policy with `CoverageCapExceeded` (#15)
 when the cover of all active policies, the new one included, would be more than
 the cap (default 8000 bps, 80%) of the pool before the sale. Changing the cap
 affects new sales only; policies already sold stay valid.
 
-Quorum is 30% of the vault's total LP shares at proposal creation. The timelock
-is 8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts
+Quorum is 30% of the vault's total LP shares at proposal creation. If the vault
+has grown since, each vote raises that base by at most the shares it carries, and
+never above the vault's current total. The base never goes down. The timelock is
+8,640 ledgers after the deadline (~12 h at 5 s per ledger). The vault accepts
 these `dao_*` calls only from the address stored by `set_dao_address`.
 
 CLI (enum variants are passed by name):

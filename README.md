@@ -404,7 +404,7 @@ The table below is the June internal checklist:
 
 ### 🚀 Phase 3 — Scale *(2027+)*
 - [ ] Expansion to all 18 Philippine regions and neighboring SE Asian countries
-- [x] Climate DAO governance — tokenless community-driven adjustment of premium rates and thresholds via LP snapshot weights
+- [x] Climate DAO governance — tokenless community-driven adjustment of premium rates and thresholds weighted by the LP shares each voter locks while voting
 - [x] Automated NGO Sponsorship matching system based on verifiable RSBSA and carbon credits
 - [ ] Carbon credit integration for climate-resilient farming practices
 
@@ -418,12 +418,12 @@ The full registry, including every retired address, is in [`contracts/DEPLOYMENT
 
 | Contract | Address | WASM hash |
 |---|---|---|
-| **Vault** | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `86963c0e16f723d3f26cadac9938f4418405779f3c1a82b614de0a4e8fd47b9b` |
-| **DAO Governance** | [`CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY`](https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY) | `6bd8d130a727190d75e88dfa4b1def297a3278d898e44f37f141ede5eceba678` |
+| **Vault** | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5` |
+| **DAO Governance** | [`CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ`](https://stellar.expert/explorer/testnet/contract/CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ) | `b19ce9ea8c5f934080bfb25dbc414512537518f98f2e681ff8997232c337a4a2` |
 | **Passkey Wallet Factory** | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa333843373633a1251ff7ce30619bd8a38c61570cc42d38d65faa0811` |
 | **Noir Verifier** | [`CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6`](https://stellar.expert/explorer/testnet/contract/CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6) | `957c56650b155e4aab38e97b16c1f4120c6dbb2754019c8908b0b46796d919b8` |
 
-Last verified on-chain: 2026-12-08. [Open the vault in Stellar Lab](https://lab.stellar.org/r/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR).
+Last verified on-chain: 2026-12-27. [Open the vault in Stellar Lab](https://lab.stellar.org/r/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR).
 
 <img src="public/TESTNET2.png" alt="Testnet Screenshot" width="100%"/>
 

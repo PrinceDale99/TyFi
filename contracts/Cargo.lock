@@ -1745,8 +1745,10 @@ version = "0.1.0"
 dependencies = [
  "derive_arbitrary",
  "ed25519-dalek",
+ "p256",
  "rand",
  "sha2",
+ "smart_wallet",
  "soroban-sdk",
  "tyfi_dao",
 ]
