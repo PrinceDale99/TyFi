@@ -168,6 +168,67 @@ fn a_20_percent_holder_no_longer_reaches_the_30_percent_quorum() {
     assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::Failed);
 }
 
+// ─── Deposits and withdrawals while voting is open ───────────────────────────
+
+/// 300 of 1,000 shares used to be enough, also for someone who only deposited
+/// them after seeing the proposal: 300 of what were by then 1,300.
+#[test]
+fn a_late_deposit_raises_the_quorum_it_has_to_reach() {
+    let f = Fx::new(1_000);
+    let id = f.propose(VOTING);
+    assert_eq!(f.dao.get_vote_summary(&id).2, 300);
+    let late = f.lp(300);
+    f.vote(&late, id, true).unwrap();
+    assert_eq!(f.dao.get_vote_summary(&id), (300, 0, 390));
+    f.advance(VOTING + 1);
+    assert_eq!(f.dao.get_proposal_status(&id), ProposalStatus::Failed);
+    assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::Failed);
+}
+
+#[test]
+fn a_late_deposit_still_passes_with_30_percent_of_the_new_total() {
+    let f = Fx::new(700);
+    let id = f.propose(VOTING);
+    let late = f.lp(300);
+    f.vote(&late, id, true).unwrap();
+    assert_eq!(f.dao.get_vote_summary(&id), (300, 0, 300));
+    f.advance(VOTING + 1);
+    assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::TimelockPending);
+}
+
+#[test]
+fn withdrawals_never_lower_the_quorum() {
+    let f = Fx::new(400);
+    let (voter, second, leaver) = (f.lp(200), f.lp(50), f.lp(350)); // 1,000 in total
+    let id = f.propose(VOTING);
+    f.vault.withdraw_reinsurance(&leaver, &350);
+    f.vote(&voter, id, true).unwrap();
+    assert_eq!(f.dao.get_vote_summary(&id), (200, 0, 300), "30% of 650 would have been 195");
+
+    // Raised by a deposit, then not lowered when that deposit leaves.
+    let visitor = f.lp(1_350); // 2,000 in total
+    f.vote(&second, id, true).unwrap();
+    assert_eq!(f.dao.get_vote_summary(&id).2, 600);
+    f.vault.withdraw_reinsurance(&visitor, &1_350);
+    f.vote(&f.lp(10), id, true).unwrap();
+    assert_eq!(f.dao.get_vote_summary(&id).2, 600);
+    f.advance(VOTING + 1);
+    assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::Failed);
+}
+
+#[test]
+fn votes_without_new_deposits_keep_the_quorum_from_creation() {
+    let f = Fx::new(700);
+    let (a, b) = (f.lp(200), f.lp(100));
+    let id = f.propose(VOTING);
+    for lp in [&a, &b] {
+        f.vote(lp, id, true).unwrap();
+        assert_eq!(f.dao.get_vote_summary(&id).2, 300);
+    }
+    f.advance(VOTING + 1);
+    assert_eq!(f.dao.execute_proposal(&id), ProposalStatus::TimelockPending);
+}
+
 // ─── Several proposals, and shares added later ───────────────────────────────
 
 #[test]
