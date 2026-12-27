@@ -15,12 +15,14 @@ interface GovernancePortalProps {
 
 import {
   NETWORK_CONFIGS, voteOnDaoProposal, createDaoProposal, settleDaoProposal, finalizeDaoProposal, isUserRejection, describeDaoError,
-  DAO_ADMIN_ONLY_ACTIONS, DAO_MIN_PROPOSAL_SHARES,
+  DAO_ADMIN_ONLY_ACTIONS, DAO_MIN_PROPOSAL_SHARES, getVoteLock, withdrawLockedShares,
   type DaoActionType, type DaoProposalStatus, type DaoRole,
 } from '../lib/stellar';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { capturePostHogEvent } from '../lib/posthog';
 import { ModalShell } from './ui/ModalShell';
+import { LockedSharesPanel, VoteLockConfirm } from './VoteLock';
+import { DAO_MAX_VOTING_LEDGERS, formatShares, NO_LOCK, STROOPS_PER_SHARE, type VoteLock } from '../lib/voteLock';
 
 // Newer freighter-api versions return { error } on rejection instead of throwing,
 // so surface it as an error that the analytics pipeline can classify.
@@ -35,7 +37,6 @@ const signWithFreighter = async (xdr: string, networkPassphrase: string): Promis
 
 /** QUORUM_BPS in the DAO contract: 30% of the LP-share snapshot must vote. */
 const DAO_QUORUM_BPS = 3_000;
-const STROOPS_PER_SHARE = 10_000_000;
 
 /**
  * Mirrors get_proposal_status in contracts/tyfi_dao/src/lib.rs, computed locally so the
@@ -80,9 +81,6 @@ const describeAction = (p: Proposal): string => {
   }
 };
 
-const formatShares = (stroops: number) =>
-  (stroops / STROOPS_PER_SHARE).toLocaleString(undefined, { maximumFractionDigits: 2 });
-
 export function GovernancePortal({ walletAddress, network }: GovernancePortalProps) {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -90,6 +88,12 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [votingPower, setVotingPower] = useState('0');
   const [daoRole, setDaoRole] = useState<DaoRole | null>(null);
+  const [currentLedger, setCurrentLedger] = useState(0);
+  /** Shares the DAO holds for this wallet; null when the DAO does not lock shares. */
+  const [voteLock, setVoteLock] = useState<VoteLock | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  /** A vote waiting for the voter to accept the lock. */
+  const [pendingVote, setPendingVote] = useState<{ proposal: Proposal; support: boolean; lock: VoteLock; walletShares: number } | null>(null);
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
   const [proposalForm, setProposalForm] = useState({
     description: '',
@@ -137,18 +141,17 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
     }
   }, [network]);
 
-  /** Returns the voter's LP-share voting power in XLM, or null if it could not be read. */
+  /** Returns the voter's voting power in shares (wallet + locked in the DAO), or null if it could not be read. */
   const loadVotingPower = useCallback(async (): Promise<number | null> => {
     if (!walletAddress || walletAddress.startsWith("DEMO_")) return null;
     try {
       const config = NETWORK_CONFIGS[network];
       const server = new rpc.Server(config.sorobanRpcUrl);
-      const vaultContract = new Contract(config.vaultContractId);
       // Always use the zero account for read-only simulations to avoid op_no_source_account errors
       // if the user's connected wallet is unfunded on testnet.
       const dummyAccount = new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0');
       const tx = new TransactionBuilder(dummyAccount, { fee: "1000000", networkPassphrase: config.passphrase })
-        .addOperation(vaultContract.call('get_lp_shares', nativeToScVal(Address.fromString(walletAddress), { type: 'address' })))
+        .addOperation(new Contract(config.daoContractId).call('get_voting_power', nativeToScVal(Address.fromString(walletAddress), { type: 'address' })))
         .setTimeout(30)
         .build();
 
@@ -162,6 +165,16 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       console.error("Failed to fetch voting power", e);
     }
     return null;
+  }, [network, walletAddress]);
+
+  const loadVoteLock = useCallback(async (): Promise<VoteLock | null> => {
+    if (!walletAddress || walletAddress.startsWith("DEMO_")) {
+      setVoteLock(null);
+      return null;
+    }
+    const lock = await getVoteLock(walletAddress, network);
+    setVoteLock(lock);
+    return lock;
   }, [network, walletAddress]);
 
   const loadProposals = useCallback(async () => {
@@ -222,6 +235,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
           votesAgainst,
           executed: Boolean(p.executed),
           // Convert ledger sequence deadline to an approximate timestamp (~5s per ledger)
+          deadlineLedger: Number(p.deadline),
           deadline: Date.now() + (Number(p.deadline) - currentLedger) * 5000,
           status: proposalStatus(p, currentLedger),
           paramValue: Number(p.param_value ?? 0),
@@ -253,6 +267,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       // Drop results from a request started before the network/wallet changed.
       if (generation !== fetchGenerationRef.current) return;
       setProposals(fetchedProposals.reverse()); // newest first
+      setCurrentLedger(currentLedger);
       setLastSyncedAt(Date.now());
     } catch (e) {
       console.error("Failed to fetch proposals", e);
@@ -286,8 +301,11 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
   }, [network, walletAddress]);
 
   const refreshGovernance = useCallback(async () => {
-    await Promise.all([loadProposals(), loadVotingPower(), loadVotingSupply(), loadRole()]);
-  }, [loadProposals, loadVotingPower, loadVotingSupply, loadRole]);
+    await Promise.all([
+      loadProposals(), loadVotingPower(), loadVotingSupply(), loadRole(),
+      loadVoteLock().catch(e => console.error("Failed to read locked shares", e)),
+    ]);
+  }, [loadProposals, loadVotingPower, loadVotingSupply, loadRole, loadVoteLock]);
 
   useEffect(() => {
     fetchGenerationRef.current += 1;
@@ -340,6 +358,24 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       return;
     }
 
+    // Never lock shares without saying so first.
+    try {
+      const lock = await loadVoteLock();
+      if (proposal && lock && power !== null) {
+        setPendingVote({ proposal, support, lock, walletShares: Math.max(0, Math.round(power * STROOPS_PER_SHARE) - lock.shares) });
+        return;
+      }
+      if (lock) throw new Error('voting power unavailable');
+    } catch (e) {
+      console.error("Failed to read locked shares", e);
+      showToast("Could not check how this vote affects your shares. Please try again.", "error");
+      return;
+    }
+    await submitVote(id, support);
+  };
+
+  const submitVote = async (id: number, support: boolean) => {
+    setPendingVote(null);
     try {
       showToast(`Voting ${support ? 'FOR' : 'AGAINST'} proposal ${id} via Soroban smart contract... Approve it in your wallet or with your passkey.`, "info");
 
@@ -360,6 +396,22 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
         isUserRejection(e) ? "Vote cancelled in wallet." : describeDaoError(e) ?? "Voting failed. Check console for details.",
         "error"
       );
+    }
+  };
+
+  const handleUnlock = async () => {
+    setIsUnlocking(true);
+    try {
+      showToast("Getting your shares back... Approve it in your wallet or with your passkey.", "info");
+      const passphrase = NETWORK_CONFIGS[network].passphrase;
+      await withdrawLockedShares(network, walletAddress, xdr => signWithFreighter(xdr, passphrase));
+      showToast("Your shares are back in your wallet.", "success");
+      refreshGovernance();
+    } catch (e) {
+      console.error("Unlock failed", e);
+      showToast(isUserRejection(e) ? "Cancelled in wallet." : describeDaoError(e) ?? "Could not get your shares back. Please try again.", "error");
+    } finally {
+      setIsUnlocking(false);
     }
   };
 
@@ -440,6 +492,10 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
       showToast("End date must be in the future.", "error");
       return;
     }
+    if (durationLedgers > DAO_MAX_VOTING_LEDGERS) {
+      showToast("Voting can last 30 days at most. Please choose an earlier end date.", "error");
+      return;
+    }
 
     setIsSubmittingProposal(true);
     try {
@@ -517,7 +573,7 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
               <p className="text-sm font-bold text-indigo-300 uppercase tracking-widest mb-1">Your Voting Power</p>
               <div className="text-4xl font-black text-white mb-1">{walletAddress ? votingPower : '0'} <span className="text-lg text-indigo-300">vTYFI</span></div>
               <p className="text-xs text-indigo-200/60">
-                Read dynamically from LP Shares contract{daoRole ? ` · Role: ${daoRole}` : ''}
+                LP shares in your wallet and locked for voting{daoRole ? ` · Role: ${daoRole}` : ''}
               </p>
             </div>
             <button 
@@ -530,6 +586,8 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
           </div>
         </div>
       </div>
+
+      <LockedSharesPanel lock={voteLock ?? NO_LOCK} currentLedger={currentLedger} busy={isUnlocking} onUnlock={handleUnlock} />
 
       <div className="glass-panel border border-white/5 flex flex-col md:flex-row min-h-[600px]">
         <div className="w-full md:w-64 border-r border-white/5 p-6 space-y-6">
@@ -694,6 +752,21 @@ export function GovernancePortal({ walletAddress, network }: GovernancePortalPro
           )}
         </div>
       </div>
+
+      {pendingVote && (
+        <ModalShell onClose={() => setPendingVote(null)} zIndex={200} labelledBy="vote-lock-title">
+          <VoteLockConfirm
+            support={pendingVote.support}
+            proposalId={pendingVote.proposal.id}
+            walletShares={pendingVote.walletShares}
+            lock={pendingVote.lock}
+            deadlineLedger={pendingVote.proposal.deadlineLedger ?? currentLedger}
+            currentLedger={currentLedger}
+            onConfirm={() => submitVote(pendingVote.proposal.id, pendingVote.support)}
+            onCancel={() => setPendingVote(null)}
+          />
+        </ModalShell>
+      )}
 
       {showCreateModal && (
         <ModalShell onClose={() => setShowCreateModal(false)} zIndex={200}>

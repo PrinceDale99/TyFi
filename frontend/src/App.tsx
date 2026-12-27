@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { FarmerDashboard } from './components/FarmerDashboard';
 import { LPDashboard } from './components/LPDashboard';
+import { LockedStakeNote } from './components/VoteLock';
 
 import {
   Shield,
@@ -78,7 +79,7 @@ import { formatXlm, type VaultPayout } from './lib/claimAmount';
 import { getClaimedPayoutStroops } from './lib/zkOracle';
 import { useStormAlert } from './hooks/useStormAlert';
 import { xlmToStroops } from './lib/stroops';
-import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpBalance, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
+import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpPosition, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
 import { useXlmRates } from './hooks/useXlmRates';
@@ -514,6 +515,8 @@ function App() {
   const [contractTvl, setContractTvl] = useState<number>(0);
   const [contractSubsidy, setContractSubsidy] = useState<number>(0);
   const [userLpBalance, setUserLpBalance] = useState<number>(0);
+  /** Stake the DAO holds while the user's votes are open. Not part of userLpBalance: it cannot be withdrawn yet. */
+  const [lockedLpBalance, setLockedLpBalance] = useState<number>(0);
   const [processingPayment, setProcessingPayment] = useState<'web3' | 'fiat' | null>(null);
 
   useEffect(() => {
@@ -526,8 +529,9 @@ function App() {
         setContractSubsidy(subsidy);
 
         if (walletAddress) {
-          const lpBal = await getUserLpBalance(walletAddress, network);
-          setUserLpBalance(lpBal);
+          const position = await getUserLpPosition(walletAddress, network);
+          setUserLpBalance(position.walletXlm);
+          setLockedLpBalance(position.lockedXlm);
         }
       } catch (e) {
         console.error("Failed to fetch contract stats", e);
@@ -2346,6 +2350,7 @@ function App() {
             network={network}
             walletAddress={walletAddress}
             userLpBalance={userLpBalance}
+            lockedLpBalance={lockedLpBalance}
             totalVaultTVL={String(testnetTvl)}
             notificationHistory={notificationHistory}
             onAddLiquidity={handleContributeLiquidity}
@@ -2587,7 +2592,7 @@ function App() {
                           { name: 'Luzon Agriculture Fund', share: '20%', amount: '480,000 XLM' },
                           { name: 'Asian Development Bank', share: '18%', amount: '432,000 XLM' },
                           { name: 'Protocol Reserves', share: '10%', amount: '240,000 XLM' },
-                          ...(userLpBalance > 0 ? [{ name: 'Your Reinsurance Stake', share: `${((userLpBalance / currentTvl) * 100).toFixed(1)}%`, amount: `${userLpBalance.toLocaleString()} XLM` }] : [])
+                          ...(userLpBalance + lockedLpBalance > 0 ? [{ name: 'Your Reinsurance Stake', share: `${(((userLpBalance + lockedLpBalance) / currentTvl) * 100).toFixed(1)}%`, amount: `${(userLpBalance + lockedLpBalance).toLocaleString()} XLM` }] : [])
                         ].map((lp, i) => (
                           <div key={i} className="flex items-center justify-between p-3 border-b border-white/5 last:border-0 hover:bg-white/[0.01] rounded-lg transition-colors">
                             <div className="flex items-center gap-3">
@@ -2614,7 +2619,7 @@ function App() {
                     </div>
                   )}
 
-                  {userLpBalance > 0 && (
+                  {userLpBalance + lockedLpBalance > 0 && (
                      <div className="glass-panel animate-in fade-in slide-in-from-bottom-4 duration-500 delay-75">
                         <h3 className="font-black text-white mb-6 uppercase tracking-wider text-sm">Your Reinsurance Positions</h3>
                         <div className="flex items-center justify-between p-3 border border-emerald-500/20 bg-emerald-500/5 rounded-lg">
@@ -2626,10 +2631,11 @@ function App() {
                              <div className="text-right">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Current Value</div>
                                <div className="text-xs font-bold text-white">{userLpBalance.toLocaleString()} XLM</div>
+                               <LockedStakeNote lockedXlm={lockedLpBalance} />
                              </div>
                              <div className="text-right">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Pool Share</div>
-                               <div className="text-xs font-bold text-white">{currentTvl > 0 ? ((userLpBalance / currentTvl) * 100).toFixed(1) : '100'}%</div>
+                               <div className="text-xs font-bold text-white">{currentTvl > 0 ? (((userLpBalance + lockedLpBalance) / currentTvl) * 100).toFixed(1) : '100'}%</div>
                              </div>
                              <div className="text-right w-20">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Status</div>

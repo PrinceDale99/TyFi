@@ -104,6 +104,8 @@ export interface Proposal {
   votesAgainst: number;
   executed: boolean;
   deadline: number;
+  /** Last ledger on which votes are accepted. */
+  deadlineLedger?: number;
   /** On-chain lifecycle status (mirrors get_proposal_status in the DAO contract). */
   status?: 'Active' | 'Passed' | 'Failed' | 'TimelockPending' | 'Executed' | 'Vetoed';
   paramValue?: number;

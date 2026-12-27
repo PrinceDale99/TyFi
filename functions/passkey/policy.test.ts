@@ -66,6 +66,24 @@ test('accepts an allowlisted invocation authorized by a smart wallet', () => {
   assert.deepEqual(result.signers, [WALLET]);
 });
 
+test('accepts a DAO vote that locks LP shares, and taking them back, with one wallet approval each', () => {
+  const DAO = contract(5);
+  const daoCtx = { ...ctx, allowedContracts: new Set([...ctx.allowedContracts, DAO]) };
+  const auth = (fn: string, sub: xdr.SorobanAuthorizedInvocation[]) => {
+    const entry = addressAuth(WALLET);
+    const root = invocationFor(DAO, fn);
+    root.subInvocations(sub);
+    entry.rootInvocation(root);
+    return entry;
+  };
+  // The vault transfer is nested inside the vote, so the wallet signs once.
+  const vote = validateInvocation(invoke(DAO, 'vote'), [auth('vote', [invocationFor(VAULT, 'transfer_shares')])], daoCtx);
+  assert.deepEqual([vote.functionName, vote.signers], ['vote', [WALLET]]);
+  assert.equal(validateInvocation(invoke(DAO, 'withdraw_locked_shares'), [auth('withdraw_locked_shares', [])], daoCtx).functionName, 'withdraw_locked_shares');
+  // Both fail when the new DAO is missing from PASSKEY_ALLOWED_CONTRACTS.
+  expectCode(() => validateInvocation(invoke(DAO, 'vote'), [auth('vote', [])], ctx), 'CONTRACT_NOT_ALLOWED');
+});
+
 test('rejects contracts that are not allowlisted', () => {
   expectCode(() => validateInvocation(invoke(OTHER), [addressAuth(WALLET)], ctx), 'CONTRACT_NOT_ALLOWED');
 });
