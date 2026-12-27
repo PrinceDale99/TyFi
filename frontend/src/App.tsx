@@ -79,7 +79,7 @@ import { formatXlm, type VaultPayout } from './lib/claimAmount';
 import { getClaimedPayoutStroops } from './lib/zkOracle';
 import { useStormAlert } from './hooks/useStormAlert';
 import { xlmToStroops } from './lib/stroops';
-import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpPosition, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
+import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, getContractCoverage, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpPosition, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
 import { useXlmRates } from './hooks/useXlmRates';
@@ -95,7 +95,7 @@ import { useTranslation } from 'react-i18next';
 const CertificateList = lazy(() => import('./components/CertificateList'));
 const SubsidyMarketplace = lazy(() => import('./components/SubsidyMarketplace'));
 const DocsTab = lazy(() => import('./components/DocsTab'));
-import { useContinuousYield } from './hooks/useContinuousYield';
+import { formatVaultXlm, poolShareText, reserveRatioText } from './lib/vaultNumbers';
 
 const SponsorVerification = lazy(() => import('./components/SponsorVerification'));
 import { registerForSubsidy, getUserProfile, saveUserProfile, logPayout } from './services/firebaseService';
@@ -178,6 +178,9 @@ if (!MAINNET_ENABLED && localStorage.getItem('typhoon_vault_network') === 'mainn
   localStorage.setItem('typhoon_vault_network', 'testnet');
 }
 
+
+/** Older versions saved a sample claim that never happened. Drop it from saved profiles. */
+const withoutSampleClaim = (claims?: Claim[]): Claim[] => (claims ?? []).filter(c => c.id !== 'TX-9021');
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -485,7 +488,6 @@ function App() {
   // Testnet Developer Sandbox States
   const [isSimulatingWeather, setIsSimulatingWeather] = useState(false);
   const [isSandboxToggleEnabled, setIsSandboxToggleEnabled] = useState(false);
-  const [testnetTvl, setTestnetTvl] = useState(1500000);
 
   useEffect(() => {
     if (isWalletConnected && walletAddress) {
@@ -507,12 +509,13 @@ function App() {
   const [paymentIntent, setPaymentIntent] = useState<{
     type: 'lp' | 'subsidy' | 'sponsor';
     amountXlm: number;
-    amountPhp: number;
     stakingMode?: 'deposit' | 'withdraw';
     sponsorRequest?: any;
   } | null>(null);
-  const [contractTvl, setContractTvl] = useState<number>(0);
-  const [contractSubsidy, setContractSubsidy] = useState<number>(0);
+  // Read from the vault. Null until the first read, and when a read fails.
+  const [contractTvl, setContractTvl] = useState<number | null>(null);
+  const [contractSubsidy, setContractSubsidy] = useState<number | null>(null);
+  const [contractCoverage, setContractCoverage] = useState<number | null>(null);
   const [userLpBalance, setUserLpBalance] = useState<number>(0);
   /** Stake the DAO holds while the user's votes are open. Not part of userLpBalance: it cannot be withdrawn yet. */
   const [lockedLpBalance, setLockedLpBalance] = useState<number>(0);
@@ -522,10 +525,12 @@ function App() {
     const fetchStats = async () => {
       
       try {
-        const tvl = await getContractTvl(network);
-        const subsidy = await getContractSubsidy(network);
+        const [tvl, subsidy, coverage] = await Promise.all([
+          getContractTvl(network), getContractSubsidy(network), getContractCoverage(network),
+        ]);
         setContractTvl(tvl);
         setContractSubsidy(subsidy);
+        setContractCoverage(coverage);
 
         if (walletAddress) {
           const position = await getUserLpPosition(walletAddress, network);
@@ -540,18 +545,14 @@ function App() {
     const interval = setInterval(fetchStats, 10000);
     return () => clearInterval(interval);
   }, [network, walletAddress]);
-  const [subsidyBalance, setSubsidyBalance] = useState(750000);
   const isMainnet = network === 'mainnet';
   const isTestnet = network === 'testnet';
-  const { rate: xlmRate, usdRate, formatPhp, formatUsd } = useXlmToPhp();
+  const { rate: xlmRate, formatPhp } = useXlmToPhp();
   const xlmRates = useXlmRates();
   const walletBalance = useWalletBalance(walletAddress, network);
 
   const currentTvl = contractTvl;
   const currentSubsidy = contractSubsidy;
-
-  // Hook for simulating real-time yield compounding (TVL + 8% APY starting 30 days ago)
-  const liveYield = useContinuousYield(currentTvl || 100000, (Date.now() / 1000) - (30 * 24 * 60 * 60), 0.08);
 
   // Open Policy modal state
   const [openPolicy, setOpenPolicy] = useState<'tos' | 'privacy' | 'cookie' | 'agreement' | null>(null);
@@ -563,15 +564,11 @@ function App() {
       const saved = localStorage.getItem(`typhoon_vault_${initialNetwork}_${initialAddress}`);
       if (saved) {
         try {
-          return JSON.parse(saved).claims || (initialNetwork === 'mainnet' || initialNetwork === 'testnet' ? [] : [
-            { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' },
-          ]);
+          return withoutSampleClaim(JSON.parse(saved).claims);
         } catch (e) {}
       }
     }
-    return initialNetwork === 'mainnet' || initialNetwork === 'testnet' ? [] : [
-      { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' },
-    ];
+    return [];
   });
 
   // Persist basic options
@@ -589,11 +586,6 @@ function App() {
     localStorage.setItem('typhoon_vault_network', network);
   }, [network]);
 
-  // Persist sandbox values
-  useEffect(() => {
-    localStorage.setItem('typhoon_vault_testnetTvl', String(testnetTvl));
-    localStorage.setItem('typhoon_vault_subsidyBalance', String(subsidyBalance));
-  }, [testnetTvl, subsidyBalance]);
 
   // Persist connection details globally
   useEffect(() => {
@@ -625,7 +617,7 @@ function App() {
 
   const handleSimulateWeather = (scenario: 'normal' | 'wind_trigger' | 'rain_trigger' | 'double_trigger') => {
     if (!isSandboxToggleEnabled) {
-      setNotifications(prev => [...prev, { id: Date.now().toString(), text: "Sandbox mode is disabled. The Oracle detects no typhoons or hurricanes or any destructive natural disaster.", type: 'warning', timestamp: Date.now() }]);
+      setNotifications(prev => [...prev, { id: Date.now().toString(), text: "Sandbox mode is off. Turn it on to try a simulated storm.", type: 'warning', timestamp: Date.now() }]);
       return;
     }
     setIsSimulatingWeather(true);
@@ -771,8 +763,12 @@ function App() {
       return;
     }
 
-    const amountXlm = fundingCurrency === 'XLM' ? fundingAmount : fundingAmount / xlmRate;
-    const amountPhp = fundingCurrency === 'PHP' ? fundingAmount : fundingAmount * xlmRate;
+    // Without a live price an amount in pesos cannot be turned into XLM.
+    if (fundingCurrency === 'PHP' && xlmRate === null) {
+      addNotification('The peso price is unavailable right now. Please enter the amount in XLM.', 'warning');
+      return;
+    }
+    const amountXlm = fundingCurrency === 'XLM' ? fundingAmount : fundingAmount / (xlmRate as number);
 
     // For withdraw, we don't need a payment modal, just use web3 wallet
     if (type === 'lp' && stakingMode === 'withdraw') {
@@ -798,7 +794,6 @@ function App() {
     setPaymentIntent({
       type,
       amountXlm,
-      amountPhp,
       stakingMode
     });
   };
@@ -951,18 +946,14 @@ function App() {
       if (parsed.hasAgreedToLegal !== undefined && !consentChanged) {
         consent = parsed.hasAgreedToLegal;
       }
-      setClaims(parsed.claims || (net === 'mainnet' ? [] : [
-        { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' }
-      ]));
+      setClaims(withoutSampleClaim(parsed.claims));
       if (parsed.profileForm) {
         setProfileForm(parsed.profileForm);
       }
     } else {
       setFarms([]);
       setIsVerified(false);
-      setClaims(net === 'mainnet' ? [] : [
-        { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' }
-      ]);
+      setClaims([]);
     }
     setUserRole(role);
     setHasAgreedToLegal(consent);
@@ -1204,9 +1195,7 @@ function App() {
       setFarms([]);
       setIsVerified(false);
       setHasAgreedToLegal(false);
-      setClaims(network === 'mainnet' ? [] : [
-        { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' },
-      ]);
+      setClaims([]);
     }
   }, [walletAddress, network, isWalletConnected]);
 
@@ -1396,9 +1385,7 @@ function App() {
     setIsVerified(false);
     setHasAgreedToLegal(false);
     setFarms([]);
-    setClaims(network === 'mainnet' ? [] : [
-      { id: 'TX-9021', date: '2025-11-12', amount: 125000, status: 'Paid', trigger: 'Wind Speed > 120km/h' },
-    ]);
+    setClaims([]);
     addNotification(`Securely disconnected from TyFi (${network.toUpperCase()}).`, 'warning');
   };
 
@@ -1516,7 +1503,7 @@ function App() {
           } : f));
 
           const newClaim: Claim = {
-            id: `TX-${Math.floor(Math.random() * 10000)}`,
+            id: scTxHash,
             date: new Date().toISOString().split('T')[0],
             amount: paid,
             status: 'Paid',
@@ -1533,10 +1520,6 @@ function App() {
             network: isMainnet ? 'mainnet' : 'testnet'
           }).catch(err => console.error("Failed to log payout:", err));
           
-          if (!isMainnet) {
-            setTestnetTvl(prev => Math.max(0, prev - paid));
-            setContractTvl(prev => Math.max(0, prev - paid));
-          }
         } catch (err: any) {
           console.error("Payout trigger error:", err);
           addNotification(`Payout Failed: ${(describeVaultError(err) ?? err.message) || "Could not execute smart contract or fiat bridge."}`, 'warning');
@@ -1562,11 +1545,6 @@ function App() {
 
       setClaims(prev => [newClaim, ...prev]);
       setBurstCount(c => c + 1);
-      
-      if (!isMainnet) {
-        setTestnetTvl(prev => Math.max(0, prev - claimAmount));
-        setContractTvl(prev => Math.max(0, prev - claimAmount));
-      }
       
       addNotification(`[Demo] Insurance payout of ${claimAmount.toLocaleString()} XLM (${Math.round(payoutRatio * 100)}%) processed!`, 'success');
     }
@@ -1595,6 +1573,8 @@ function App() {
           isLoading={false}
           tvl={contractTvl}
           subsidy={contractSubsidy}
+          coverage={contractCoverage}
+          network={network}
         />
         {/* Wallet connection error modal */}
         {walletError && (
@@ -1751,13 +1731,13 @@ function App() {
                 </div>
 
                 <div className="space-y-2">
-                  <h4 className="font-black text-white uppercase text-[11px] tracking-widest">3.2 Local-Only Identity Storage</h4>
-                  <p className="text-xs text-slate-400">Sensitive credentials (RSBSA numbers, phone numbers, and land document filenames) are stored exclusively in your browser's "LocalStorage." Our backend servers never receive, store, or process this data. If you clear your browser cache or change devices without a backup, this information will be permanently lost.</p>
+                  <h4 className="font-black text-white uppercase text-[11px] tracking-widest">3.2 Where Your Details Are Stored</h4>
+                  <p className="text-xs text-slate-400">Your profile, farm details, RSBSA number and phone number are saved in your browser and in our cloud database (Google Firebase), so you can continue on another device. TyFi does not check RSBSA numbers with the Department of Agriculture.</p>
                 </div>
 
                 <div className="space-y-2">
-                  <h4 className="font-black text-white uppercase text-[11px] tracking-widest">3.3 Zero-Cookie Tracking Protocol</h4>
-                  <p className="text-xs text-slate-400">The Platform does not utilize HTTP Cookies, tracking pixels, or third-party behavioral analytics. Your interaction with this interface is strictly private between your browser and the decentralized RPC nodes of the Stellar Network.</p>
+                  <h4 className="font-black text-white uppercase text-[11px] tracking-widest">3.3 Analytics and Cookies</h4>
+                  <p className="text-xs text-slate-400">We use PostHog, a third-party analytics service, to see how the app is used and to find errors. It records the pages you open, the buttons you click, errors, and your public wallet address, and it stores an ID in your browser using cookies and local storage. We do not use advertising trackers.</p>
                 </div>
               </div>
             </section>
@@ -1903,7 +1883,7 @@ function App() {
                 
                 <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-4">Sponsor & Liquidity Provider</h2>
                 <p className="text-slate-400 leading-relaxed mb-8 text-sm md:text-base">
-                  Deploy capital to subsidize insurance premiums for vulnerable farmers or provide liquidity to the core vault. Track the immutable impact of your funds and earn protocol yields.
+                  Deploy capital to subsidize insurance premiums for vulnerable farmers or provide liquidity to the core vault. Premiums add to the pool and claims are paid from it.
                 </p>
                 
                 <div className="pt-8 border-t border-white/10 flex items-center justify-between">
@@ -2350,7 +2330,8 @@ function App() {
             walletAddress={walletAddress}
             userLpBalance={userLpBalance}
             lockedLpBalance={lockedLpBalance}
-            totalVaultTVL={String(testnetTvl)}
+            totalVaultTVL={currentTvl}
+            activeCoverage={contractCoverage}
             notificationHistory={notificationHistory}
             onAddLiquidity={handleContributeLiquidity}
             onWithdrawLiquidity={(amount: string) => { setFundingAmount(Number(amount)); setStakingMode('withdraw'); handleContributeLiquidity('lp'); }}
@@ -2524,12 +2505,10 @@ function App() {
                         <ArrowUpRight size={16} className="text-slate-500 opacity-50" />
                       </div>
                       <div className="text-2xl font-black text-white mb-1 tracking-tight">
-                        {isMainnet 
-                          ? currentTvl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
-                          : liveYield.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-slate-400">XLM</span>
+                        {formatVaultXlm(currentTvl)}
                       </div>
                       <div className="text-[11px] text-slate-400 font-bold block -mt-1 mb-2">
-                        ≈ {formatPhp(currentTvl)}
+                        {currentTvl !== null && `≈ ${formatPhp(currentTvl)}`}
                       </div>
                       <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold">
                         <TrendingUp size={14} />
@@ -2548,13 +2527,13 @@ function App() {
                         <h3 className="font-black text-white text-sm">Subsidy Pool Balance</h3>
                       </div>
                       <div className="text-2xl font-black text-white mb-1">
-                        {currentSubsidy.toLocaleString()} XLM
+                        {formatVaultXlm(currentSubsidy)}
                       </div>
                       <div className="text-[11px] text-slate-400 font-bold block -mt-1 mb-2">
-                        ≈ {formatPhp(currentSubsidy)}
+                        {currentSubsidy !== null && `≈ ${formatPhp(currentSubsidy)}`}
                       </div>
                       <div className="text-slate-500 text-[10px] font-black uppercase tracking-widest">
-                        Government & Donor Subsidy
+                        Donated by sponsors
                       </div>
                     </div>
                     </TiltCard>
@@ -2569,17 +2548,17 @@ function App() {
                         <h3 className="font-black text-white text-sm">Reserve Ratio</h3>
                       </div>
                       <div className="text-2xl font-black text-white mb-2">
-                        {currentTvl > 0 ? `${Math.round((currentTvl / 438000) * 100)}%` : '---%'}
+                        {reserveRatioText(currentTvl, contractCoverage)}
                       </div>
                       <div className="text-slate-500 text-[10px] font-black uppercase tracking-widest">
-                        Over-collateralized protection
+                        Pool ÷ active cover ({formatVaultXlm(contractCoverage)})
                       </div>
                     </div>
                     </TiltCard>
                   </div>
 
                   {/* XLM Market Action & TVL Analytics */}
-                  <VaultAnalytics currentTvl={currentTvl} />
+                  <VaultAnalytics pool={currentTvl} subsidy={currentSubsidy} coverage={contractCoverage} />
 
                   {userLpBalance + lockedLpBalance > 0 && (
                      <div className="glass-panel animate-in fade-in slide-in-from-bottom-4 duration-500 delay-75">
@@ -2597,11 +2576,11 @@ function App() {
                              </div>
                              <div className="text-right">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Pool Share</div>
-                               <div className="text-xs font-bold text-white">{currentTvl > 0 ? (((userLpBalance + lockedLpBalance) / currentTvl) * 100).toFixed(1) : '100'}%</div>
+                               <div className="text-xs font-bold text-white">{poolShareText(userLpBalance + lockedLpBalance, currentTvl)}</div>
                              </div>
                              <div className="text-right w-20">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Status</div>
-                               <div className="text-xs font-bold text-emerald-400">Yield Bearing</div>
+                               <div className="text-xs font-bold text-emerald-400">Active</div>
                              </div>
                            </div>
                         </div>
@@ -2632,7 +2611,7 @@ function App() {
                             <h4 className="font-black text-white text-sm">💰 Reinsurance Pool (LP)</h4>
                           </div>
                           <p className="text-[11px] text-slate-400 leading-relaxed mb-4">
-                            Stake your XLM to back parametric risk limits in exchange for premium payouts, gaining proportional yield and LP shares.
+                            Stake your XLM to back parametric risk limits and receive LP shares. Your shares gain value from premiums and lose value when claims are paid.
                           </p>
                         </div>
                         <div className="space-y-4">
@@ -2679,7 +2658,7 @@ function App() {
                                     {fundingCurrency} ⇄
                                   </button>
                                   <div className="absolute -bottom-5 left-1 text-[9px] text-slate-500 font-bold font-mono">
-                                    {fundingCurrency === 'XLM' ? formatPhp(fundingAmount) : `≈ ${(fundingAmount / xlmRate).toFixed(4)} XLM`}
+                                    {fundingCurrency === 'XLM' ? formatPhp(fundingAmount) : xlmRate === null ? 'Peso price unavailable' : `≈ ${(fundingAmount / xlmRate).toFixed(4)} XLM`}
                                   </div>
                                 </div>
                                 <button
@@ -2704,10 +2683,10 @@ function App() {
                         <div>
                           <div className="flex justify-between items-center mb-2">
                             <h4 className="font-black text-white text-sm">🏛️ Premium Subsidy Pool (Donor)</h4>
-                            <span className="text-[10px] text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded font-bold">50% Subsidy</span>
+                            <span className="text-[10px] text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded font-bold">{isMainnet ? 'Not used on mainnet' : 'Helps pay premiums'}</span>
                           </div>
                           <p className="text-[11px] text-slate-400 leading-relaxed mb-6">
-                            Donate capital to subsidize half the policy premiums for smallholder farmers, protecting agricultural security.
+                            Donate XLM to help farmers pay their premiums. On testnet the pool pays half of a premium while it has enough money.
                           </p>
                         </div>
                         <div className="space-y-3">
@@ -2727,7 +2706,7 @@ function App() {
                                   {fundingCurrency} ⇄
                                 </button>
                                 <div className="absolute -bottom-5 left-1 text-[9px] text-slate-500 font-bold font-mono">
-                                  {fundingCurrency === 'XLM' ? formatPhp(fundingAmount) : `≈ ${(fundingAmount / xlmRate).toFixed(4)} XLM`}
+                                  {fundingCurrency === 'XLM' ? formatPhp(fundingAmount) : xlmRate === null ? 'Peso price unavailable' : `≈ ${(fundingAmount / xlmRate).toFixed(4)} XLM`}
                                 </div>
                               </div>
                               <button
@@ -2756,7 +2735,6 @@ function App() {
                       setPaymentIntent({
                         type: 'sponsor',
                         amountXlm: req.premiumNeeded,
-                        amountPhp: req.premiumNeeded * xlmRate,
                         sponsorRequest: req
                       });
                     }}
@@ -2874,7 +2852,7 @@ function App() {
                   <p>The Platform offers two operational states: Testnet Sandbox and Mainnet. Testnet Sandbox operations represent pure parametric simulations utilizing test assets and dummy signatures. Mainnet transactions constitute legally binding, smart-contract-governed parametric insurance pooling anchored directly to the Stellar Public Ledger.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">2. Decentralized Smart Contract Underwriting</h4>
-                  <p>By registering, you acknowledge that insurance underwriting, premium distribution, claims verification, and capital disbursals are executed autonomously by decentralized Web3 smart contracts compiled in Rust and running on Soroban. The Protocol holds zero administrative backdoors; hence, premium transfers are non-refundable once committed to the liquidity pools.</p>
+                  <p>By registering, you acknowledge that insurance underwriting, premium distribution, claims verification, and capital disbursals are executed autonomously by decentralized Web3 smart contracts compiled in Rust and running on Soroban. An admin key can upgrade the contracts and change their settings, and guardians can cancel a payout while it is on hold. Premium transfers are non-refundable once committed to the liquidity pools.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">3. Oracle Consensus and Mathematical Rigor</h4>
                   <p>Payout metrics are strictly derived from independent oracle aggregates (including Open-Meteo, GDACS, and weather satellite feeds). By utilizing this system, you agree to accept oracle-relayed measurements as absolute mathematical truth. No physical damage assessments, adjustments, or manual appeals will be accommodated.</p>
@@ -2883,28 +2861,28 @@ function App() {
 
               {openPolicy === 'privacy' && (
                 <>
-                  <p>The TyFi is built with absolute transparency and data minimization. We prioritize local storage and public cryptographic standards.</p>
+                  <p>The TyFi is built with absolute transparency and data minimization. This page says what we store and where.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">1. Geospatial and Farm Coordinate Polygons</h4>
                   <p>To register your farm for parametric tracking, you must supply exact GPS coordinates (Latitude and Longitude). This geospatial data is published on-chain to the public Stellar ledger to facilitate coordinate-matching triggers by decentralized oracles. By using this service, you consent to the public, immutable broadcast of your farm's coordinate bounds.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">2. Personal Information and Government IDs</h4>
-                  <p>The Platform integrates with the Philippine Registry System for Basic Sectors in Agriculture (RSBSA). Your RSBSA enrollment details and phone number are processed strictly client-side to verify agricultural standing. They are cached locally in your browser's encrypted state storage to enable resilient session restoring. We do not maintain any centralized web server database storing your identity credentials.</p>
+                  <p>Your profile, farm details, RSBSA number and phone number are saved in your browser and in our cloud database (Google Firebase), so you can continue on another device. TyFi does not check RSBSA numbers with the Department of Agriculture.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">3. Push Warning Dispatches</h4>
-                  <p>If you consent to receive push notifications for active typhoons, your browser endpoint token is securely queued with our FCM warning dispatcher. This dispatch utilizes no tracking scripts and serves purely for emergency proximity alerts.</p>
+                  <p>If you consent to receive push notifications for active typhoons, your browser endpoint token is stored in our database and used with Firebase Cloud Messaging to send you storm alerts.</p>
                 </>
               )}
 
               {openPolicy === 'cookie' && (
                 <>
-                  <p>The TyFi operates as a sovereign, client-side Web3 portal. We implement a strict zero-cookie tracking policy.</p>
+                  <p>This page explains what TyFi stores in your browser and what it measures.</p>
                   
-                  <h4 className="font-bold text-white uppercase text-xs tracking-wider">1. Zero Web Trackers or Third-Party Cookies</h4>
-                  <p>We do not use any marketing cookies, tracking pixels, or third-party web analytics (such as Google Analytics or Facebook Pixels). Your movements through our dashboard are never recorded, aggregated, or shared with corporate advertising entities.</p>
+                  <h4 className="font-bold text-white uppercase text-xs tracking-wider">1. Analytics and Cookies</h4>
+                  <p>We use PostHog, a third-party analytics service, to see how the app is used and to find errors. It records the pages you open, the buttons you click, errors, and your public wallet address, and it stores an ID in your browser using cookies and local storage. We do not use advertising trackers.</p>
                   
-                  <h4 className="font-bold text-white uppercase text-xs tracking-wider">2. Resilient Browser Local Storage</h4>
-                  <p>To provide a highly resilient session experience and protect active workspaces from accidental page refreshes, we utilize standard HTML5 Local Storage (<code>localStorage</code>). This stores local session indicators including your active tab selection, network choice, wallet connection state, public wallet address, verified farm details, and historical claim logs. This information never leaves your browser sandbox.</p>
+                  <h4 className="font-bold text-white uppercase text-xs tracking-wider">2. Browser Local Storage</h4>
+                  <p>To provide a highly resilient session experience and protect active workspaces from accidental page refreshes, we utilize standard HTML5 Local Storage (<code>localStorage</code>). This stores local session indicators including your active tab selection, network choice, wallet connection state, public wallet address, verified farm details, and historical claim logs. Your profile, farms and claims are also saved in our cloud database.</p>
                 </>
               )}
 
@@ -2915,7 +2893,7 @@ function App() {
                   </p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">1. The Parametric Underwriting Mechanics</h4>
-                  <p>Unlike traditional indemnity crop insurance which requires lengthy physical farm audits to determine crop damage, this protocol utilizes <strong>Parametric triggers</strong>. Payouts are made instantly and automatically based on objective, immutable meteorological measurements recorded by the consensus oracle system.</p>
+                  <p>Unlike traditional indemnity crop insurance which requires lengthy physical farm audits to determine crop damage, this protocol utilizes <strong>Parametric triggers</strong>. Payouts are based on objective, immutable meteorological measurements recorded by the consensus oracle system.</p>
                   
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">2. Precise Meteorological Trigger Thresholds</h4>
                   <p>The program enforces strict, mathematically absolute triggers to determine eligibility for liquidity disbursals:</p>
@@ -2938,10 +2916,10 @@ function App() {
                   </div>
 
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">3. Oracle Consensus Verification</h4>
-                  <p>Measurements are validated through decentralized consensus across three distinct data feeds: Open-Meteo API (historical re-analysis grid), GDACS (Global Disaster Alert and Coordination System) active storm track bounds, and satellite microwave precipitation radiometry. The smart contract acts immediately upon consensus, depositing native <strong>XLM</strong> directly to the registered wallet.</p>
+                  <p>Measurements are validated through decentralized consensus across three distinct data feeds: Open-Meteo API (historical re-analysis grid), GDACS (Global Disaster Alert and Coordination System) active storm track bounds, and satellite microwave precipitation radiometry. After consensus the payout waits for a hold period. The farmer can then claim it in <strong>XLM</strong> to the registered wallet.</p>
 
                   <h4 className="font-bold text-white uppercase text-xs tracking-wider">4. Premium and Capital Structure</h4>
-                  <p>Premiums are split equally under a 50/50 model: 50% paid by the Farmer's direct deposit, and 50% subsidized by the Government/Donor subsidy pool. Disbursals are backed by over-collateralized Liquidity Provider pools, ensuring a vault reserve ratio of at least 300% is maintained at all times.</p>
+                  <p>The farmer pays the premium. On testnet, the donor subsidy pool pays half of it while the pool has enough money; otherwise the farmer pays all of it. There is no subsidy on Mainnet. Claims are paid from the Liquidity Provider pool. No fixed reserve ratio is promised: the Vault page shows the current one.</p>
                 </>
               )}
             </div>
@@ -3015,7 +2993,7 @@ function App() {
               <span className="text-sm font-bold text-slate-400">Total Amount:</span>
               <div className="text-right">
                 <div className="text-lg font-black text-white font-mono">{paymentIntent.amountXlm.toLocaleString(undefined, { maximumFractionDigits: 4 })} XLM</div>
-                <div className="text-xs font-bold text-emerald-400 font-mono">≈ ₱{(paymentIntent.amountXlm * xlmRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <div className="text-xs font-bold text-emerald-400 font-mono">≈ {formatPhp(paymentIntent.amountXlm)}</div>
               </div>
             </div>
 

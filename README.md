@@ -217,7 +217,7 @@ The Noir version, its on-chain verifier and how the two compare: [`circuits/weat
 <summary><strong>🚀 Core Protocol</strong></summary>
 
 - **Layer 1 Parameterized Payouts** — Automated payouts via DAO-configurable `PayoutBand` array. No hardcoded logic — entirely dynamic and governed via Multi-Sig.
-- **LP Reinsurance Pool** — Yield-bearing liquidity pool (8.4% APY) — DeFi users back agricultural risk, farmer premiums flow as yield.
+- **LP Reinsurance Pool** — Liquidity providers back agricultural risk. Farmer premiums go into the pool and claims are paid from it, so shares can gain or lose value. No fixed yield is promised.
 - **Fee Sponsorship & Gasless Tx** — Stellar Fee Bump transactions fully subsidize network fees for farmers. No gas needed.
 - **Multi-signature Logic** — Enterprise-grade multi-party approval for DAO treasury and emergency liquidity events.
 - **Account Abstraction** — Smart wallet infrastructure with custom auth logic for non-crypto-native farmers.
@@ -392,7 +392,7 @@ The table below is the June internal checklist:
 - [x] Core Soroban contract with sliding-scale parametric payouts
 - [x] Multi-oracle quorum consensus mechanism
 - [x] RSBSA + Land Title / Deed of Sale verification gate
-- [x] LP reinsurance staking portal with yield projections
+- [x] LP reinsurance staking portal
 - [x] Live typhoon tracking map and parametric weather analytics
 - [x] FCM push notification infrastructure
 
@@ -527,7 +527,7 @@ We actively collect feedback via Google Form from farmers and LPs to prioritize 
 | User | Profile |
 |---|---|
 | 🌾 **Filipino Smallholder Farmers** | RSBSA-registered rice, corn, and sugarcane farmers earning ₱150–250/day in typhoon-prone provinces |
-| 💰 **DeFi Liquidity Providers** | Global yield seekers wanting real-world asset (RWA) exposure with 8.4% APY |
+| 💰 **DeFi Liquidity Providers** | People who want real-world asset (RWA) exposure and accept that claims are paid from the pool |
 | 🏛️ **Donors & NGOs** | Climate-focused organizations (USAID, WFP) seeking transparent premium subsidy mechanisms |
 
 ---
@@ -594,7 +594,7 @@ The Philippines experiences **20 typhoons per year** causing billions in agricul
 
 1. **Fully Decentralized ZK Parametric Engine** — RISC Zero (zkVM) + Soroban native BN254 functions prove weather oracle data without exposing API keys
 2. **Zero-Claim Auto-Disbursal** — Smart contract acts as ultimate claims adjuster, executing payouts instantly on un-tamperable `ParametricBands`
-3. **Yield-Bearing Disaster Relief (DeFi LP)** — Donor liquidity generates 8.4% APY on Stellar while waiting to cover a disaster event
+3. **Shared Reinsurance Pool (DeFi LP)** — Liquidity providers hold vault shares that gain value from premiums and lose value when claims are paid
 4. **AI-Driven Actuarial Assessment** — Gemini 2.5 Pro dynamically evaluates localized weather risks and underwrites policies instantly
 5. **On-Chain DAO Governance** — Disaster payout thresholds governed transparently, LPs hold proportional voting power
 6. **Multi-Oracle Consensus** — Aggregates PAGASA + NASA EONET to prevent single points of failure in weather reporting

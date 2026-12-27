@@ -366,7 +366,8 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
           <h4 className="text-sm font-black text-white uppercase italic tracking-wider">Direct Global Solidarity</h4>
           <p className="text-xs text-slate-400 leading-relaxed">
             Sponsorships are trustless. Your XLM goes directly to the <strong>TyFi Soroban Vault</strong> to activate the farmer's parametric policy.
-            If a typhoon hits, the smart contract pays out <strong>directly to the farmer's wallet</strong>, not a middleman.            Verification is backed by Philippine Department of Agriculture (RSBSA) credentials.
+            If a typhoon hits, the smart contract pays out <strong>directly to the farmer's wallet</strong>, not a middleman.
+            Farmers enter their own RSBSA number. TyFi does not check it with the Department of Agriculture.
           </p>
         </div>
       </div>

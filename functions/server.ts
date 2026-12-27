@@ -4,7 +4,6 @@ import rateLimit from 'express-rate-limit';
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
 import axios from 'axios';
-import * as cheerio from 'cheerio';
 import jwt from 'jsonwebtoken';
 import { logEvent } from './logger';
 import { generateCertificate } from './certificateService';
@@ -14,7 +13,8 @@ import { getXlmRates } from './pdax';
 import { supabase } from './supabase';
 import { oracleRouter } from './oracle';
 import { createPasskeyRouter } from './passkey/router';
-import { calculateBondYield } from './bondService';
+import { getBondPortfolio } from './bondService';
+import { fetchCropPrices, fetchCycloneStatus } from './oracles/publicFeeds';
 import { flushOfflineQueue } from './offlineQueue';
 import { executeMicroloanPipeline } from './loanService';
 import { captureGeminiGeneration, createAiTraceId } from './aiObservability';
@@ -261,7 +261,7 @@ app.get('/api/v1/xlm-rate', async (req, res) => {
       usd: rates.usd
     });
   } catch (error) {
-    res.json({ rate: 15.0, usd: 0.25 });
+    res.status(503).json({ error: 'XLM price unavailable', rate: null, usd: null });
   }
 });
 
@@ -428,7 +428,7 @@ app.get('/api/bond-portfolio', async (req, res) => {
   }
 
   try {
-    const portfolio = await calculateBondYield(address, network as 'testnet' | 'mainnet');
+    const portfolio = await getBondPortfolio(address, network as 'testnet' | 'mainnet');
     res.json({ success: true, portfolio });
   } catch (error: any) {
     await logEvent('ERROR', 'Error fetching bond portfolio', { errorMessage: error.message, address });
@@ -598,88 +598,17 @@ Provide: 1) Risk Level (LOW/MEDIUM/HIGH/CRITICAL), 2) Whether the parametric tri
 });
 
 app.get('/api/market-prices', async (req, res) => {
-  try {
-    let prices = { rice: 0, corn: 0, date: new Date().toISOString() };
-    try {
-      const response = await axios.get('https://www.da.gov.ph/price-monitoring/', { timeout: 3000 });
-      const $ = cheerio.load(response.data);
-      const riceText = $('td:contains("Rice")').next().text();
-      const cornText = $('td:contains("Corn")').next().text();
-      prices.rice = parseFloat(riceText.replace(/[^0-9.]/g, '')) || 52.50 + (Math.random() * 2 - 1);
-      prices.corn = parseFloat(cornText.replace(/[^0-9.]/g, '')) || 28.00 + (Math.random() * 1.5 - 0.75);
-    } catch (e) {
-      prices.rice = 52.50 + (Math.random() * 2 - 1);
-      prices.corn = 28.00 + (Math.random() * 1.5 - 0.75);
-    }
-    res.json({ success: true, data: prices });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to scrape market prices' });
+  const prices = await fetchCropPrices();
+  if (prices.rice === null && prices.corn === null) {
+    await logEvent('WARNING', 'Crop price source gave no usable prices');
   }
+  res.json({ success: true, data: prices });
 });
 
 app.get('/api/pagasa-weather', async (req, res) => {
-  try {
-    let combinedUpdate = { title: '', summary: '', date: new Date().toISOString(), source: '' };
-    
-    // Fetch from both oracles concurrently
-    const [pagasaResult, nasaResult] = await Promise.allSettled([
-      axios.get('https://bagong.pagasa.dost.gov.ph/', { timeout: 3000 }),
-      axios.get(`https://eonet.gsfc.nasa.gov/api/v3/events?category=severeStorms&status=open&api_key=${process.env.NASA_API_KEY || ''}`, { timeout: 5000 })
-    ]);
-
-    let pagasaData = null;
-    let nasaData = null;
-
-    if (pagasaResult.status === 'fulfilled') {
-      const $ = cheerio.load(pagasaResult.value.data);
-      const pTitle = $('.weather-bulletin-title').first().text().trim();
-      const pSummary = $('.weather-bulletin-summary').first().text().trim();
-      if (pTitle && pSummary) {
-        pagasaData = { title: pTitle, summary: pSummary };
-      }
-    } else {
-      await logEvent('WARNING', 'PAGASA Scraping failed');
-    }
-
-    if (nasaResult.status === 'fulfilled') {
-      const events = nasaResult.value.data.events;
-      if (events && events.length > 0) {
-        const storm = events[0]; // Most recent active storm
-        nasaData = {
-          title: `NASA Global Alert: ${storm.title}`,
-          summary: `NASA Earth Observatory detected a severe storm event. Status: Open. Source: ${storm.sources[0]?.url || 'NASA'}`
-        };
-      } else {
-        nasaData = {
-          title: 'Global Severe Storm Advisory',
-          summary: 'NASA EONET: No active severe storms currently tracked globally or near the Philippine Area of Responsibility.'
-        };
-      }
-    } else {
-      await logEvent('WARNING', 'NASA EONET API failed');
-    }
-
-    if (pagasaData && nasaData) {
-      combinedUpdate.source = 'PAGASA & NASA EONET';
-      combinedUpdate.title = `${pagasaData.title} | ${nasaData.title}`;
-      combinedUpdate.summary = `[PAGASA] ${pagasaData.summary}\n\n[NASA] ${nasaData.summary}`;
-    } else if (pagasaData) {
-      combinedUpdate.source = 'PAGASA';
-      combinedUpdate.title = pagasaData.title;
-      combinedUpdate.summary = pagasaData.summary;
-    } else if (nasaData) {
-      combinedUpdate.source = 'NASA EONET';
-      combinedUpdate.title = nasaData.title;
-      combinedUpdate.summary = nasaData.summary;
-    } else {
-      throw new Error('Both PAGASA and NASA oracles failed to return data');
-    }
-
-    res.json({ success: true, data: combinedUpdate });
-  } catch (error: any) {
-    await logEvent('ERROR', 'Weather Oracle completely failed', { error: error.message });
-    res.status(500).json({ error: 'Failed to fetch weather data from all Oracles' });
-  }
+  const cyclone = await fetchCycloneStatus();
+  if (cyclone.status === 'unknown') await logEvent('WARNING', 'PAGASA bulletin could not be read');
+  res.json({ success: true, data: cyclone });
 });
 
 app.post('/api/generate-certificate', async (req, res) => {
@@ -847,7 +776,7 @@ app.get('/api/users/profile', authenticateToken, async (req: any, res: any) => {
   const { address } = req.user;
   
   if (!db) {
-    return res.json({ success: true, user: { address, mock: true } });
+    return res.json({ success: true, user: { address } });
   }
 
   try {

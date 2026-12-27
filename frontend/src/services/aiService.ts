@@ -70,7 +70,7 @@ ${weather.activeStorm ? `
 Active Tropical Cyclone: ${weather.activeStorm.name}
 Storm Center: Latitude ${weather.activeStorm.lat}, Longitude ${weather.activeStorm.lon}
 Storm Severity: ${weather.activeStorm.severity}
-` : 'No active cyclone recorded in the general region currently. Estimate local storm cell / heavy convective activity based on live weather metrics.'}
+` : 'No storm track data is available. Do not say that there is no storm. Estimate local storm cell / heavy convective activity based on live weather metrics.'}
 
 --- ASSESSMENT GOALS ---
 1. "willHit" should be true if:

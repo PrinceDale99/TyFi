@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
-import { Shield, Wind, Zap, Activity, ArrowRight, ShieldCheck, Globe, Coins, ShieldAlert, Check, Network, Database, Server, Smartphone, Lock, MapPin, Satellite, Banknote, TerminalSquare, Calculator, Vote, ArrowUpRight, Github, FileText, Video } from 'lucide-react';
+import { Shield, Wind, Activity, ArrowRight, ShieldCheck, Coins, ShieldAlert, Check, Network, Database, Server, Smartphone, Lock, MapPin, Satellite, Banknote, Calculator, Vote, ArrowUpRight, Github, FileText, Video } from 'lucide-react';
 import { motion, useMotionTemplate, useMotionValue, useScroll, useTransform } from 'framer-motion';
 import MagneticButton from './MagneticButton';
 import SpotlightCard from './SpotlightCard';
@@ -16,15 +16,21 @@ const HeroGlow = () => (
   </div>
 );
 import { analytics } from '../lib/analytics';
+import { fetchRecentProposals, type ProposalSummary } from '../lib/daoProposals';
+import { formatVaultXlm, poolShareText } from '../lib/vaultNumbers';
+import { RecentProposals } from './RecentProposals';
 
 interface LandingPageProps {
   onConnect: () => void;
   isLoading: boolean;
-  tvl: number;
-  subsidy: number;
+  /** Amounts read from the vault, in XLM. Null when they could not be read. */
+  tvl: number | null;
+  subsidy: number | null;
+  coverage: number | null;
+  network: 'testnet' | 'mainnet';
 }
 
-const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, subsidy }) => {
+const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, subsidy, coverage, network }) => {
   const [showGlobe] = useState(canRunWebGLHero);
   const [lite] = useState(isLiteMode);
   const mouseX = useMotionValue(0);
@@ -36,26 +42,22 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
     mouseY.set(clientY - top);
   }
 
-  const oracleLogs = [
-    "[OPEN-METEO] SCAN: Region 3 (Central Luzon) - Sustained Winds: 45km/h - Status: NOMINAL",
-    "[GDACS] UPDATE: TS Carina approaching PAR - Sustained Winds: 85km/h - Threshold: NOT MET",
-    "[TYFI-ORACLE] PING: Validating Node Consensus on 14.599, 120.984 - Status: VERIFIED",
-    "[OPEN-METEO] ALERT: Sustained Winds: 110km/h - Threshold: WARNING",
-    "[TYFI-ORACLE] SYNC: 12,450 active policies indexed and collateralized 1:1."
-  ];
-  const [logIndex, setLogIndex] = useState(0);
   const [sponsorAmount, setSponsorAmount] = useState(5000);
+  /** 'loading', the newest proposals on the DAO contract, or null when they could not be read. */
+  const [proposals, setProposals] = useState<ProposalSummary[] | 'loading' | null>('loading');
 
   useEffect(() => {
     analytics.trackLandingPageViewed();
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setLogIndex((prev) => (prev + 1) % oracleLogs.length);
-    }, 3500);
-    return () => clearInterval(interval);
-  }, []);
+    let current = true;
+    setProposals('loading');
+    fetchRecentProposals(network)
+      .then(list => { if (current) setProposals(list); })
+      .catch(() => { if (current) setProposals(null); });
+    return () => { current = false; };
+  }, [network]);
 
   const { scrollYProgress } = useScroll();
   const yBg = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
@@ -87,15 +89,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
       className="min-h-screen bg-[#020617] text-slate-200 overflow-x-hidden font-sans selection:bg-sky-500/30 relative"
       onMouseMove={handleMouseMove}
     >
-      {/* Floating Data Streams Background */}
-      <motion.div style={{ y: yBg }} className="absolute inset-0 z-0 pointer-events-none opacity-20 hidden md:block">
-        <div className="absolute top-20 left-[10%] text-emerald-500 font-mono text-xs opacity-50 blur-[1px]">0x7F2...9A1</div>
-        <div className="absolute top-64 right-[15%] text-sky-500 font-mono text-xs opacity-40 blur-[2px]">VALIDATING...</div>
-        <div className="absolute top-[40%] left-[20%] text-purple-500 font-mono text-xs opacity-30 blur-[1px]">SYNC: 14.599, 120.984</div>
-        <div className="absolute top-[60%] right-[10%] text-amber-500 font-mono text-xs opacity-20 blur-[3px]">BLOCK: 492001</div>
-        <div className="absolute top-[80%] left-[5%] text-emerald-500 font-mono text-xs opacity-40 blur-[1px]">EXECUTE_PAYOUT()</div>
-      </motion.div>
-
       {/* Interactive Global Background Glow */}
       <motion.div
         className="pointer-events-none absolute -inset-px rounded-xl opacity-30 transition duration-300 z-0"
@@ -165,21 +158,21 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
         >
           <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 mb-8 backdrop-blur-sm shadow-[0_0_20px_rgba(255,255,255,0.05)] hover:shadow-[0_0_30px_rgba(255,255,255,0.1)] transition-all cursor-default">
             <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="text-sm font-medium text-slate-300">Testnet Live: v2.0 Protocol</span>
+            <span className="text-sm font-medium text-slate-300">{network === 'mainnet' ? 'Running on Stellar mainnet' : 'Running on Stellar testnet'}</span>
           </motion.div>
           
           <div className="overflow-hidden">
             <motion.h1 variants={maskReveal} className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter text-white mb-8 display-font leading-tight">
-              Guaranteed Crop Protection.<br/>
+              Typhoon Cover for Crops.<br/>
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500 drop-shadow-[0_0_30px_rgba(16,185,129,0.3)]">
-                Instant Payouts.
+                Paid by Wind Speed.
               </span>
             </motion.h1>
           </div>
           
           <div className="overflow-hidden mb-10 px-2">
             <motion.p variants={maskReveal} className="max-w-2xl mx-auto text-lg md:text-xl text-slate-400 leading-relaxed">
-              The first autonomous micro-insurance protocol protecting farmers against climate disasters. No middlemen. No claims process. Just instant support when the storm hits.
+              Crop insurance for farmers, built on Stellar. When the recorded wind reaches a payout level, the farmer can claim without a damage inspection.
             </motion.p>
           </div>
           
@@ -200,32 +193,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
             </a>
           </motion.div>
           
-          {/* Live Oracle Feed Ticker */}
-          <motion.div variants={fadeUp} className="mt-16 max-w-3xl mx-auto hidden md:block">
-            <div className="glass-panel p-4 rounded-xl border border-white/10 bg-black/40 backdrop-blur-md flex items-center gap-4 text-left shadow-[0_0_20px_rgba(0,0,0,0.5)]">
-              <div className="shrink-0">
-                <div className="w-10 h-10 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center">
-                  <TerminalSquare className="w-5 h-5 text-emerald-400" />
-                </div>
-              </div>
-              <div className="flex-grow overflow-hidden relative h-6">
-                <motion.p
-                  key={logIndex}
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -20, opacity: 0 }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
-                  className="text-emerald-400 font-mono text-sm absolute inset-0 whitespace-nowrap truncate"
-                >
-                  <span className="animate-pulse mr-2">_</span>{oracleLogs[logIndex]}
-                </motion.p>
-              </div>
-              <div className="shrink-0 flex items-center gap-2 text-xs font-mono text-slate-500">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                LIVE SYNC
-              </div>
-            </div>
-          </motion.div>
         </motion.div>
       </motion.div>
 
@@ -240,7 +207,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
             className="text-center mb-20 overflow-hidden"
           >
             <motion.h2 variants={maskReveal} className="text-4xl md:text-5xl font-bold text-white mb-6 display-font tracking-tight">How Parametric Insurance Works</motion.h2>
-            <motion.p variants={maskReveal} className="text-slate-400 text-xl max-w-2xl mx-auto">A completely autonomous, trustless system. No claims adjusters, no paperwork, no waiting.</motion.p>
+            <motion.p variants={maskReveal} className="text-slate-400 text-xl max-w-2xl mx-auto">The payout depends on the recorded wind, not on a damage inspection.</motion.p>
           </motion.div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 relative">
@@ -254,8 +221,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <div className="w-14 h-14 rounded-xl bg-sky-900 border border-sky-500 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(56,189,248,0.4)]">
                     <MapPin className="w-7 h-7 text-sky-400" />
                   </div>
-                  <h3 className="text-3xl font-bold text-white mb-4">Step 1: Stake & Subsidize</h3>
-                  <p className="text-slate-400 text-lg leading-relaxed">LPs provide capital to the vault, generating yield. Farmers register their exact geographic coordinates on-chain, subsidizing their premiums through the protocol.</p>
+                  <h3 className="text-3xl font-bold text-white mb-4">Step 1: Fund and Register</h3>
+                  <p className="text-slate-400 text-lg leading-relaxed">Liquidity providers put XLM into the pool that pays claims. Farmers register their farm location and pay a premium.</p>
                 </SpotlightCard>
               </motion.div>
 
@@ -266,8 +233,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <div className="w-14 h-14 rounded-xl bg-purple-900 border border-purple-500 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(168,85,247,0.4)]">
                     <Satellite className="w-7 h-7 text-purple-400" />
                   </div>
-                  <h3 className="text-3xl font-bold text-white mb-4">Step 2: Oracle Monitoring</h3>
-                  <p className="text-slate-400 text-lg leading-relaxed">Space-grade satellites and decentralized nodes (Open-Meteo, GDACS) constantly scan the registered coordinates. The data is immutable and verifiable.</p>
+                  <h3 className="text-3xl font-bold text-white mb-4">Step 2: Weather Reports</h3>
+                  <p className="text-slate-400 text-lg leading-relaxed">The backend reads weather from sources such as PAGASA, Open-Meteo and GDACS. Registered oracles send wind readings to the vault, where anyone can see them.</p>
                 </SpotlightCard>
               </motion.div>
 
@@ -278,8 +245,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <div className="w-14 h-14 rounded-xl bg-emerald-900 border border-emerald-500 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(16,185,129,0.4)]">
                     <Banknote className="w-7 h-7 text-emerald-400" />
                   </div>
-                  <h3 className="text-3xl font-bold text-white mb-4">Step 3: Autonomous Payout</h3>
-                  <p className="text-slate-400 text-lg leading-relaxed">When wind speeds exceed Cat 3 thresholds, the smart contract executes instantly. Funds are routed directly to the farmer's mobile wallet via SMS rails.</p>
+                  <h3 className="text-3xl font-bold text-white mb-4">Step 3: Payout</h3>
+                  <p className="text-slate-400 text-lg leading-relaxed">When the wind reaches a payout level, the payout is approved and waits for a hold period. After that the farmer claims it to their own wallet.</p>
                 </SpotlightCard>
               </motion.div>
 
@@ -331,8 +298,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10"
         >
           <motion.div variants={fadeUp} className="text-center mb-20">
-            <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 display-font tracking-tight">The Protocol Matrix</h2>
-            <p className="text-slate-400 text-xl max-w-3xl mx-auto">An ultra-resilient, dual-backend architecture designed for zero downtime and incorruptible parametric execution.</p>
+            <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 display-font tracking-tight">What TyFi Is Made Of</h2>
+            <p className="text-slate-400 text-xl max-w-3xl mx-auto">The parts of the system, and what each one does today.</p>
           </motion.div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -345,11 +312,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <Network className="w-7 h-7 text-sky-400" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">The Consensus Layer</h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Powered by Soroban on the Stellar network for sub-second finality and Byzantine fault tolerance.</p>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">The contracts run on Soroban, the smart contract platform of the Stellar network.</p>
               <div className="flex gap-3 text-xs font-mono text-sky-300 bg-sky-950/30 p-2 rounded-lg border border-sky-500/20">
-                <span>1000+ TPS</span>
+                <span>Stellar</span>
                 <span>•</span>
-                <span>$0.00001 Fee</span>
+                <span>Soroban</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -362,11 +329,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <Database className="w-7 h-7 text-emerald-400" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">Oracle Network <span className="text-xs align-top text-emerald-400 font-mono border border-emerald-500/30 bg-emerald-950/30 px-2 py-0.5 rounded-full ml-2">tyfi-oracle</span></h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">An isolated backend dedicated purely to pulling space-grade telemetry from Open-Meteo & GDACS.</p>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">A separate service that collects weather data. If a source fails, the app shows it as unavailable.</p>
               <div className="flex gap-3 text-xs font-mono text-emerald-300 bg-emerald-950/30 p-2 rounded-lg border border-emerald-500/20">
-                <span>10km Res</span>
+                <span>PAGASA</span>
                 <span>•</span>
-                <span>15min Latency</span>
+                <span>Open-Meteo</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -379,11 +346,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <Server className="w-7 h-7 text-purple-400" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">Application Engine <span className="text-xs align-top text-purple-400 font-mono border border-purple-500/30 bg-purple-950/30 px-2 py-0.5 rounded-full ml-2">tyfi-yzbn</span></h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">The core backend handling UI routing, profiles, and logic, kept safely separate from oracle operations.</p>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">The main backend. It handles profiles, notifications and certificates.</p>
               <div className="flex gap-3 text-xs font-mono text-purple-300 bg-purple-950/30 p-2 rounded-lg border border-purple-500/20">
-                <span>99.99% Uptime</span>
+                <span>Profiles</span>
                 <span>•</span>
-                <span>Stateless API</span>
+                <span>Notifications</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -396,11 +363,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <Coins className="w-7 h-7 text-amber-400" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">Capital Vaults</h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Algorithmically segments LP capital into Base Reserves, Active Subsidies, and Yield bearing pools.</p>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">One pool from liquidity providers pays claims. A separate pool of donations helps pay premiums.</p>
               <div className="flex gap-3 text-xs font-mono text-amber-300 bg-amber-950/30 p-2 rounded-lg border border-amber-500/20">
-                <span>1:1 Collateralized</span>
+                <span>Reinsurance pool</span>
                 <span>•</span>
-                <span>Isolated Risk</span>
+                <span>Subsidy pool</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -412,10 +379,12 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20 mb-6 group-hover:scale-110 transition-transform duration-300">
                   <Smartphone className="w-7 h-7 text-red-400" />
                 </div>
-                <h3 className="text-2xl font-bold text-white mb-3">Redundant Alerts</h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Triple-fallback off-chain engine ensuring zero-downtime SMS delivery to rural farmers via PH Gateways.</p>
+                <h3 className="text-2xl font-bold text-white mb-3">Text Message Alerts</h3>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">Each text message is sent through several SMS services, so one failing service does not stop it.</p>
               <div className="flex gap-3 text-xs font-mono text-red-300 bg-red-950/30 p-2 rounded-lg border border-red-500/20">
-                <span>Twilio ⭢ API PH 1 ⭢ API PH 2</span>
+                <span>Twilio</span>
+                <span>•</span>
+                <span>Philippine SMS services</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -427,12 +396,12 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 <div className="w-14 h-14 bg-slate-500/10 rounded-2xl flex items-center justify-center border border-slate-500/20 mb-6 group-hover:scale-110 transition-transform duration-300">
                   <Lock className="w-7 h-7 text-slate-300" />
                 </div>
-                <h3 className="text-2xl font-bold text-white mb-3">Non-Custodial Rules</h3>
-              <p className="text-slate-400 text-sm mb-4 leading-relaxed">WASM smart contract constraints. No admin override, no manual claims adjuster, no central pause button.</p>
+                <h3 className="text-2xl font-bold text-white mb-3">Who Can Change Things</h3>
+              <p className="text-slate-400 text-sm mb-4 leading-relaxed">An admin key can upgrade the vault and change its settings. Guardians can cancel a payout while it is on hold.</p>
               <div className="flex gap-3 text-xs font-mono text-slate-300 bg-slate-800/50 p-2 rounded-lg border border-slate-500/20">
-                <span>Code is Law</span>
+                <span>Admin key</span>
                 <span>•</span>
-                <span>Zero Admin Keys</span>
+                <span>2 of 3 guardians</span>
               </div>
               </SpotlightCard>
             </motion.div>
@@ -462,9 +431,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 initial={{ scale: 0.5, opacity: 0 }}
                 whileInView={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', bounce: 0.5, duration: 0.8 }}
-                className="text-4xl sm:text-5xl font-bold text-white display-font"
+                className="text-3xl sm:text-4xl font-bold text-white display-font"
               >
-                {tvl.toLocaleString()} <span className="text-xl sm:text-2xl text-sky-400">XLM</span>
+                {formatVaultXlm(tvl, 0)}
               </motion.div>
               </SpotlightCard>
             </motion.div>
@@ -480,9 +449,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 initial={{ scale: 0.5, opacity: 0 }}
                 whileInView={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', bounce: 0.5, duration: 0.8 }}
-                className="text-4xl sm:text-5xl font-bold text-white display-font"
+                className="text-3xl sm:text-4xl font-bold text-white display-font"
               >
-                {subsidy.toLocaleString()} <span className="text-xl sm:text-2xl text-amber-400">XLM</span>
+                {formatVaultXlm(subsidy, 0)}
               </motion.div>
               </SpotlightCard>
             </motion.div>
@@ -493,14 +462,14 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 <div className="inline-flex items-center justify-center w-12 h-12 bg-emerald-500/20 rounded-full mb-4 shadow-[0_0_15px_rgba(16,185,129,0.2)] group-hover:scale-110 transition-transform duration-300">
                   <Check className="w-6 h-6 text-emerald-400" />
                 </div>
-              <h4 className="text-slate-400 font-medium mb-2 uppercase tracking-wider text-xs sm:text-sm">Active Oracles</h4>
+              <h4 className="text-slate-400 font-medium mb-2 uppercase tracking-wider text-xs sm:text-sm">Active Cover</h4>
               <motion.div 
                 initial={{ scale: 0.5, opacity: 0 }}
                 whileInView={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', bounce: 0.5, duration: 0.8 }}
-                className="text-4xl sm:text-5xl font-bold text-white display-font"
+                className="text-3xl sm:text-4xl font-bold text-white display-font"
               >
-                2 <span className="text-xl sm:text-2xl text-emerald-400">Syncs</span>
+                {formatVaultXlm(coverage, 0)}
               </motion.div>
               </SpotlightCard>
             </motion.div>
@@ -520,13 +489,13 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <div className="w-12 h-12 bg-amber-500/20 rounded-xl flex items-center justify-center border border-amber-500/30">
                     <Calculator className="w-6 h-6 text-amber-400" />
                   </div>
-                <h3 className="text-3xl font-bold text-white display-font">Impact Calculator</h3>
+                <h3 className="text-3xl font-bold text-white display-font">Pool Share Calculator</h3>
               </div>
               
               <div className="space-y-8 relative z-10">
                 <div>
                   <div className="flex justify-between text-slate-300 mb-4">
-                    <span className="font-medium">If I sponsor:</span>
+                    <span className="font-medium">If I add to the pool:</span>
                     <span className="text-amber-400 font-mono text-xl">{sponsorAmount.toLocaleString()} XLM</span>
                   </div>
                   <input 
@@ -540,12 +509,12 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-black/40 border border-white/5 p-4 rounded-xl">
-                    <p className="text-slate-500 text-sm mb-1">Farmers Covered</p>
-                    <p className="text-2xl font-bold text-white font-mono">{Math.floor(sponsorAmount / 500)}</p>
+                    <p className="text-slate-500 text-sm mb-1">Your share of the pool</p>
+                    <p className="text-lg sm:text-2xl font-bold text-white font-mono">{poolShareText(sponsorAmount, tvl === null ? null : tvl + sponsorAmount)}</p>
                   </div>
                   <div className="bg-black/40 border border-white/5 p-4 rounded-xl">
-                    <p className="text-slate-500 text-sm mb-1">Est. Yield (APY)</p>
-                    <p className="text-2xl font-bold text-emerald-400 font-mono">8.5%</p>
+                    <p className="text-slate-500 text-sm mb-1">Pool after you add</p>
+                    <p className="text-lg sm:text-2xl font-bold text-emerald-400 font-mono break-words">{formatVaultXlm(tvl === null ? null : tvl + sponsorAmount, 0)}</p>
                   </div>
                 </div>
                 
@@ -565,32 +534,17 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
                   <div className="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center border border-purple-500/30">
                     <Vote className="w-6 h-6 text-purple-400" />
                   </div>
-                  <h3 className="text-3xl font-bold text-white display-font">Live Governance</h3>
+                  <h3 className="text-3xl font-bold text-white display-font">DAO Proposals</h3>
                 </div>
                 <span className="flex h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></span>
               </div>
               
               <div className="flex-grow space-y-4 relative z-10">
-                <div className="bg-black/40 border border-purple-500/20 p-5 rounded-xl transition-all hover:border-purple-500/40">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="text-xs font-mono text-purple-400 bg-purple-950/50 px-2 py-1 rounded">Proposal #12</span>
-                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3"/> PASSED</span>
-                  </div>
-                  <p className="text-white font-medium mb-1">Lower Wind Threshold for Region 3</p>
-                  <p className="text-sm text-slate-400">Adjusted Cat 3 parameter from 140km/h to 135km/h.</p>
-                </div>
-
-                <div className="bg-black/40 border border-white/5 p-5 rounded-xl transition-all hover:border-white/10 opacity-70">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="text-xs font-mono text-slate-400 bg-slate-800/50 px-2 py-1 rounded">Proposal #11</span>
-                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3"/> PASSED</span>
-                  </div>
-                  <p className="text-white font-medium mb-1">Expand Oracle to Open-Meteo Integration</p>
-                </div>
+                <RecentProposals proposals={proposals} />
               </div>
 
-              <button className="mt-6 w-full py-4 bg-white/5 hover:bg-white/10 text-white font-bold rounded-xl border border-white/10 transition-all flex items-center justify-center gap-2">
-                View All Proposals <ArrowUpRight className="w-4 h-4" />
+              <button onClick={onConnect} className="mt-6 w-full py-4 bg-white/5 hover:bg-white/10 text-white font-bold rounded-xl border border-white/10 transition-all flex items-center justify-center gap-2">
+                Connect to See All Proposals <ArrowUpRight className="w-4 h-4" />
               </button>
               </SpotlightCard>
             </motion.div>

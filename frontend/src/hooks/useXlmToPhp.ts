@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { formatXlmValue, isPriceFresh, readPrice } from '../lib/xlmPrice';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
 
 /**
- * One shared XLM→PHP/USD rate poller for the whole page.
+ * One shared XLM→PHP rate poller for the whole page.
  *
  * Previously every component using this hook (8 of them) polled the backend
  * every 10s on its own — ~48 requests/minute per open tab, which helped push
@@ -14,8 +15,9 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
 const POLL_MS = 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
 
-let rate = 9.0;
-let usdRate = 0.25;
+// null until a live price arrives, and again when the last one is too old.
+let rate: number | null = null;
+let readAt = 0;
 let failures = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inFlight = false;
@@ -30,13 +32,18 @@ async function fetchRate() {
     const response = await fetch(`${BACKEND_URL}/api/v1/xlm-rate`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    if (typeof data?.rate === 'number') rate = data.rate;
-    if (typeof data?.usd === 'number') usdRate = data.usd;
+    if (readPrice(data?.rate) === null) throw new Error('no price in the answer');
+    rate = readPrice(data.rate);
+    readAt = Date.now();
     failures = 0;
     notify();
   } catch (error) {
     failures++;
-    if (failures === 1) console.warn('XLM rate unavailable, using last known rate:', (error as Error).message);
+    if (failures === 1) console.warn('XLM price unavailable:', (error as Error).message);
+    if (rate !== null && !isPriceFresh(readAt)) {
+      rate = null;
+      notify();
+    }
   } finally {
     inFlight = false;
   }
@@ -70,12 +77,8 @@ export const useXlmToPhp = () => {
   const [, force] = useState(0);
   useEffect(() => subscribe(() => force(n => n + 1)), []);
 
-  const convert = (xlm: number) => xlm * rate;
-  const convertToUsd = (xlm: number) => xlm * usdRate;
-  const formatPhp = (xlm: number) =>
-    `₱${convert(xlm).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const formatUsd = (xlm: number) =>
-    `$${convertToUsd(xlm).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatPhp = (xlm: number) => formatXlmValue(xlm, rate, '₱');
 
-  return { rate, usdRate, convert, convertToUsd, formatPhp, formatUsd, isLoading: false };
+  /** PHP per XLM, or null when there is no live price. */
+  return { rate, formatPhp };
 };

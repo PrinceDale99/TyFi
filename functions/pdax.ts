@@ -3,18 +3,19 @@ import { v4 as uuidv4 } from 'uuid';
 
 const PDAX_API_BASE = process.env.PDAX_API_BASE || 'https://uat.services.sandbox.pdax.ph/api/pdax-api';
 
+/** Live XLM price. Throws when the source fails: never returns a made-up price. */
 export async function getXlmRates(): Promise<{ php: number, usd: number }> {
   try {
     const response = await axios.get('https://api.coinbase.com/v2/exchange-rates?currency=XLM');
     if (response.data?.data?.rates) {
       const php = parseFloat(response.data.data.rates.PHP);
       const usd = parseFloat(response.data.data.rates.USD);
-      return { php, usd };
+      if (php > 0 && usd > 0) return { php, usd };
     }
     throw new Error("Invalid response from Coinbase API");
   } catch (error) {
-    console.error("[PDAX] Failed to fetch live XLM rates from Coinbase, falling back to defaults:", error);
-    return { php: 15, usd: 0.25 }; // Last resort fallback
+    console.error("[PDAX] Failed to fetch live XLM rates from Coinbase:", error);
+    throw new Error('XLM price unavailable');
   }
 }
 

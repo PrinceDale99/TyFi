@@ -18,28 +18,28 @@ const DocsTab: React.FC = () => {
       id: 1,
       title: "Liquidity Pools (The Vault)",
       icon: <Coins className="w-8 h-8 text-emerald-400" />,
-      description: "Sponsors (NGOs, Gov, Retail) lock XLM into the Reinsurance Pool to earn yields, or donate to the Subsidy Pool to help farmers pay their premiums.",
+      description: "Sponsors (NGOs, Gov, Retail) put XLM into the Reinsurance Pool, which earns premiums and pays claims, or donate to the Subsidy Pool to help farmers pay their premiums.",
       animation: "pulse"
     },
     {
       id: 2,
       title: "Smart Contracts",
       icon: <Shield className="w-8 h-8 text-blue-400" />,
-      description: "Farmers register their farms (GPS coordinates) on the blockchain. The terms are mathematically locked in a Soroban Smart Contract—no human intervention required.",
+      description: "Farmers register their farms (GPS coordinates) on the blockchain. A Soroban smart contract holds the policy and decides the payout. An admin key can upgrade the contract.",
       animation: "lock"
     },
     {
       id: 3,
       title: "Decentralized Oracle Network",
       icon: <Globe className="w-8 h-8 text-indigo-400" />,
-      description: "During a storm, PAGASA and NASA EONET APIs constantly feed weather data into the backend. If a payout band is met, the oracle signs the reading and generates a Groth16 proof; the vault verifies it on-chain before recording consensus.",
+      description: "During a storm, the backend reads weather data from sources such as PAGASA and Open-Meteo. If a payout band is met, the oracle signs the reading and generates a Groth16 proof; the vault verifies it on-chain before recording consensus.",
       animation: "spin"
     },
     {
       id: 4,
-      title: "Instant Payouts",
+      title: "Payouts",
       icon: <TrendingUp className="w-8 h-8 text-amber-400" />,
-      description: "Within minutes of the storm passing, funds are released directly to the farmer's digital wallet as USDC/XLM, empowering them to instantly buy seeds and rebuild.",
+      description: "After a payout is approved it waits for a hold period, when guardians can cancel it. Then the farmer claims the XLM to their own wallet.",
       animation: "up"
     }
   ];
@@ -49,21 +49,21 @@ const DocsTab: React.FC = () => {
       id: 0,
       title: "1. Connect Identity",
       icon: <Users className="w-8 h-8 text-indigo-400" />,
-      description: "Link your Stellar wallet. NGOs deposit funds instantly, while farmers undergo automated RSBSA verification.",
+      description: "Link your Stellar wallet. Sponsors can add funds. Farmers enter their farm details and RSBSA number.",
       animation: "pulse"
     },
     {
       id: 1,
       title: "2. Lock & Subscribe",
       icon: <Shield className="w-8 h-8 text-emerald-400" />,
-      description: "Farmers select their farm and lock in their insurance premium. The smart contract actively stakes the capital to generate continuous yield.",
+      description: "Farmers select their farm and lock in their insurance premium. The premium goes into the pool that pays claims.",
       animation: "lock"
     },
     {
       id: 2,
       title: "3. Live Monitoring",
       icon: <BookOpen className="w-8 h-8 text-sky-400" />,
-      description: "Watch your yields tick up in real-time. Track live PAGASA weather data and monitor typhoon paths directly on the radar dashboard.",
+      description: "See the pool's real balance, read the PAGASA bulletin and follow typhoon paths directly on the radar dashboard.",
       animation: "spin"
     },
     {
@@ -75,9 +75,9 @@ const DocsTab: React.FC = () => {
     },
     {
       id: 4,
-      title: "5. Fiat Disbursement",
+      title: "5. Claim the Payout",
       icon: <Coins className="w-8 h-8 text-green-400" />,
-      description: "The Soroban contract unwinds the pool. Within seconds, funds are routed directly to the farmer's TyFi vault on Stellar.",
+      description: "When the hold period ends, the farmer claims and the vault sends XLM to their wallet on Stellar.",
       animation: "up"
     }
   ];

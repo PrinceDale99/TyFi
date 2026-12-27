@@ -86,15 +86,12 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
   const [isDiditVerified, setIsDiditVerified] = useState(false);
   const [diditSessionId, setDiditSessionId] = useState<string | null>(null);
   const [isDiditLoading, setIsDiditLoading] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [needsSubsidy, setNeedsSubsidy] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   
   // Payment & Subsidy States
   const [paymentPlan, setPaymentPlan] = useState<'full' | '2-parts' | '4-parts'>('full');
-  const [govSubsidyPercent, setGovSubsidyPercent] = useState(0); // e.g. 30% from DA
-  const [ngoSubsidyPercent, setNgoSubsidyPercent] = useState(0); // e.g. 20% from Red Cross
 
   // Didit KYC Handler
   const startDiditVerification = async () => {
@@ -176,13 +173,10 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
 
   // Derivations for Step 3
   const totalPremium = Math.round(farms.reduce((acc, f) => acc + (f.expectedHarvestValue || 0), 0) * 0.1);
-  const subsidyPercent = govSubsidyPercent + ngoSubsidyPercent;
-  const subsidyAmount = Math.round(totalPremium * (subsidyPercent / 100));
-  const finalPremium = Math.max(0, totalPremium - subsidyAmount);
   
-  const installmentAmount = paymentPlan === 'full' ? finalPremium 
-    : paymentPlan === '2-parts' ? Math.round(finalPremium / 2)
-    : Math.round(finalPremium / 4);
+  const installmentAmount = paymentPlan === 'full' ? totalPremium 
+    : paymentPlan === '2-parts' ? Math.round(totalPremium / 2)
+    : Math.round(totalPremium / 4);
 
   // Can the wallet pay this plan? Unknown balances (demo wallets, offline) never block.
   const { balance: walletBalance } = useWalletBalance(walletAddress, network);
@@ -348,19 +342,11 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
     setFarms(farms.filter(f => f.id !== id));
   };
 
-  const startAnalysis = () => {
+  const goToPremium = () => {
     if (farms.length === 0 && currentFarm.farmName) {
         addFarm();
     }
-    
-    setIsAnalyzing(true);
-    // Simulate checking for available subsidies based on region/RSBSA
-    setTimeout(() => {
-      setGovSubsidyPercent(30); // Demo: 30% Government Subsidy found
-      setNgoSubsidyPercent(15); // Demo: 15% NGO Support found
-      setIsAnalyzing(false);
-      setStep(3);
-    }, 4000);
+    setStep(3);
   };
 
   const handleSubmit = async () => {
@@ -372,8 +358,6 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       ...f,
       ...farmerInfo,
       paymentPlan,
-      govSubsidyPercent,
-      ngoSubsidyPercent,
       premiumPaid: needsSubsidy ? 0 : installmentAmount,
       isInsured: !needsSubsidy, // Insured immediately if they pay the first installment
     }));
@@ -1200,24 +1184,16 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                                   if (farms.length === 0) {
                                     setIsConfirmSkipOpen(true);
                                   } else {
-                                    startAnalysis();
+                                    goToPremium();
                                   }
                                 }}
-                                disabled={isAnalyzing}
                                 className={`flex-1 py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-all ${
                                   isMainnet 
                                     ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]' 
                                     : 'bg-sky-500 hover:bg-sky-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.2)]'
                                 }`}
                             >
-                                {isAnalyzing ? (
-                                    <>
-                                    <Loader2 className="animate-spin" />
-                                    Analyzing Satellite Polygons...
-                                    </>
-                                ) : (
-                                    farms.length === 0 && !currentFarm.farmName ? 'Add farms later' : 'Add all farms'
-                                )}
+                                {farms.length === 0 && !currentFarm.farmName ? 'Add farms later' : 'Add all farms'}
                             </button>
                         </div>
                      </div>
@@ -1253,33 +1229,16 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                     <span className="text-white font-bold">{totalPremium.toLocaleString()} XLM</span>
                   </div>
                   
-                  {govSubsidyPercent > 0 && (
-                    <div className="flex justify-between items-center text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="text-emerald-400 font-medium">Government Subsidy (DA)</span>
-                        <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded">-{govSubsidyPercent}%</span>
-                      </div>
-                      <span className="text-emerald-400 font-bold">-{Math.round(totalPremium * (govSubsidyPercent / 100)).toLocaleString()} XLM</span>
-                    </div>
-                  )}
-
-                  {ngoSubsidyPercent > 0 && (
-                    <div className="flex justify-between items-center text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sky-400 font-medium">NGO Resilience Grant</span>
-                        <span className="text-[10px] font-black bg-sky-500/20 text-sky-400 px-1.5 py-0.5 rounded">-{ngoSubsidyPercent}%</span>
-                      </div>
-                      <span className="text-sky-400 font-bold">-{Math.round(totalPremium * (ngoSubsidyPercent / 100)).toLocaleString()} XLM</span>
-                    </div>
-                  )}
-
                   <div className="pt-3 border-t border-white/5 flex justify-between items-center">
                     <span className="text-lg font-black text-white uppercase italic tracking-tight">Final Premium</span>
                     <div className="text-right">
-                      <div className="text-2xl font-black text-indigo-400">{finalPremium.toLocaleString()} XLM</div>
+                      <div className="text-2xl font-black text-indigo-400">{totalPremium.toLocaleString()} XLM</div>
                       <div className="text-[10px] text-slate-500 font-bold uppercase">For {farms[0]?.season}</div>
                     </div>
                   </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    This is an estimate. Your wallet shows the exact amount before you approve.
+                  </p>
                 </div>
               </div>
 
@@ -1312,7 +1271,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                         </div>
                         <div className="text-right">
                           <div className="text-sm font-black text-white">
-                            {plan === 'full' ? finalPremium : plan === '2-parts' ? Math.round(finalPremium / 2) : Math.round(finalPremium / 4)} XLM
+                            {plan === 'full' ? totalPremium : plan === '2-parts' ? Math.round(totalPremium / 2) : Math.round(totalPremium / 4)} XLM
                           </div>
                           <div className="text-[9px] text-slate-500 font-bold uppercase">per deposit</div>
                         </div>

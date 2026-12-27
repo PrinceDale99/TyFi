@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Wallet, TrendingUp, BarChart3, ArrowRight, ShieldCheck, PieChart, Activity } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { formatVaultXlm, poolShareText, reserveRatioText } from '../lib/vaultNumbers';
 import { LockedStakeNote } from './VoteLock';
 
 const ParallaxCard = ({ children, className = '' }: any) => {
@@ -42,7 +43,7 @@ const ParallaxCard = ({ children, className = '' }: any) => {
   );
 };
 
-export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance, lockedLpBalance = 0, totalVaultTVL, onAddLiquidity, onWithdrawLiquidity }: any) => {
+export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance, lockedLpBalance = 0, totalVaultTVL, activeCoverage, onAddLiquidity, onWithdrawLiquidity }: any) => {
   const [amount, setAmount] = useState('');
   const [actionType, setActionType] = useState<'add' | 'withdraw'>('add');
 
@@ -71,20 +72,20 @@ export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance
               <ShieldCheck size={16} className="text-indigo-400" />
               <span className="text-xs font-black uppercase tracking-widest text-slate-300">Total Vault Backing</span>
             </div>
-            <div className="text-5xl lg:text-7xl font-black text-white tracking-tighter">
-              {Number(totalVaultTVL).toLocaleString()} <span className="text-indigo-500">XLM</span>
+            <div className="text-4xl sm:text-5xl lg:text-7xl font-black text-white tracking-tighter">
+              {formatVaultXlm(totalVaultTVL, 0)}
             </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-2 gap-4 mt-8">
             <div className="bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
               <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Your Contribution</div>
-              <div className="text-2xl font-black text-white">{Number(userLpBalance || 0).toLocaleString()} <span className="text-sm text-slate-500">XLM</span></div>
+              <div className="text-lg font-black text-white break-words">{Number(userLpBalance || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} <span className="text-sm text-slate-500">XLM</span></div>
               <LockedStakeNote lockedXlm={lockedLpBalance} />
             </div>
             <div className="bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
-              <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Current APY</div>
-              <div className="text-2xl font-black text-emerald-400">12.5%</div>
+              <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Your Pool Share</div>
+              <div className="text-lg font-black text-emerald-400">{poolShareText(Number(userLpBalance || 0) + lockedLpBalance, totalVaultTVL)}</div>
             </div>
             <div className="col-span-2 bg-white/5 rounded-2xl p-4 border border-white/5 backdrop-blur-md">
                <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Entity Details</div>
@@ -143,45 +144,22 @@ export const LPDashboard = ({ sponsorInfo, network, walletAddress, userLpBalance
         </ParallaxCard>
       </div>
 
-      {/* Analytics / Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ParallaxCard className="p-6 h-[400px] flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-black text-white uppercase tracking-widest">Risk / Return Visualizer</h3>
-            <Activity className="text-slate-500" size={20} />
+      {/* What the pool backs, read from the vault */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        {[
+          ['Active Cover', formatVaultXlm(activeCoverage), 'The most the vault could owe on active policies.'],
+          ['Reserve Ratio', reserveRatioText(totalVaultTVL, activeCoverage), 'Reinsurance pool divided by active cover.'],
+        ].map(([label, value, note]) => (
+          <div key={label} className="glass-panel border-white/10 p-6">
+            <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-2">{label}</div>
+            <div className="text-2xl font-black text-white">{value}</div>
+            <p className="text-xs text-slate-500 mt-2">{note}</p>
           </div>
-          <div className="flex-1 bg-slate-900/50 rounded-xl border border-white/5 flex items-center justify-center relative overflow-hidden">
-             {/* Mock Chart Area */}
-             <div className="absolute bottom-0 w-full h-1/2 bg-gradient-to-t from-emerald-500/20 to-transparent"></div>
-             <svg className="w-full h-full opacity-50" preserveAspectRatio="none" viewBox="0 0 100 100">
-               <path d="M0,100 L0,80 Q25,70 50,85 T100,60 L100,100 Z" fill="rgba(16, 185, 129, 0.2)" />
-               <path d="M0,80 Q25,70 50,85 T100,60" fill="none" stroke="#10b981" strokeWidth="2" />
-             </svg>
-             <div className="absolute inset-0 flex items-center justify-center flex-col">
-                <BarChart3 size={48} className="text-slate-700 mb-2" />
-                <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">Historical Data Syncing...</p>
-             </div>
-          </div>
-        </ParallaxCard>
-
-        <ParallaxCard className="p-6 h-[400px] flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-black text-white uppercase tracking-widest">Global Exposure</h3>
-            <PieChart className="text-slate-500" size={20} />
-          </div>
-          <div className="flex-1 flex items-center justify-center">
-            <div className="w-48 h-48 rounded-full border-[16px] border-slate-800 relative">
-               <div className="absolute inset-[-16px] rounded-full border-[16px] border-transparent border-t-indigo-500 border-r-indigo-500 transform rotate-45"></div>
-               <div className="absolute inset-[-16px] rounded-full border-[16px] border-transparent border-b-emerald-500 transform rotate-12"></div>
-               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-black text-white">4</span>
-                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Active Regions</span>
-               </div>
-            </div>
-          </div>
-        </ParallaxCard>
+        ))}
       </div>
-
+      <p className="text-xs text-slate-500">
+        Your shares gain value when premiums come in and lose value when claims are paid. TyFi does not promise a yield.
+      </p>
     </div>
   );
 };
