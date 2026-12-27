@@ -2594,12 +2594,12 @@ function App() {
                           { name: 'Protocol Reserves', share: '10%', amount: '240,000 XLM' },
                           ...(userLpBalance + lockedLpBalance > 0 ? [{ name: 'Your Reinsurance Stake', share: `${(((userLpBalance + lockedLpBalance) / currentTvl) * 100).toFixed(1)}%`, amount: `${(userLpBalance + lockedLpBalance).toLocaleString()} XLM` }] : [])
                         ].map((lp, i) => (
-                          <div key={i} className="flex items-center justify-between p-3 border-b border-white/5 last:border-0 hover:bg-white/[0.01] rounded-lg transition-colors">
+                          <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 border-b border-white/5 last:border-0 hover:bg-white/[0.01] rounded-lg transition-colors">
                             <div className="flex items-center gap-3">
                               <div className={`w-2 h-2 rounded-full ${lp.name.startsWith('Your') ? 'bg-sky-500 animate-pulse' : 'bg-slate-700'}`} />
                               <div className="text-sm font-bold text-slate-300">{lp.name}</div>
                             </div>
-                            <div className="flex gap-8">
+                            <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                               <div className="text-right">
                                 <div className="text-[10px] text-slate-500 uppercase font-black">Underwritten Amount</div>
                                 <div className="text-xs font-bold text-white">{lp.amount}</div>
@@ -2622,12 +2622,12 @@ function App() {
                   {userLpBalance + lockedLpBalance > 0 && (
                      <div className="glass-panel animate-in fade-in slide-in-from-bottom-4 duration-500 delay-75">
                         <h3 className="font-black text-white mb-6 uppercase tracking-wider text-sm">Your Reinsurance Positions</h3>
-                        <div className="flex items-center justify-between p-3 border border-emerald-500/20 bg-emerald-500/5 rounded-lg">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 border border-emerald-500/20 bg-emerald-500/5 rounded-lg">
                            <div className="flex items-center gap-3">
                              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                              <div className="text-sm font-bold text-slate-300">Verified On-Chain Deposit</div>
                            </div>
-                           <div className="flex gap-8">
+                           <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                              <div className="text-right">
                                <div className="text-[10px] text-slate-500 uppercase font-black">Current Value</div>
                                <div className="text-xs font-bold text-white">{userLpBalance.toLocaleString()} XLM</div>
@@ -4050,8 +4050,8 @@ function App() {
       </div>
 
 
-      {/* Visual Gasless Validation Overlay */}
-      {userRole === 'farmer' && (
+      {/* Only true for passkey wallets: other wallets have no biometrics and pay their own fees. */}
+      {userRole === 'farmer' && loadPasskeySession()?.walletAddress === walletAddress && (
         <div className="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-md px-4 py-2 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.1)] pointer-events-none">
           <Shield size={16} className="text-emerald-400" />
           <span className="text-emerald-400 text-xs font-bold whitespace-nowrap">Identity Secured by Biometrics • 100% Gasless (Sponsored by TyFi Treasury)</span>

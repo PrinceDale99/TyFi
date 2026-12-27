@@ -33,10 +33,10 @@ export const VoteLockConfirm: React.FC<ConfirmProps> = ({ support, proposalId, w
         <li>You cannot change this vote.</li>
       </ul>
       <div className="flex gap-3">
-        <button onClick={onCancel} className="flex-1 py-3 rounded-xl border border-white/10 text-slate-300 hover:text-white font-black uppercase tracking-wider text-xs">
+        <button onClick={onCancel} className="flex-1 py-3 px-3 rounded-xl border border-white/10 text-slate-300 hover:text-white font-black uppercase tracking-wider text-xs">
           Cancel
         </button>
-        <button onClick={onConfirm} className="flex-1 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black uppercase tracking-wider text-xs">
+        <button onClick={onConfirm} className="flex-[1.6] py-3 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black uppercase tracking-wider text-xs">
           Lock &amp; vote {support ? 'for' : 'against'}
         </button>
       </div>
