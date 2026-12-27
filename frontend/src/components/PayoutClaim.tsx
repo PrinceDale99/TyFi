@@ -209,12 +209,12 @@ const PayoutClaim: React.FC<PayoutClaimProps> = ({ isVerified, windSpeed, farmDa
           </div>
           <h3 className="text-3xl font-black text-white mb-2">Payout Rejected</h3>
           <p className="text-rose-400/60 font-bold text-sm uppercase tracking-widest mb-8">
-            {rejectReason ? 'Not Eligible Yet' : 'Oracle Consensus Failed'}
+            {rejectReason ? 'Not Eligible Yet' : 'Claim Not Accepted'}
           </p>
           <div className="bg-black/40 rounded-3xl p-6 border border-white/5 text-left mb-6">
             <p data-testid="reject-reason" className="text-sm text-slate-300 leading-relaxed">
               {rejectReason ??
-                "The smart contract has rejected this claim. The decentralized oracle network and AI assessment verified that there are currently no active storms or sufficient damage thresholds met in your region."}
+                "The vault did not accept this claim, and we could not read the reason. This does not mean there is no storm. For storm information, check the PAGASA website."}
             </p>
             <p className="text-xs text-slate-500 mt-4 italic font-bold">
               Attempting to bypass the protocol or manipulate weather data will automatically result in transaction failure to protect the vault's liquidity from hacking and exploitation.

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Shield, Zap, Info, Sprout, Wind, Droplets, MapPin, CheckCircle2, ChevronRight, Activity, AlertTriangle, ArrowUpRight, CloudRain, Clock, Camera, Crosshair, TrendingUp, FileText } from 'lucide-react';
 import { useCountUp } from '../hooks/useCountUp';
 import MagneticButton from './MagneticButton';
@@ -10,6 +10,7 @@ import { WeatherChart } from './WeatherChart';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { CoverageStarts } from './CoverageStarts';
+import { loadStormStatus, PAGASA_URL, type StormStatus } from '../lib/marketFeeds';
 
 export const FarmerDashboard = ({ 
   farms, profile, network, walletAddress, notificationHistory, 
@@ -18,6 +19,13 @@ export const FarmerDashboard = ({
   isSimulatingWeather, handleResetWeather, handleSimulateWeather,
   claims, addNotification, setWeather
 }: any) => {
+  const [storm, setStorm] = useState<StormStatus | null>(null);
+  useEffect(() => {
+    let current = true;
+    loadStormStatus().then(s => { if (current) setStorm(s); });
+    return () => { current = false; };
+  }, []);
+
   const totalInsuredValue = farms.reduce((acc: any, farm: any) => acc + Number(farm.totalCropValue || 0), 0);
   const totalAreaValue = farms.reduce((acc: any, farm: any) => acc + Number(farm.farmSize || 0), 0);
   const activeFarmsCount = farms.length;
@@ -55,18 +63,22 @@ export const FarmerDashboard = ({
         <div className={`rounded-2xl border px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-bold uppercase tracking-widest transition-all ${
           weather.isTyphoonActive
             ? 'bg-rose-500/10 border-rose-500/30 text-rose-300 animate-pulse'
-            : weather.oracleWindSpeed != null
+            : storm?.status === 'none'
             ? 'bg-sky-500/10 border-sky-500/20 text-sky-300'
             : 'bg-white/5 border-white/5 text-slate-500'
         }`}>
           <div className="flex items-center gap-3">
-            <div className={`w-2 h-2 rounded-full ${weather.isTyphoonActive ? 'bg-rose-400' : weather.oracleWindSpeed != null ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+            <div className={`w-2 h-2 rounded-full ${weather.isTyphoonActive ? 'bg-rose-400' : storm?.status === 'none' ? 'bg-emerald-400' : 'bg-slate-600'}`} />
             <span>
               {weather.isTyphoonActive
                 ? '⚠️ Oracle: Active Typhoon Detected'
-                : weather.oracleWindSpeed != null
-                ? '✅ Oracle: Clear — No Active Typhoon'
-                : '⏳ Oracle: Awaiting First Scrape (runs every 15 min)'}
+                : storm === null
+                ? 'Checking the PAGASA bulletin...'
+                : storm.status === 'active'
+                ? `⚠️ ${storm.title}`
+                : storm.status === 'none'
+                ? 'PAGASA lists no active cyclone bulletin'
+                : 'Storm information unavailable. Check PAGASA'}
             </span>
           </div>
           <div className="flex items-center gap-4 text-[10px]">
@@ -86,6 +98,14 @@ export const FarmerDashboard = ({
                 Updated: {new Date(weather.oracleTimestamp as string).toLocaleTimeString()}
               </span>
             )}
+            <a
+              href={PAGASA_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sky-400 hover:text-sky-300 transition-colors"
+            >
+              PAGASA →
+            </a>
             <a
               href="https://tyfi-oracle.onrender.com/api/latest"
               target="_blank"
