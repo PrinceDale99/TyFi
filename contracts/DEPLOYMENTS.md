@@ -4,7 +4,7 @@ This file is the single source of truth for which TyFi contracts are in use.
 The machine-readable copy is [`deployments/current.json`](deployments/current.json).
 To check it against the chain, run `node scripts/verify_deployments.mjs`.
 
-**Last verified on-chain: 2026-12-08** (Stellar testnet ledger 6,141,052)
+**Last verified on-chain: 2026-12-27** (Stellar testnet ledger 6,467,010)
 
 ---
 
@@ -14,7 +14,7 @@ These are the only contracts the app, backend and docs should point at.
 
 | Contract | Address | WASM hash | Source | Deployed / last upgraded |
 |---|---|---|---|---|
-| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `662d9790…199ab4` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-24 (payout circuit breaker, then the old-storm claim fix) |
+| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `3a75f578…7352a5` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-27 ([self-transfer fix](../SECURITY.md#self-transfers-created-vault-shares-fixed-2026-12-27) as `9901fbdf…054d14`, replaced the same day by a later build that includes it; that build's source follows in the next pull request) |
 | **DAO** (`tyfi_dao`) | [`CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY`](https://stellar.expert/explorer/testnet/contract/CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY) | `6bd8d130…eba678` | [`tyfi_dao/`](tyfi_dao) | 2026-09-30 |
 | **Passkey wallet factory** (`smart_wallet_factory`) | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa…fa0811` | [`smart_wallet_factory/`](smart_wallet_factory) | 2026-10-12 / 2026-10-12 (account linking) |
 | **Passkey wallet** (`smart_wallet`) | one instance per user, deployed by the factory | `5d599618…dac4b1` | [`smart_wallet/`](smart_wallet) | 2026-10-12 |
@@ -47,7 +47,7 @@ The DAO was never initialized. A new mainnet deployment will replace these.
 
 | Contract | Address | Referenced in repo | Why retired |
 |---|---|---|---|
-| Vault | [`CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT`](https://stellar.expert/explorer/public/contract/CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT) | Jul 2026 | Predates ZK verifier, DAO bridge and security fixes |
+| Vault | [`CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT`](https://stellar.expert/explorer/public/contract/CAQCA3H4UIGESIJZE3LF7TYKQY6TBQV2OQ7OVBRRRRIARX5JOTXZUNVT) | Jul 2026 | Predates ZK verifier, DAO bridge and security fixes. Has the [self-transfer bug](../SECURITY.md#self-transfers-created-vault-shares-fixed-2026-12-27) |
 | DAO | [`CCSOWCGXDJSZJ3TLQOHHIC5YKD6XLF2WOSIZE5FLNDTXB73J76TXLDAO`](https://stellar.expert/explorer/public/contract/CCSOWCGXDJSZJ3TLQOHHIC5YKD6XLF2WOSIZE5FLNDTXB73J76TXLDAO) | Jul 2026 | Never initialized |
 | Vault (earlier) | [`CAAQCLJ7SF5IP3BHD4OKPLMCDQTEVTRYWEXYBQIGNL6U6ZYIK7HNCHEK`](https://stellar.expert/explorer/public/contract/CAAQCLJ7SF5IP3BHD4OKPLMCDQTEVTRYWEXYBQIGNL6U6ZYIK7HNCHEK) | May – Jul 2026 | Replaced by `CAQCA3H4…` |
 
@@ -90,7 +90,8 @@ Each JSON file in [`deployments/`](deployments) is the log of one deploy run, ke
 | [`testnet.json`](deployments/testnet.json) | Weeks 1–2: vault + DAO deploy | Addresses current. The vault `wasmHash` is pre-upgrade: see `week4-noir-testnet.json` |
 | [`testnet-passkey.json`](deployments/testnet-passkey.json) | Week 3: passkey wallet + factory | Current. Its `superseded` entry is deprecated |
 | [`week4-zk-testnet.json`](deployments/week4-zk-testnet.json) | Week 4: Groth16 ZK key setup on the vault | Historical: vault upgraded again since |
-| [`month2-week2-testnet.json`](deployments/month2-week2-testnet.json) | Month 2 week 2: payout circuit breaker upgrade, then the old-storm claim fix | ✅ Current vault WASM. ⚠️ First week 2 build `e8b3a620…55c189` deprecated: it lets new policies claim old storms |
+| [`month2-share-fix-testnet.json`](deployments/month2-share-fix-testnet.json) | Month 2: vault upgrade that refuses share transfers to the sender's own address, with the state before and after | ⚠️ Its vault WASM `9901fbdf…054d14` was replaced the same day by `3a75f578…7352a5`, which includes the fix |
+| [`month2-week2-testnet.json`](deployments/month2-week2-testnet.json) | Month 2 week 2: payout circuit breaker upgrade, then the old-storm claim fix | ⚠️ Deprecated vault WASM `662d9790…199ab4`: it has the self-transfer bug (the 600 s window is still current). ⚠️ First week 2 build `e8b3a620…55c189` deprecated: it lets new policies claim old storms |
 | [`month2-week1-testnet.json`](deployments/month2-week1-testnet.json) | Month 2 week 1: storm lock-out upgrade, guardians, waiting period | ⚠️ Deprecated vault WASM `63fe875f…395ca8` (guardians and waiting period still current) |
 | [`week4-noir-testnet.json`](deployments/week4-noir-testnet.json) | Week 4: vault Noir upgrade + verifier deploy | ⚠️ Deprecated vault WASM `86963c0e…d47b9b` (verifier deploy still current) |
 | [`week4-e2e-testnet.json`](deployments/week4-e2e-testnet.json) | Week 4: end-to-end scenario run | Historical: test wallets only |

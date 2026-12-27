@@ -37,6 +37,28 @@ TyFi is committed to the security of our farmers and liquidity providers. We inv
 
 If you discover a critical vulnerability (e.g., unauthorized fund withdrawal, oracle manipulation), please report it to us immediately.
 
+## Security Advisories
+
+### Self-transfers created vault shares (fixed 2026-12-27)
+
+**Severity:** critical. **Status:** fixed on testnet. The retired mainnet vault still has it.
+
+**The bug.** `transfer_shares` in the vault did not check that the sender and the receiver were different. It read both balances before writing either, so when an LP sent shares to its own address, the added balance overwrote the reduced one. Each self-transfer could double the holder's shares, while the vault's total stayed the same.
+
+**Who could use it.** Anyone holding reinsurance pool shares, and anyone can get shares by depositing. The extra shares could be withdrawn as XLM that belonged to other LPs, up to the capital not reserved for active policies (about 60,805 testnet XLM when it was found), or used as extra DAO voting power.
+
+**What was affected.**
+
+- The testnet vault `CARODUWJ…`, until the upgrade on 2026-12-27.
+- The retired mainnet vault `CAQCA3H4…`. It is not used by the app and holds about 1 XLM from a team test deposit. It has no upgrade function, so it cannot be fixed. **Do not deposit into it.**
+- Older retired testnet vaults were not checked. Treat them as affected.
+
+**How it was found.** By our own code review, while designing vote locking for the DAO. A local test showed a holder with 20% of the pool growing to 80% and withdrawing 40,000 XLM. The live testnet vault accepted a self-transfer in a simulation. For mainnet, the contract's code was downloaded and run locally. No transaction using the bug was sent to either network.
+
+**Was it abused?** We found no sign of it. Shares created this way would leave the holders' balances adding up to more than the vault's total, and later transfers or withdrawals would not remove that difference. On testnet, all holders' shares added up exactly to the total before and after the upgrade. The mainnet vault still holds its original 1 XLM.
+
+**The fix.** `transfer_shares` now refuses a transfer to the sender's own address (`InvalidAmount`, error #7). It had no tests before. It now has six, including the attack itself and a check that all shares add up to the total after a mix of deposits, transfers and withdrawals. The upgrade changed no balances: [transaction](https://stellar.expert/explorer/testnet/tx/395c8643b148f3a435eacda67e514fecda14afda9cdfc24ee7624614d34f26d9), [record](contracts/deployments/month2-share-fix-testnet.json).
+
 ## Seedless Passkey Wallets (Week 3)
 
 `smart_wallet` and `smart_wallet_factory` were added in Week 3. Their full threat model is in [docs/passkey-architecture.md](docs/passkey-architecture.md). Key invariants:
