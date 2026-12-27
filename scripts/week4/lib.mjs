@@ -10,7 +10,7 @@ export const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.
 export const NET = ['--network', 'testnet'];
 // Defaults are the TyFi testnet deployment; override to run against your own.
 export const VAULT = process.env.VAULT_ID || 'CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR';
-export const DAO = process.env.DAO_ID || 'CB3A3IZMHF7EUM75CP5FFA6XZNABLRZAT5JL6XC4SZX3FWGRVMQM6KPY';
+export const DAO = process.env.DAO_ID || 'CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ';
 
 /** stellar CLI identity names (`stellar keys ls`). */
 export const ID = {
