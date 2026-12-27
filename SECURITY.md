@@ -39,6 +39,14 @@ If you discover a critical vulnerability (e.g., unauthorized fund withdrawal, or
 
 ## Security Advisories
 
+### Admin signatures, premium records and the solvency cap (fixed 2026-12-27)
+
+**Status:** fixed on testnet in one upgrade: [transaction](https://stellar.expert/explorer/testnet/tx/f143f34cf73398962248a87df337fd1f682ce23185b2da284113c42e6672c57f), [record](contracts/deployments/month2-hardening-testnet.json). Found by our own code review. The upgrade changed no balances or stored data other than the admin nonce.
+
+- **Admin signatures did not cover the values (high).** For 12 vault admin functions, including `upgrade`, `set_dao_address` and `rotate_admin_multisig`, a signature approved only the function name and the nonce. Anyone who saw a signed call before it was final could have sent the same signature first with other values. Every admin function now signs its exact arguments. Each one is tested: a signature made for one value fails with any other.
+- **Premiums were recorded at the wrong amount (medium).** `subscribe` added the base premium to the pool's total, not what the vault received after the region's rate and the subsidy. At rates below 100 the total could run ahead of the real balance. On testnet it was 39.125 XLM too low, from four policies sold at rate 125, and no money was missing. The vault now records what it receives. The old difference has not been corrected.
+- **The solvency cap was not enforced (medium).** The DAO could set the cap, but `subscribe` only refused cover above 100% of the pool. It now refuses cover above the cap (80% by default). Policies already sold are not affected. Testnet cover was about 5% of the pool.
+
 ### Self-transfers created vault shares (fixed 2026-12-27)
 
 **Severity:** critical. **Status:** fixed on testnet. The retired mainnet vault still has it.
