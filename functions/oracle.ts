@@ -8,7 +8,7 @@ export const oracleRouter = express.Router();
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 
 import { safeInitiatePayout } from './payoutService';
-import { sendSms } from './smsHandler';
+import { sendSms, smsUnderMaintenance } from './smsHandler';
 
 import { NETWORK_CONFIGS } from './config';
 import { loadOracleZkKey, proveWeatherReading } from './zk/prover';
@@ -121,8 +121,9 @@ oracleRouter.post('/api/v1/scraper-update', async (req, res) => {
       await logEvent('INFO', 'Wind threshold breached! Preparing Soroban payout pipeline...');
 
       // PROACTIVE SMS ALERTS
+      // They invite farmers to claim by text, so they stay off while texts are locked.
       const db = getDb();
-      if (db) {
+      if (db && !smsUnderMaintenance()) {
         try {
           const farmersSnapshot = await db.collection('farmers').get();
           for (const doc of farmersSnapshot.docs) {

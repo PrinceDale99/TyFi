@@ -29,6 +29,7 @@ import { PremiumError, checkBalance, insufficientBalanceMessage, splitPremiumStr
 import { useWalletBalance } from '../hooks/useWalletBalance';
 import { StrKey } from '@stellar/stellar-sdk';
 import { estimateCropMetrics } from '../services/aiService';
+import { FARM_LOCATION_HINT, hasFarmLocation } from '../lib/farmLocation';
 import { PHILIPPINE_REGIONS } from '../constants';
 import { registerForSubsidy } from '../services/firebaseService';
 import { capturePostHogEvent } from '../lib/posthog';
@@ -296,16 +297,19 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
 
   const addFarm = () => {
     if (!currentFarm.farmName) return;
-    
-    const coords = regionCoordinates[farmerInfo.region] || regionCoordinates['Bicol Region'];
+    if (!hasFarmLocation(currentFarm)) {
+      showToast(FARM_LOCATION_HINT, 'error');
+      return;
+    }
+
     const totalCropValue = currentFarm.expectedHarvestValue + (currentFarm.farmSize * 500);
     
     const newFarm: FarmData = {
       id: `FARM-${Math.floor(Math.random() * 10000)}`,
       ...farmerInfo,
       ...currentFarm,
-      latitude: currentFarm.latitude ?? (coords.lat + (Math.random() - 0.5) * 0.1),
-      longitude: currentFarm.longitude ?? (coords.lng + (Math.random() - 0.5) * 0.1),
+      latitude: currentFarm.latitude,
+      longitude: currentFarm.longitude,
       totalCropValue,
       ...(uploadedLandDoc ? {
         landDocument: {
@@ -343,9 +347,6 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
   };
 
   const goToPremium = () => {
-    if (farms.length === 0 && currentFarm.farmName) {
-        addFarm();
-    }
     setStep(3);
   };
 
@@ -572,7 +573,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                 <div className="form-group">
                   <label className="flex items-center gap-2">
                     <Phone size={14} className={isMainnet ? 'text-emerald-400' : 'text-sky-400'} />
-                    Phone Number (for SMS Alerts)
+                    Phone Number (text alerts are under maintenance)
                   </label>
                   <input 
                     type="tel" 
@@ -832,6 +833,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                         <p className="text-[10px] text-slate-400 mb-2">
                           Not finding the location? Click anywhere on the map or drag the pin to place your farm boundary manually.
                         </p>
+                        {!hasFarmLocation(currentFarm) && <p className="text-xs text-amber-300 mb-2">{FARM_LOCATION_HINT}</p>}
                         <div className="h-[200px] w-full rounded-2xl overflow-hidden border border-white/10 relative z-10 shadow-inner">
                           <MapContainer
                             center={[
@@ -857,11 +859,9 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                                 currentFarm.longitude ?? (regionCoordinates[farmerInfo.region]?.lng ?? 123.413)
                               ]} 
                             />
+                            {hasFarmLocation(currentFarm) && (
                             <Marker
-                              position={[
-                                currentFarm.latitude ?? (regionCoordinates[farmerInfo.region]?.lat ?? 13.421),
-                                currentFarm.longitude ?? (regionCoordinates[farmerInfo.region]?.lng ?? 123.413)
-                              ]}
+                              position={[currentFarm.latitude, currentFarm.longitude]}
                               draggable={true}
                               eventHandlers={{
                                 dragend(e) {
@@ -887,6 +887,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                                 iconAnchor: [14, 28],
                               })}
                             />
+                            )}
                           </MapContainer>
                         </div>
                     </div>
@@ -1087,7 +1088,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
 
                     <button 
                         onClick={addFarm}
-                        disabled={!currentFarm.farmName || !uploadedLandDoc}
+                        disabled={!currentFarm.farmName || !hasFarmLocation(currentFarm) || !uploadedLandDoc}
                         className={`w-full py-3 rounded-xl font-bold border transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${
                           isMainnet 
                             ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/30 disabled:hover:bg-emerald-500/10' 
@@ -1095,7 +1096,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                         }`}
                     >
                         <Plus size={18} />
-                        {!uploadedLandDoc ? 'Upload Land Document to Continue' : 'Add Farm to List'}
+                        {!hasFarmLocation(currentFarm) ? 'Set Farm Location to Continue' : !uploadedLandDoc ? 'Upload Land Document to Continue' : 'Add Farm to List'}
                     </button>
                 </div>
 

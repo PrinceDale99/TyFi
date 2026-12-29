@@ -16,6 +16,7 @@ import { createPasskeyRouter } from './passkey/router';
 import { getBondPortfolio } from './bondService';
 import { fetchCropPrices, fetchCycloneStatus } from './oracles/publicFeeds';
 import { flushOfflineQueue } from './offlineQueue';
+import { requireTwilioSignature } from './twilioSignature';
 import { executeMicroloanPipeline } from './loanService';
 import { captureGeminiGeneration, createAiTraceId } from './aiObservability';
 import { logPostHog } from './posthogLogs';
@@ -705,7 +706,7 @@ app.post('/api/ai/translate', async (req, res) => {
   }
 });
 
-app.post('/api/sms/webhook', smsLimiter, async (req, res) => {
+app.post('/api/sms/webhook', smsLimiter, requireTwilioSignature, async (req, res) => {
   // Pass db to the handler so it can interact with Firestore
   try {
     await handleIncomingSms(req, res, db);

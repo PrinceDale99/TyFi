@@ -72,11 +72,11 @@ Mang Kanor registers his farm **once** on his mobile phone and pays a micro-prem
 | Claims adjuster required | ✅ Eliminated by `ParametricBands` math |
 | 3–6 month wait | ✅ Sub-5-second on-chain disbursement |
 | $10 policy not viable | ✅ Sub-cent Stellar fees make it viable |
-| Internet required | ✅ 2G SMS fallback for offline storms |
+| Internet required | ✅ 2G SMS fallback for offline storms (under maintenance) |
 | Trust the insurer | ✅ Smart contract physically cannot be blocked |
 
 - **🛰️ Elimination of Claims Adjuster** — Purely mathematical `ParametricBands` with cryptographic weather oracle verification. Human bias removed.
-- **📡 Offline Resilience** — When cell towers go down in severe typhoons, TyFi's SMS Mesh allows gasless claims via **2G text messaging**.
+- **📡 Offline Resilience** — When cell towers go down in severe typhoons, TyFi's SMS Mesh allows gasless claims via **2G text messaging**. *Under maintenance: claims by text are turned off for now.*
 - **🤖 AI-Powered Underwriting** — Gemini 2.5 Pro analyzes satellite imagery and farm docs via OCR. Onboarding in seconds, not weeks.
 - **🔐 Zero-Trust Payouts** — The Soroban smart contract holds liquidity in escrow. The insurer **physically cannot** stop the payout.
 
@@ -247,7 +247,7 @@ The Noir version, its on-chain verifier and how the two compare: [`circuits/weat
 <details>
 <summary><strong>📱 Offline & Accessibility</strong></summary>
 
-- **Twilio Offline Mesh & SMS Fallback** — `CLAIM POL-123` via SMS. Gasless Soroban relayer executes the contract on the farmer's behalf.
+- **Twilio Offline Mesh & SMS Fallback** — `CLAIM POL-123` via SMS (under maintenance). Gasless Soroban relayer executes the contract on the farmer's behalf.
 - **Offline Map Caching** — Leaflet.js proactively caches province data for viewing risk zones on intermittent 3G.
 - **Local Language Support** — UI and push notifications translated into Tagalog and Bisaya via AI (i18n).
 - **Progressive Web App (PWA)** — Fully responsive, optimized for low-end Android devices common in rural areas.

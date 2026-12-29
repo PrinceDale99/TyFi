@@ -96,6 +96,7 @@ const CertificateList = lazy(() => import('./components/CertificateList'));
 const SubsidyMarketplace = lazy(() => import('./components/SubsidyMarketplace'));
 const DocsTab = lazy(() => import('./components/DocsTab'));
 import { formatVaultXlm, poolShareText, reserveRatioText } from './lib/vaultNumbers';
+import { FARM_LOCATION_HINT, hasFarmLocation } from './lib/farmLocation';
 
 const SponsorVerification = lazy(() => import('./components/SponsorVerification'));
 import { registerForSubsidy, getUserProfile, saveUserProfile, logPayout } from './services/firebaseService';
@@ -421,15 +422,23 @@ function App() {
   // new policies there (#18). Re-read every minute while the modal is open.
   const { alert: stormAlert } = useStormAlert(profileForm.region, network, isAddFarmModalOpen);
 
-  const [newFarmForm, setNewFarmForm] = useState({
+  const [newFarmForm, setNewFarmForm] = useState<{
+    farmName: string;
+    cropType: string;
+    plantingDate: string;
+    farmSize: number;
+    initialInvestment: number;
+    expectedHarvestValue: number;
+    /** Unset until the farmer searches for the place or marks it on the map. */
+    latitude?: number;
+    longitude?: number;
+  }>({
     farmName: '',
     cropType: 'Rice',
     plantingDate: new Date().toISOString().split('T')[0],
     farmSize: 1.5,
     initialInvestment: 250,
-    expectedHarvestValue: 1000,
-    latitude: 13.421,
-    longitude: 123.413
+    expectedHarvestValue: 1000
   });
 
   const [modalLandDocType, setModalLandDocType] = useState<'deed_of_sale' | 'land_title'>('land_title');
@@ -757,28 +766,35 @@ function App() {
     }
   };
 
-  const handleContributeLiquidity = async (type: 'lp' | 'subsidy') => {
-    if (fundingAmount <= 0) {
+  /** Without `typed`, uses the amount, currency and mode of the Vault page form. */
+  const handleContributeLiquidity = async (
+    type: 'lp' | 'subsidy',
+    typed?: { amountXlm: number; mode: 'deposit' | 'withdraw' },
+  ) => {
+    const amount = typed ? typed.amountXlm : fundingAmount;
+    const currency = typed ? 'XLM' : fundingCurrency;
+    const mode = typed ? typed.mode : stakingMode;
+    if (!(amount > 0)) {
       addNotification(`Please enter a valid amount greater than 0`, 'warning');
       return;
     }
 
     // Without a live price an amount in pesos cannot be turned into XLM.
-    if (fundingCurrency === 'PHP' && xlmRate === null) {
+    if (currency === 'PHP' && xlmRate === null) {
       addNotification('The peso price is unavailable right now. Please enter the amount in XLM.', 'warning');
       return;
     }
-    const amountXlm = fundingCurrency === 'XLM' ? fundingAmount : fundingAmount / (xlmRate as number);
+    const amountXlm = currency === 'XLM' ? amount : amount / (xlmRate as number);
 
     // For withdraw, we don't need a payment modal, just use web3 wallet
-    if (type === 'lp' && stakingMode === 'withdraw') {
+    if (type === 'lp' && mode === 'withdraw') {
       if (!isWalletConnected || !walletAddress) {
         addNotification('Please connect your wallet first', 'warning');
         return;
       }
       addNotification(`Initiating withdrawal of ${amountXlm.toLocaleString()} XLM on ${network}...`, 'info');
       try {
-        const txHash = await contributeLiquidityOnChain(walletAddress, amountXlm, type, stakingMode, network);
+        const txHash = await contributeLiquidityOnChain(walletAddress, amountXlm, type, mode, network);
         capturePostHogEvent('liquidity_withdrawal_completed', {
           amount_xlm: amountXlm,
           network,
@@ -794,7 +810,7 @@ function App() {
     setPaymentIntent({
       type,
       amountXlm,
-      stakingMode
+      stakingMode: mode
     });
   };
 
@@ -1282,6 +1298,10 @@ function App() {
       addNotification('Please enter a farm name', 'warning');
       return;
     }
+    if (!hasFarmLocation(newFarmForm)) {
+      addNotification(FARM_LOCATION_HINT, 'warning');
+      return;
+    }
     if (!modalUploadedLandDoc) {
       addNotification('Please upload a land ownership proof document', 'warning');
       return;
@@ -1301,8 +1321,8 @@ function App() {
       farmSize: Number(newFarmForm.farmSize),
       initialInvestment: Number(newFarmForm.initialInvestment),
       expectedHarvestValue: Number(newFarmForm.expectedHarvestValue),
-      latitude: Number(newFarmForm.latitude),
-      longitude: Number(newFarmForm.longitude),
+      latitude: newFarmForm.latitude,
+      longitude: newFarmForm.longitude,
       totalCropValue, // Standard buffer
       isInsured: !profileForm.isSeekingAssistance,
       landDocument: {
@@ -1357,9 +1377,7 @@ function App() {
       plantingDate: new Date().toISOString().split('T')[0],
       farmSize: 1.5,
       initialInvestment: 250,
-      expectedHarvestValue: 1000,
-      latitude: 13.421,
-      longitude: 123.413
+      expectedHarvestValue: 1000
     });
     setModalUploadedLandDoc(null);
     setModalLandDocType('land_title');
@@ -2333,8 +2351,8 @@ function App() {
             totalVaultTVL={currentTvl}
             activeCoverage={contractCoverage}
             notificationHistory={notificationHistory}
-            onAddLiquidity={handleContributeLiquidity}
-            onWithdrawLiquidity={(amount: string) => { setFundingAmount(Number(amount)); setStakingMode('withdraw'); handleContributeLiquidity('lp'); }}
+            onAddLiquidity={(amountXlm) => handleContributeLiquidity('lp', { amountXlm, mode: 'deposit' })}
+            onWithdrawLiquidity={(amountXlm) => handleContributeLiquidity('lp', { amountXlm, mode: 'withdraw' })}
           />
         ) : (
           <div className="container mx-auto max-w-5xl">
@@ -3664,7 +3682,7 @@ function App() {
                   <div className="space-y-1">
                     <label className="flex items-center justify-between text-[10px] mb-1">
                       <span className="text-slate-400 font-black uppercase tracking-wider">📍 Farm Location Search (OpenStreetMap)</span>
-                      {newFarmForm.latitude !== undefined && (
+                      {hasFarmLocation(newFarmForm) && (
                         <span className="text-[8px] text-emerald-400 font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
                           {newFarmForm.latitude.toFixed(4)}, {newFarmForm.longitude.toFixed(4)}
                         </span>
@@ -3730,6 +3748,7 @@ function App() {
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">🗺️ Pinpoint Farm Location</label>
+                    {!hasFarmLocation(newFarmForm) && <p className="text-[10px] text-amber-300">{FARM_LOCATION_HINT}</p>}
                     <div className="h-[150px] w-full rounded-xl overflow-hidden border border-white/10 relative z-10">
                       <MapContainer
                         center={[
@@ -3755,11 +3774,9 @@ function App() {
                             newFarmForm.longitude ?? (regionCoordinates[profileForm.region]?.lng ?? 123.413)
                           ]} 
                         />
+                        {hasFarmLocation(newFarmForm) && (
                         <Marker
-                          position={[
-                            newFarmForm.latitude ?? (regionCoordinates[profileForm.region]?.lat ?? 13.421),
-                            newFarmForm.longitude ?? (regionCoordinates[profileForm.region]?.lng ?? 123.413)
-                          ]}
+                          position={[newFarmForm.latitude, newFarmForm.longitude]}
                           draggable={true}
                           eventHandlers={{
                             dragend(e) {
@@ -3785,6 +3802,7 @@ function App() {
                             iconAnchor: [12, 24],
                           })}
                         />
+                        )}
                       </MapContainer>
                     </div>
                   </div>
@@ -3915,14 +3933,14 @@ function App() {
                 </button>
                 <button
                   type="submit"
-                  disabled={!modalUploadedLandDoc || !newFarmForm.farmName || !!stormAlert}
+                  disabled={!modalUploadedLandDoc || !newFarmForm.farmName || !hasFarmLocation(newFarmForm) || !!stormAlert}
                   className={`flex-1 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     isMainnet 
                       ? 'bg-emerald-500 hover:bg-emerald-400 shadow-emerald-500/20' 
                       : 'bg-sky-500 hover:bg-sky-400 shadow-sky-500/20'
                   }`}
                 >
-                  {stormAlert ? 'Cover paused' : !modalUploadedLandDoc ? 'Upload Land Document' : 'Insure Farm'}
+                  {stormAlert ? 'Cover paused' : !hasFarmLocation(newFarmForm) ? 'Set Farm Location' : !modalUploadedLandDoc ? 'Upload Land Document' : 'Insure Farm'}
                 </button>
               </div>
             </form>

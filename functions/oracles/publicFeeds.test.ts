@@ -60,11 +60,13 @@ test('PAGASA decides the status when it can be read', async () => {
 });
 
 test('a text-message claim goes on only when both sources see a storm', () => {
-  assert.equal(claimStormCheck({ status: 'active', worldwideStorms: 1 }), 'confirmed');
-  assert.equal(claimStormCheck({ status: 'active', worldwideStorms: 0 }), 'unknown');
-  assert.equal(claimStormCheck({ status: 'active', worldwideStorms: null }), 'unknown');
-  assert.equal(claimStormCheck({ status: 'unknown', worldwideStorms: 3 }), 'unknown');
-  assert.equal(claimStormCheck({ status: 'none', worldwideStorms: 3 }), 'none');
+  const check = (status: 'active' | 'none' | 'unknown', worldwideStorms: number | null) =>
+    claimStormCheck({ status, worldwideStorms, signalRegions: ['Bicol_Region'], signalsComplete: true }, 'Bicol Region');
+  assert.equal(check('active', 1), 'confirmed');
+  assert.equal(check('active', 0), 'unknown');
+  assert.equal(check('active', null), 'unknown');
+  assert.equal(check('unknown', 3), 'unknown');
+  assert.equal(check('none', 3), 'none');
 });
 
 test('the claim message does not say there is no storm when the source failed', () => {
