@@ -96,3 +96,55 @@ const Unavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
     </div>
   );
 };
+
+export interface TransparencyViewProps {
+  timeline: Timeline;
+  /** Null while being read for the first time. */
+  alerts: AlertReads | null;
+  holds: HoldReads;
+  disputeWindow: Read<number> | null;
+  nowMs: number;
+  onRetry: () => void;
+}
+
+/** The page for one set of readings. Has no data access of its own, so tests can render every state. */
+export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, alerts, holds, disputeWindow, nowMs, onRetry }) => {
+  const { t, i18n } = useTranslation();
+  const { events, backend, failed } = timeline;
+  const place = (e: ChainEvent) => ({ storm: e.typhoonId, region: regionName(e.region ?? '') });
+  /** What a list shows while there is nothing to list: loading, failed or empty. */
+  const instead = (empty: string) => (failed ? <Unavailable onRetry={onRetry} /> : events ? <Note>{empty}</Note> : <Note>{t('transparency.loading')}</Note>);
+  const ofType = (type: ChainEvent['type']) => (events ?? []).filter((e) => e.type === type);
+
+  return (
+    <div className="min-h-screen bg-[#020617] text-slate-200">
+      <div className="mx-auto max-w-5xl space-y-10 px-4 py-8">
+        <header className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <a href="/" className="inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300">
+              <ArrowLeft size={16} aria-hidden="true" /> {t('transparency.back')}
+            </a>
+            <label className="flex items-center gap-2 text-sm text-slate-300">
+              {t('transparency.language')}
+              <select value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)} className="min-h-[44px] rounded-xl border border-white/20 bg-slate-900 px-3 text-white">
+                {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 font-bold text-amber-100">{t('transparency.testnet')}</p>
+          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">{t('transparency.title')}</h1>
+          <p className="max-w-3xl text-slate-300">{t('transparency.intro')}</p>
+          <p className="max-w-3xl text-sm text-slate-300">{t('transparency.testNote')}</p>
+          <div className="space-y-1 text-sm text-slate-300">
+            <p>{t('transparency.lastUpdated', { time: timeline.lastUpdatedAt ? manila(timeline.lastUpdatedAt) : failed ? t('transparency.unavailable') : t('transparency.loading') })}</p>
+            <p className="break-all">{t('transparency.vault')}: <OutLink href={vaultUrl}><span className="break-all font-mono">{VAULT_ID}</span></OutLink></p>
+            <p className="max-w-3xl">{t('transparency.savedNote')}</p>
+          </div>
+        </header>
+
+        <main className="space-y-12">
+        </main>
+      </div>
+    </div>
+  );
+};
