@@ -16,6 +16,7 @@ import { oracleRouter } from './oracle';
 import { createPasskeyRouter } from './passkey/router';
 import { createTransparencyRouter } from './transparencyRouter';
 import { FirestoreQueueStore, createVerificationRouter } from './verificationQueue';
+import { FirestoreProfileStore, createProfileRouter } from './savedProfile';
 import { getBondPortfolio } from './bondService';
 import { fetchCropPrices, fetchCycloneStatus } from './oracles/publicFeeds';
 import { flushOfflineQueue } from './offlineQueue';
@@ -97,6 +98,8 @@ const microloanLimiter = rateLimit({
 
 // Farmers waiting for co-op verification. Before express.json(), which would accept larger bodies.
 app.use('/api', createVerificationRouter({ store: () => (admin.apps.length ? new FirestoreQueueStore(admin.firestore()) : null) }));
+// A wallet's owner loads their own saved profile by signing a message. Has its own smaller body limit too.
+app.use('/api/profile', createProfileRouter({ store: () => (admin.apps.length ? new FirestoreProfileStore(admin.firestore()) : null) }));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
