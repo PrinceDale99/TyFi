@@ -65,3 +65,43 @@ test('malformed events are skipped and reported; other vault events are ignored'
   assert.equal(skipped.length, bad.length);
   assert.equal(decodeChainEvent({ ...REAL.hold_created, inSuccessfulContractCall: false }, 'rpc'), null);
 });
+
+// ── Supabase ───────────────────────────────────────────────────────────────
+
+test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
+  const requests: { method: string; url: URL; prefer: string; body: any }[] = [];
+  let reply: { status: number; body: unknown } = { status: 201, body: null };
+  const fetchFn = async (input: any, init: any) => {
+    requests.push({ method: init.method, url: new URL(String(input)), prefer: new Headers(init.headers).get('prefer') ?? '', body: init.body && JSON.parse(init.body) });
+    return new Response(reply.body === null ? null : JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
+  };
+  const store = new SupabaseEventStore(createClient('http://db.test', 'test-key', { global: { fetch: fetchFn as typeof fetch } }), VAULT_ID);
+
+  await store.add([]);
+  assert.equal(requests.length, 0);
+  await store.add(SEED.events);
+  const add = requests.pop()!;
+  assert.equal(add.url.pathname, '/rest/v1/chain_events');
+  assert.equal(add.url.searchParams.get('on_conflict'), 'id');
+  assert.match(add.prefer, /resolution=ignore-duplicates/);
+
+  // What was written comes back as the same events.
+  reply = { status: 200, body: add.body.map((r: any) => ({ ...r, occurred_at: r.occurred_at.replace('.000Z', '+00:00') })) };
+  assert.deepEqual(await store.page({ types: ['hold_created', 'payout_claimed'], limit: 5, before: SEED.events[3].id }), SEED.events);
+  const q = requests.pop()!.url.searchParams;
+  assert.deepEqual([q.get('contract_id'), q.get('type'), q.get('id'), q.get('order'), q.get('limit')], [`eq.${VAULT_ID}`, 'in.(hold_created,payout_claimed)', `lt.${SEED.events[3].id}`, 'id.desc', '5']);
+
+  const state: IndexerState = { cursor: cursorAt(5), lastLedger: 5, updatedAt: '2027-01-01T00:00:00.000Z', gaps: [{ fromLedger: 1, toLedger: 2 }] };
+  reply = { status: 201, body: null };
+  await store.saveState(state);
+  const row = requests.pop()!.body;
+  reply = { status: 200, body: [row] };
+  assert.deepEqual(await store.getState(), state);
+  reply = { status: 200, body: [] };
+  assert.equal(await store.getState(), null);
+
+  reply = { status: 404, body: { message: 'table not found' } };
+  await assert.rejects(store.page({ limit: 1 }), /table not found/);
+  await assert.rejects(store.add(SEED.events), /table not found/);
+  await assert.rejects(store.getState(), /table not found/);
+});
