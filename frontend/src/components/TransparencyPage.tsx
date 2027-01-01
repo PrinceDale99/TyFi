@@ -1,0 +1,50 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  AlertTriangle, ArrowLeft, Ban, CheckCircle2, HelpCircle, Clock, CloudLightning, ExternalLink, History, Hourglass, Unlock, RefreshCw, UserCheck, UserX, type LucideIcon,
+} from 'lucide-react';
+import type { ChainEvent } from '../lib/chainEventDecode';
+import { formatCountdown } from '../lib/payoutHold';
+import { formatManila } from '../lib/stormLockout';
+import {
+  FAILED, activeAlerts, fetchBackendEvents, fetchRecentEvents, followTimeline, formatStroops, holdEntries, holdsToRead, isMonth1, isTestStorm,
+  pastAlerts, readAlerts, readDisputeWindow, readHolds, regionName, regionsToCheck, shortAddress, txUrl, vaultUrl, VAULT_ID,
+  type AlertReads, type HoldEntry, type HoldReads, type PastAlert, type Read, type Timeline,
+} from '../lib/transparency';
+
+const LANGUAGES = [['en', 'English'], ['tl', 'Tagalog'], ['ceb', 'Cebuano'], ['war', 'Waray']] as const;
+const LIVE_REFRESH_MS = 120_000;
+/** After a countdown ends, ask the vault this often until it answers. */
+const RECHECK_MS = 5_000;
+
+const manila = (iso: string) => formatManila(Date.parse(iso) / 1000);
+
+type Tone = 'good' | 'wait' | 'stop' | 'plain';
+const TONES: Record<Tone, string> = {
+  good: 'border-emerald-500/40 text-emerald-200',
+  wait: 'border-amber-500/40 text-amber-200',
+  stop: 'border-rose-500/40 text-rose-200',
+  plain: 'border-slate-500/50 text-slate-200',
+};
+
+/** Always an icon and words, never colour alone. */
+const Status: React.FC<{ icon: LucideIcon; tone: Tone; children: React.ReactNode }> = ({ icon: Icon, tone, children }) => (
+  <span className={`inline-flex items-center gap-1.5 rounded-lg border bg-white/5 px-2.5 py-1 text-sm font-bold ${TONES[tone]}`}>
+    <Icon size={15} aria-hidden="true" className="shrink-0" /> {children}
+  </span>
+);
+
+const Tag: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="rounded-md border border-slate-600 px-2 py-0.5 text-xs text-slate-300">{children}</span>
+);
+
+const OutLink: React.FC<{ href: string; children: React.ReactNode; hash?: string }> = ({ href, children, hash }) => {
+  const { t } = useTranslation();
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer"
+      className="inline-flex min-h-[44px] items-center gap-1.5 break-words text-sm font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+      <ExternalLink size={14} aria-hidden="true" className="shrink-0" />
+      <span>{children}{hash && <span className="font-mono"> {hash.slice(0, 8)}…</span>}<span className="sr-only"> ({t('transparency.newTab')})</span></span>
+    </a>
+  );
+};
