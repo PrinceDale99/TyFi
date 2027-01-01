@@ -73,3 +73,26 @@ const Entry: React.FC<{ event: ChainEvent | null; sentence: string; status?: Rea
     </li>
   );
 };
+
+const Section: React.FC<{ id: string; title: string; about?: string; children: React.ReactNode }> = ({ id, title, about, children }) => (
+  <section aria-labelledby={id} className="space-y-3">
+    <h2 id={id} className="text-xl font-black text-white">{title}</h2>
+    {about && <p className="max-w-3xl text-sm text-slate-300">{about}</p>}
+    {children}
+  </section>
+);
+
+const List: React.FC<{ children: React.ReactNode }> = ({ children }) => <ul className="grid gap-3 lg:grid-cols-2">{children}</ul>;
+const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => <p className="rounded-2xl border border-dashed border-white/15 p-4 text-slate-300">{children}</p>;
+
+const Unavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-500/40 p-4">
+      <Status icon={AlertTriangle} tone="wait">{t('transparency.unavailable')}</Status>
+      <button type="button" onClick={onRetry} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/20 px-4 font-bold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300">
+        <RefreshCw size={15} aria-hidden="true" /> {t('transparency.retry')}
+      </button>
+    </div>
+  );
+};
