@@ -1,0 +1,318 @@
+{
+  "contractId": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
+  "coveredThroughLedger": 6550916,
+  "savedAt": "2027-01-01T04:37:32.000Z",
+  "events": [
+    {
+      "id": "0022970889553354752-0000000001",
+      "type": "consensus_reached",
+      "ledger": 5348327,
+      "at": "2026-10-23T14:20:22.000Z",
+      "txHash": "eeae878fe0d4bd90b679078e75c740273d29fcce80b7db5187af020d259c82c3",
+      "region": "Week4_Test",
+      "typhoonId": "E2E_CHECK_1",
+      "data": {
+        "damagePercent": 70
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0022971250330591232-tx",
+      "type": "farmer_verified",
+      "ledger": 5348411,
+      "at": "2026-10-23T14:27:22.000Z",
+      "txHash": "7b0944b8457faa339b94ede5b1432c1fc393a9ceb32834380667d8d65dcb1df2",
+      "region": null,
+      "typhoonId": null,
+      "data": {
+        "farmer": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+        "isVerified": true
+      },
+      "source": "transaction"
+    },
+    {
+      "id": "0023032303290728448-0000000001",
+      "type": "consensus_reached",
+      "ledger": 5362626,
+      "at": "2026-10-24T10:11:57.000Z",
+      "txHash": "98eee50cf45191c9b69334c33d4729565100bfd939399f84dbfb28fe4c8ee6af",
+      "region": "Eastern_Visayas",
+      "typhoonId": "ODETTE_2026",
+      "data": {
+        "damagePercent": 85
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0023032320470597632-0000000001",
+      "type": "payout_claimed",
+      "ledger": 5362630,
+      "at": "2026-10-24T10:12:17.000Z",
+      "txHash": "d9962ba020588862def4e25f6fc348cfd8f660516d336cc726a6f1ba7d497706",
+      "region": null,
+      "typhoonId": "ODETTE_2026",
+      "data": {
+        "farmer": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+        "farmId": "TYFI_COOP_FARM_01",
+        "damagePercent": 85,
+        "amountStroops": "1700000000"
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0023051583398928384-0000000001",
+      "type": "consensus_reached",
+      "ledger": 5367115,
+      "at": "2026-10-24T16:26:02.000Z",
+      "txHash": "fe1d7daa92840a20507282394cd19cacf141f90b0826dfcbd2a59d50a16bab1f",
+      "region": "Y",
+      "typhoonId": "X",
+      "data": {
+        "damagePercent": 85
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0023051643528429568-0000000001",
+      "type": "consensus_reached",
+      "ledger": 5367129,
+      "at": "2026-10-24T16:27:12.000Z",
+      "txHash": "6fe00c6dbd575d190e7fca544e9846adfca2280a6b1ba405f4391c44f818736b",
+      "region": "Eastern_Visayas",
+      "typhoonId": "KRISTINE_2026",
+      "data": {
+        "damagePercent": 85
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0023051656413372416-0000000001",
+      "type": "payout_claimed",
+      "ledger": 5367132,
+      "at": "2026-10-24T16:27:27.000Z",
+      "txHash": "194bb2bd96d8facc3605be4fc7675aa717c34936d510adc80f9e5654f525053d",
+      "region": null,
+      "typhoonId": "KRISTINE_2026",
+      "data": {
+        "farmer": "CCMMEA3XNM2OMEOBRU7PO2ZWQUD4BD3NQDPLPMM6MGMFRRASK4CPFIB5",
+        "farmId": "TYFI_COOP_FARM_02",
+        "damagePercent": 85,
+        "amountStroops": "2125000000"
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0027337166191468544-tx",
+      "type": "farmer_verified",
+      "ledger": 6364930,
+      "at": "2026-12-21T10:18:26.000Z",
+      "txHash": "0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276",
+      "region": null,
+      "typhoonId": null,
+      "data": {
+        "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+        "isVerified": true
+      },
+      "source": "transaction"
+    },
+    {
+      "id": "0027337174781440000-tx",
+      "type": "farmer_verified",
+      "ledger": 6364932,
+      "at": "2026-12-21T10:18:36.000Z",
+      "txHash": "7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9",
+      "region": null,
+      "typhoonId": null,
+      "data": {
+        "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+        "isVerified": true
+      },
+      "source": "transaction"
+    },
+    {
+      "id": "0027337183371321344-tx",
+      "type": "farmer_verified",
+      "ledger": 6364934,
+      "at": "2026-12-21T10:18:46.000Z",
+      "txHash": "fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e",
+      "region": null,
+      "typhoonId": null,
+      "data": {
+        "farmer": "GDF27GNR2YXNWC26UC4KMSNU2ZUWIYF67UZNTOQCG3KDCPYMI6NQQB3R",
+        "isVerified": true
+      },
+      "source": "transaction"
+    },
+    {
+      "id": "0027337290745503744-0000000000",
+      "type": "storm_alert_set",
+      "ledger": 6364959,
+      "at": "2026-12-21T10:20:51.000Z",
+      "txHash": "a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764",
+      "region": "Eastern_Visayas",
+      "typhoonId": "SIMULATED",
+      "data": {
+        "expiresAt": 1797891635
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0027337548443512832-0000000000",
+      "type": "storm_alert_cleared",
+      "ledger": 6365019,
+      "at": "2026-12-21T10:25:51.000Z",
+      "txHash": "8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be",
+      "region": "Eastern_Visayas",
+      "typhoonId": null,
+      "data": {},
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0027337574213308416-0000000000",
+      "type": "storm_alert_set",
+      "ledger": 6365025,
+      "at": "2026-12-21T10:26:21.000Z",
+      "txHash": "1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb",
+      "region": "Bicol_Region",
+      "typhoonId": "GUARDIAN_TEST",
+      "data": {
+        "expiresAt": 1797852374
+      },
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0027337582803234816-0000000000",
+      "type": "storm_alert_cleared",
+      "ledger": 6365027,
+      "at": "2026-12-21T10:26:31.000Z",
+      "txHash": "3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc",
+      "region": "Bicol_Region",
+      "typhoonId": null,
+      "data": {},
+      "source": "stellar_expert"
+    },
+    {
+      "id": "0027632213264793600-0000000000",
+      "type": "hold_created",
+      "ledger": 6433626,
+      "at": "2026-12-25T09:43:09.000Z",
+      "txHash": "c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2A_669705be11e59713",
+      "data": {
+        "releaseAt": 1798192389
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027632213264793600-0000000001",
+      "type": "consensus_reached",
+      "ledger": 6433626,
+      "at": "2026-12-25T09:43:09.000Z",
+      "txHash": "c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2A_669705be11e59713",
+      "data": {
+        "damagePercent": 80
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647048081858560-0000000001",
+      "type": "payout_claimed",
+      "ledger": 6437080,
+      "at": "2026-12-25T14:30:59.000Z",
+      "txHash": "ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f",
+      "region": null,
+      "typhoonId": "W2A_669705be11e59713",
+      "data": {
+        "farmer": "GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM",
+        "farmId": "W1_FARM_1",
+        "damagePercent": 80,
+        "amountStroops": "2000000000"
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647065261690880-0000000000",
+      "type": "hold_created",
+      "ledger": 6437084,
+      "at": "2026-12-25T14:31:19.000Z",
+      "txHash": "73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "releaseAt": 1798209679
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647065261690880-0000000001",
+      "type": "consensus_reached",
+      "ledger": 6437084,
+      "at": "2026-12-25T14:31:19.000Z",
+      "txHash": "73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "damagePercent": 100
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647078146564096-0000000000",
+      "type": "hold_cancelled",
+      "ledger": 6437087,
+      "at": "2026-12-25T14:31:34.000Z",
+      "txHash": "572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "cancelledAt": 1798209094
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647091031519232-0000000000",
+      "type": "hold_created",
+      "ledger": 6437090,
+      "at": "2026-12-25T14:31:49.000Z",
+      "txHash": "3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "releaseAt": 1798209709
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647091031519232-0000000001",
+      "type": "consensus_reached",
+      "ledger": 6437090,
+      "at": "2026-12-25T14:31:49.000Z",
+      "txHash": "3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e",
+      "region": "Eastern_Visayas",
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "damagePercent": 40
+      },
+      "source": "saved_snapshot"
+    },
+    {
+      "id": "0027647615017480192-0000000001",
+      "type": "payout_claimed",
+      "ledger": 6437212,
+      "at": "2026-12-25T14:41:59.000Z",
+      "txHash": "1ac271eb6e47d6d35d2cfd9e28c1b25747f2f220be730006e268b4f168c1f3af",
+      "region": null,
+      "typhoonId": "W2B_45405a0fb535217b",
+      "data": {
+        "farmer": "GACVUJCWA5DU527SSZSMYUAQUZ7JODLZXEIUBBJOZNYY73FRRC6ARV2J",
+        "farmId": "W1_FARM_2",
+        "damagePercent": 40,
+        "amountStroops": "1000000000"
+      },
+      "source": "saved_snapshot"
+    }
+  ]
+}
