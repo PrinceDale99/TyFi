@@ -111,6 +111,18 @@ test('running twice, or reading a page again, stores nothing twice', async () =>
   assert.deepEqual(await ledgers(store), [105, 105]);
 });
 
+test('a restart continues from the saved cursor', async () => {
+  const store = new MemoryEventStore();
+  const range = { oldest: 50, latest: 120 };
+  const rpc = fakeRpc([rawAt(110), rawAt(125)], range);
+  await run(rpc.call, store);
+  range.latest = 130;
+  rpc.starts.length = 0;
+  await run(rpc.call, store);
+  assert.deepEqual(rpc.starts, [cursorAt(120)]);
+  assert.deepEqual(await ledgers(store), [125, 110]);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
