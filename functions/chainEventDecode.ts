@@ -57,3 +57,16 @@ export interface RawChainEvent {
   value: string;
   inSuccessfulContractCall?: boolean;
 }
+
+const fail = (what: string): never => {
+  throw new Error(`unexpected ${what}`);
+};
+const text = (v: unknown, what: string): string => (typeof v === 'string' && v.length > 0 ? v : fail(what));
+const address = (v: unknown): string =>
+  typeof v === 'string' && (StrKey.isValidEd25519PublicKey(v) || StrKey.isValidContract(v)) ? v : fail('address');
+const time = (v: unknown, what: string): number =>
+  typeof v === 'bigint' && v > 0n && v < 100_000_000_000n ? Number(v) : fail(what);
+const percent = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100 ? v : fail('percentage'));
+const tuple = (v: unknown, size: number): unknown[] => (Array.isArray(v) && v.length === size ? v : fail('value'));
+
+const isKnown = (name: unknown): name is ChainEventType => (CHAIN_EVENT_TYPES as readonly unknown[]).includes(name);
