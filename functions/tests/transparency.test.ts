@@ -280,6 +280,20 @@ test('the API returns only the listed public fields', async (t) => {
   assert.deepEqual(Object.keys(body).sort(), ['contractId', 'events', 'gaps', 'lastLedger', 'lastUpdatedAt', 'network', 'nextBefore', 'savedRecordsOnly']);
 });
 
+test('saved records are served, and labelled, when the database fails or is still empty', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const broken = { page: async () => { throw new Error('secret connection string'); }, getState: async () => null } as unknown as MemoryEventStore;
+  for (const store of [broken, new MemoryEventStore()]) {
+    const { status, body } = await (await serve(t, () => store))('?limit=100');
+    assert.equal(status, 200);
+    assert.equal(body.savedRecordsOnly, true);
+    assert.equal(body.events.length, SEED.events.length);
+    assert.equal(body.lastLedger, SEED.coveredThroughLedger);
+  }
+  const noSeed = await (await serve(t, () => broken, null))();
+  assert.deepEqual(noSeed, { status: 503, body: { error: 'Events unavailable' } });
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
