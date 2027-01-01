@@ -65,7 +65,7 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
 | Functions (`npm test`) | 123 | 0 |
-| Frontend (`vitest run`) | 169 | 0 |
+| Frontend (`vitest run`) | 171 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`) | 17 | 0 |
@@ -76,7 +76,7 @@ Before going to Supabase, the SQL was run in a local Postgres (pglite): each fil
 
 ## Screenshots
 
-In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page, alerts, held payouts, cancellations and paid claims. They show real testnet data from a local server. `mocked-active-alert-and-hold-phone390.png` is the exception: nothing was active that day, so its alert and hold are invented, and a yellow label on the image says so.
+In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page, alerts, held payouts, cancellations, verifications and paid claims. They show real testnet data from a local server. `mocked-active-alert-and-hold-phone390.png` is the exception: nothing was active that day, so its alert and hold are invented, and a yellow label on the image says so.
 
 ## Known limits
 
