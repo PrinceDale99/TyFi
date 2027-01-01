@@ -138,6 +138,26 @@ test('the cursor is saved only after the events are stored', async () => {
   assert.equal((await store.getState())!.lastLedger, 110);
 });
 
+test('a cursor older than the RPC keeps is recorded as a gap once', async () => {
+  const store = new MemoryEventStore();
+  await store.saveState({ cursor: cursorAt(100), lastLedger: 100, updatedAt: '2026-12-01T00:00:00.000Z', gaps: [] });
+  const log = mock.fn(quiet);
+  const range = { oldest: 200, latest: 230 };
+  const { call } = fakeRpc([rawAt(150), rawAt(210)], range);
+  await run(call, store, null, log);
+  await run(call, store, null, log);
+  const state = (await store.getState()) as IndexerState;
+  assert.deepEqual(state.gaps, [{ fromLedger: 101, toLedger: 201 }]);
+  assert.deepEqual(await ledgers(store), [210]);
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test('a first run that starts later than the saved records also records the gap', async () => {
+  const store = new MemoryEventStore();
+  await run(fakeRpc([], { oldest: 200, latest: 210 }).call, store, seedOf(100));
+  assert.deepEqual((await store.getState())!.gaps, [{ fromLedger: 101, toLedger: 201 }]);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
