@@ -47,9 +47,10 @@ The approval was signed offline and sent from the live console with a connected 
 Closing `user_profiles` to browsers had a side effect: a returning user on a browser with no local copy was shown sign-up again. Their profile was not deleted.
 
 - During sign-up the app now offers **Load my profile**. The wallet signs a short message (SEP-53, not a transaction) and the backend returns only that wallet's profile, and only six listed fields.
+- **Passkey wallets** confirm with one passkey prompt instead. The backend checks it against the key stored in the wallet on-chain, then returns the profile. If the wallet has none of its own, it uses the profile of the account it is linked to.
 - A message works once, for five minutes, for one wallet and network. `POST /api/profile/challenge` and `POST /api/profile/load` are limited to 20 requests a minute per visitor.
-- Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. **Not checked yet:** a real wallet on the live site.
-- **Limits:** passkey wallets and Albedo cannot use it yet. Profiles made or changed since 2027-01-01 are kept only in that browser, because browser writes are closed too.
+- Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. Passkeys were checked in Chrome with a virtual passkey and a simulated on-chain key: loading, a closed prompt, a removed passkey and a wallet with no profile. **Not checked yet:** a real wallet or passkey on the live site.
+- **Limits:** Albedo cannot use it, because it cannot sign messages. Profiles made or changed since 2027-01-01 are kept only in that browser, because browser writes are closed too.
 
 ## Entry check against the evidence files
 
@@ -102,8 +103,8 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 149 | 0 |
-| Frontend (`vitest run`) | 211 | 0 |
+| Functions (`npm test`) | 153 | 0 |
+| Frontend (`vitest run`) | 214 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`, `sign_verify_farmer.test.mjs`) | 19 | 0 |
