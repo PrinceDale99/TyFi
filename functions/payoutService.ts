@@ -2,6 +2,7 @@ import admin from 'firebase-admin';
 import { logEvent } from './logger';
 import { initiateFiatSweep } from './pdax';
 import { sendSms } from './smsHandler';
+import { FIAT_PAYOUTS_OFF, fiatPayoutsEnabled } from './fiatPayouts';
 
 // Helper to safely get Firestore
 function getDb(): FirebaseFirestore.Firestore | null {
@@ -22,13 +23,17 @@ export interface PayoutContext {
  * Safe payout abstraction layer.
  * Tries PDAX first. If unavailable (revoked credentials, network error, etc.),
  * queues the payout in Firestore for manual processing and notifies the farmer via SMS.
- * NEVER throws — the app will always continue running.
+ * Throws only when cash payouts are turned off: nothing is sent, queued or texted then.
  */
 export async function safeInitiatePayout(
   amountPHP: number,
   prefs: any,
   context: PayoutContext
 ): Promise<{ success: boolean; txId: string; mode: 'PDAX_LIVE' | 'MANUAL_QUEUE' }> {
+  if (!fiatPayoutsEnabled()) {
+    await logEvent('WARNING', 'Payout refused: cash payouts are turned off', { source: context.source });
+    throw new Error(FIAT_PAYOUTS_OFF);
+  }
   try {
     const txId = await initiateFiatSweep(amountPHP, prefs);
     await logEvent('INFO', 'safeInitiatePayout: PDAX payout succeeded', { txId, amountPHP, source: context.source });

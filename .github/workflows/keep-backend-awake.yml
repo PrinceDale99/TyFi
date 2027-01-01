@@ -1,28 +1,31 @@
-name: Keep backend awake
+name: Wake backend for the indexer
 
-# Render's free web services sleep after ~15 minutes without traffic, and the
-# first requests while waking fail without CORS headers (users see "blocked by
-# CORS policy"). A light health ping every 10 minutes keeps the instance warm;
-# one always-on service fits within Render's free 750 instance-hours/month.
+# Render's free web service sleeps after about 15 minutes without traffic. This
+# does not keep it awake. It wakes it twice a day, so the transparency indexer
+# (functions/chainEvents.ts) can read the vault events it missed. Stellar RPC
+# forgets events after about 7 days; anything not read by then is lost to it.
+# A red run means the backend was not reached. A 429 is Render's own protection:
+# leave it, and let the next run or a real visitor wake the backend.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 10,22 * * *" # 6:17 PM and 6:17 AM in the Philippines
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
-  ping:
+  wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 9 # two tries of up to 60 s, 5 minutes apart
     steps:
-      - name: Ping /api/health
+      - name: Ask /api/health
         run: |
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2; do
             if curl -fsS -m 60 https://tyfi-yzbn.onrender.com/api/health; then
-              echo " — backend is awake"; exit 0
+              echo " — backend is awake, the indexer starts by itself"; exit 0
             fi
-            echo "attempt ${attempt} failed, retrying (instance may be waking)…"
-            sleep 30
+            echo "attempt ${attempt} failed (backend still waking, or the request was refused)"
+            if [ "$attempt" -lt 2 ]; then sleep 300; fi
           done
-          echo "::warning::Backend did not answer /api/health"
+          echo "::error::Backend did not answer /api/health in 2 tries"
+          exit 1

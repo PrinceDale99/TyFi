@@ -8,6 +8,7 @@ export const oracleRouter = express.Router();
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 
 import { safeInitiatePayout } from './payoutService';
+import { fiatPayoutsEnabled } from './fiatPayouts';
 import { sendSms, smsUnderMaintenance } from './smsHandler';
 
 import { NETWORK_CONFIGS } from './config';
@@ -154,7 +155,9 @@ oracleRouter.post('/api/v1/scraper-update', async (req, res) => {
 
       // PRODUCTION AUTO-COLLECT LOGIC:
       // Fetch all users who have opted into Auto Collect
-      try {
+      if (!fiatPayoutsEnabled()) {
+        await logEvent('INFO', 'Auto Collect skipped: cash payouts are turned off');
+      } else try {
         await logEvent('INFO', 'Scanning Supabase for Auto Collect subscribers...');
         const { data: users, error } = await supabase
           .from('user_preferences')
