@@ -66,3 +66,18 @@ describe('holds', () => {
     expect(rows).toEqual([['3936076c', 40, 'open', undefined], ['73358902', 100, 'cancelled', '572f0390'], ['c8d6142d', 80, 'open', undefined]]);
   });
 });
+
+describe('alerts', () => {
+  const set = ev('storm_alert_set', 1000, { data: { expiresAt: 5000 } });
+  const alert = { typhoonId: 'T1', setAt: 1000, expiresAt: 5000, setBy: 'G' };
+  const outcome = (events: ChainEvent[], reads = {}, now = 2000) => pastAlerts(events, reads, now * 1000).map((a) => a.outcome);
+
+  it('an alert is active only while the vault says so and it has not expired', () => {
+    expect(activeAlerts([set], { Luzon: alert }, 2000_000)).toEqual([{ region: 'Luzon', alert, event: set }]);
+    expect(activeAlerts([set], { Luzon: alert }, 5000_000)).toEqual([]);
+    expect(activeAlerts([set], { Luzon: null }, 2000_000)).toEqual([]);
+    expect(activeAlerts([], { Luzon: alert }, 2000_000)[0].event).toBeNull();
+    expect(pastAlerts([set], { Luzon: alert }, 2000_000)).toEqual([]);
+  });
+
+});
