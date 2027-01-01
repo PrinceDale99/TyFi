@@ -2,7 +2,7 @@
 
 Goal: anyone can see the vault's storm alerts, held payouts, cancellations, verifications and paid claims, and check each one on Stellar Expert. Nothing here is deployed to mainnet. All amounts are testnet XLM, which has no value.
 
-**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), and the first farmer, a team test wallet, was verified through it.
+**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), and three farmers, all team test wallets, were verified through it.
 
 ## What was built
 
@@ -34,13 +34,17 @@ Screenshots: `live-page.png`, `live-holds.png`, `live-page-phone390.png`.
 
 Checked in a browser with the real vault (read only) and a local backend: sign-up with an unverified wallet was refused with error 4 and stayed on the payment step; an old approval and one from a stranger's key were refused. 
 
-### First farmer verified through the console
+### First farmers verified through the console
 
 | Farmer | When | Ledger | Transaction |
 |---|---|---|---|
 | `GC5W…O5ED`, team test wallet | 2027-01-01 09:32:13Z | 6,554,454 | [`075ed5ad…f1b97c`](https://stellar.expert/explorer/testnet/tx/075ed5ada57c02c0ba1ff294288b45a703e71158ab98e6cb8098d5c468f1b97c) |
+| `GBZZ…UZCV`, team test wallet | 2027-01-01 10:18:08Z | 6,555,005 | [`e321ba54…4a9174`](https://stellar.expert/explorer/testnet/tx/e321ba541523a23390e9331a3baf18d50cd74edc236950890cfbe8de0d4a9174) |
+| `GAYH…HZS7`, team test wallet | 2027-01-01 10:18:33Z | 6,555,010 | [`ace99d04…4bf982`](https://stellar.expert/explorer/testnet/tx/ace99d04e8a2018b2cc1d5b7000c5f82392fd125685d4be5785628f8464bf982) |
 
-The approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 29, and the live queue showed the farmer as verified. The sprint target is three farmers, so two are left.
+Each approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 31, and the live queue showed all three as verified. That meets the sprint target of three.
+
+The second and third farmers are new testnet wallets made for this test. An automated Chrome took them through the live site with demo details and a simulated Freighter that signed with each wallet's own key: sign-up, refusal by the vault, **Request verification**, then the console. They are not real farmers. Screenshot: `live-console-verified.png`.
 
 ## Loading a saved profile again
 
