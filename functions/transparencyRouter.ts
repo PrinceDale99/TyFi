@@ -45,3 +45,56 @@ export function parseQuery(q: Record<string, unknown>): EventQuery | string {
   }
   return query;
 }
+
+export function createTransparencyRouter(
+  getStore: () => EventStore = getEventStore,
+  seed: TransparencySeed | null = seedFor(VAULT_ID),
+  requestsPerMinute = 60,
+): Router {
+  const router = Router();
+  router.use(rateLimit({
+    windowMs: 60_000,
+    max: requestsPerMinute,
+    message: { error: 'Too many requests, please slow down.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+  }));
+
+  router.get('/events', async (req, res) => {
+    const query = parseQuery(req.query);
+    if (typeof query === 'string') return res.status(400).json({ error: query });
+
+    // One more than asked for, to know whether there is another page.
+    const wanted = { ...query, limit: query.limit + 1 };
+    let found: ChainEvent[];
+    let state = null;
+    let savedRecordsOnly = false;
+    try {
+      const store = getStore();
+      [found, state] = await Promise.all([store.page(wanted), store.getState()]);
+      // An empty new database must not hide what the repo already has.
+      if (!state && seed) {
+        savedRecordsOnly = true;
+        found = await new MemoryEventStore(seed.events).page(wanted);
+      }
+    } catch (e) {
+      await logEvent('ERROR', 'Transparency events: the database could not be read', { errorMessage: e instanceof Error ? e.message : String(e) });
+      if (!seed) return res.status(503).json({ error: 'Events unavailable' });
+      savedRecordsOnly = true;
+      found = await new MemoryEventStore(seed.events).page(wanted);
+    }
+    const events = found.slice(0, query.limit);
+    res.set('Cache-Control', 'public, max-age=15').json({
+      network: 'testnet',
+      contractId: VAULT_ID,
+      events: events.map(toPublic),
+      nextBefore: found.length > query.limit ? events[events.length - 1].id : null,
+      /** True when only the records saved in the repo could be served. */
+      savedRecordsOnly,
+      lastLedger: state?.lastLedger ?? (savedRecordsOnly ? seed!.coveredThroughLedger : null),
+      lastUpdatedAt: state?.updatedAt ?? (savedRecordsOnly ? seed!.savedAt : null),
+      gaps: state?.gaps ?? [],
+    });
+  });
+  return router;
+}
