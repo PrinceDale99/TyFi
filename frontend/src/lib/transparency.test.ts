@@ -93,4 +93,14 @@ describe('alerts', () => {
     expect(outcome([set, ev('storm_alert_cleared', 1500, { region: 'Samar' })], { Luzon: null })).toEqual(['ended']);
   });
 
+  it('checks all 18 regions of the app, and any other region that had an alert', () => {
+    const regions = regionsToCheck([set]);
+    expect(regions).toHaveLength(19);
+    expect(regions).toEqual(expect.arrayContaining(['Eastern_Visayas', 'Bicol_Region', 'Bangsamoro_Autonomous_Region_in_', 'Luzon']));
+    expect(regionName(regionSymbol('Bangsamoro Autonomous Region in Muslim Mindanao'))).toBe('Bangsamoro Autonomous Region in Muslim Mindanao');
+  });
+
+  it('one region that cannot be read does not hide the others', async () => {
+    expect(await readEach(['a', 'b', 'c'], async (k) => { if (k === 'b') throw new Error('rpc'); return null; })).toEqual({ a: null, b: FAILED, c: null });
+  });
 });
