@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { StrKey } from '@stellar/stellar-sdk';
 
+import type { ProfileStore } from '../savedProfile';
 import { logEvent } from '../logger';
 import { loadPasskeyConfig } from './config';
 import { KeyValidationError, parseKeyId, parsePublicKey } from './keys';
@@ -70,7 +71,7 @@ function sendError(res: Response, err: unknown, route: string) {
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Unexpected relayer error' } });
 }
 
-export function createPasskeyRouter(): Router {
+export function createPasskeyRouter({ profiles }: { profiles?: () => ProfileStore | null } = {}): Router {
   const router = Router();
   const loaded = loadPasskeyConfig();
 
@@ -84,7 +85,7 @@ export function createPasskeyRouter(): Router {
 
   const { config } = loaded as Extract<typeof loaded, { ok: true }>;
   const relayer = new PasskeyRelayer(config);
-  const deviceRoutes = registerDeviceRoutes(router, { relayer, config });
+  const deviceRoutes = registerDeviceRoutes(router, { relayer, config, profiles });
   console.log(`[Passkey] Relayer enabled on ${config.network}: factory ${config.factoryId}, sponsor ${relayer.sponsorPublicKey}`);
 
   router.get('/config', (_req, res) => {

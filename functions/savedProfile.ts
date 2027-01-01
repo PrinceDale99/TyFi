@@ -7,6 +7,9 @@
  *
  * The wallet signs `message` the SEP-53 way. A message works once, for five
  * minutes, for one address and network. It is not a transaction.
+ *
+ * Passkey wallets cannot sign text. They prove ownership with a passkey session
+ * and use GET /api/passkey/devices/profile (passkey/devicesRouter.ts).
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import express, { ErrorRequestHandler, Router } from 'express';
@@ -30,6 +33,15 @@ export class FirestoreProfileStore implements ProfileStore {
     return found.data() ?? null;
   }
 }
+
+/** The saved profile with only the listed fields, or null. */
+export async function readProfile(store: ProfileStore, address: string, network: Network): Promise<Profile | null> {
+  const saved = await store.get(address, network);
+  return saved && Object.fromEntries(PROFILE_FIELDS.filter((f) => saved[f] !== undefined).map((f) => [f, saved[f]]));
+}
+
+/** False for the empty profile the app used to save right after connecting. */
+export const isUseful = (p: Profile | null) => !!p && (!!p.role || p.isVerified === true || (Array.isArray(p.farms) && p.farms.length > 0));
 
 export const messageFor = (address: string, network: Network, expiresAt: number, nonce: string) => [
   'Load my saved TyFi profile.',
@@ -106,9 +118,7 @@ export function createProfileRouter({ store, now = Date.now, requestsPerMinute =
     const from = store();
     if (!from) return res.status(503).json({ error: 'unavailable' });
     try {
-      const saved = await from.get(address, network);
-      const profile = saved && Object.fromEntries(PROFILE_FIELDS.filter((f) => saved[f] !== undefined).map((f) => [f, saved[f]]));
-      res.json({ profile });
+      res.json({ profile: await readProfile(from, address, network) });
     } catch (e) {
       await logEvent('ERROR', 'Saved profile could not be read', { errorMessage: e instanceof Error ? e.message : String(e) });
       res.status(503).json({ error: 'unavailable' });

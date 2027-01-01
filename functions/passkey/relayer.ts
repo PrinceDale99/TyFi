@@ -161,6 +161,11 @@ export class PasskeyRelayer {
     return signer?.public_key ? Buffer.from(signer.public_key) : null;
   }
 
+  /** The account linked to `wallet` in the factory, or null. Linking needed both signatures. */
+  async getLinkedAccount(wallet: string): Promise<string | null> {
+    return ((await this.read(this.factory, 'linked_account', [nativeToScVal(Address.fromString(wallet))])) as string | undefined) ?? null;
+  }
+
   async health(): Promise<{ sponsorBalanceXlm: number; latestLedger: number }> {
     const [account, latest] = await Promise.all([
       this.server.getAccountEntry(this.sponsorPublicKey),
