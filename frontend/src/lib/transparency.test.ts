@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from 'vitest';
+import current from '../../../contracts/deployments/current.json';
+import seed from '../../../functions/data/transparency-seed.json';
+import ceb from '../locales/ceb.json';
+import en from '../locales/en.json';
+import tl from '../locales/tl.json';
+import war from '../locales/war.json';
+import type { ChainEvent } from './chainEventDecode';
+import {
+  FAILED, VAULT_ID, activeAlerts, fetchBackendEvents, followTimeline, formatStroops, holdEntries, holdKey, holdsToRead, isTestStorm, pastAlerts, readEach,
+  regionName, regionSymbol, regionsToCheck, type BackendEvents, type HoldReads, type RecentEvents, type Timeline,
+} from './transparency';
+
+const SEED = seed.events as ChainEvent[];
+const sec = (iso: string) => Date.parse(iso) / 1000;
+let n = 0;
+const ev = (type: ChainEvent['type'], at: number, over: Partial<ChainEvent> = {}): ChainEvent => ({
+  id: `${String(at).padStart(19, '0')}-${String(n++).padStart(10, '0')}`, type, ledger: at, at: new Date(at * 1000).toISOString(), txHash: `tx${n}`.padEnd(64, '0'),
+  region: 'Luzon', typhoonId: 'T1', data: {}, source: 'rpc', ...over,
+});
+const hold = (createdAt: number, over = {}) => ({ hold: { createdAt, releaseAt: createdAt + 600, cancelled: false }, claimable: false, ...over });
+
+describe('holds', () => {
+  const created = ev('hold_created', 1000, { data: { releaseAt: 1600 } });
+  const key = holdKey(created);
+  const status = (events: ChainEvent[], reads: HoldReads, now: number) => holdEntries(events, reads, now * 1000).map((h) => h.status);
+
+  it('is held before the release time, and is never opened by the clock alone', () => {
+    const reads = { [key]: hold(1000) };
+    expect(status([created], reads, 1599)).toEqual(['held']);
+    expect(status([created], reads, 1600)).toEqual(['checking']);
+    expect(status([created], reads, 9999)).toEqual(['checking']);
+    expect(holdsToRead([created], reads, 1600_000)).toEqual([key]);
+  });
+
+  it('opens when the vault says so, with no hold_released event and no link', () => {
+    const [h] = holdEntries([created], { [key]: hold(1000, { claimable: true }) }, 1601_000);
+    expect(h).toMatchObject({ status: 'open', endedBy: null });
+    expect(holdsToRead([created], { [key]: hold(1000, { claimable: true }) }, 1601_000)).toEqual([]);
+  });
+
+});
