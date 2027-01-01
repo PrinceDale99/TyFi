@@ -590,6 +590,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
               <h4 className="text-white font-bold mb-6">Protocol</h4>
               <ul className="space-y-4">
                 <li><a href="https://github.com/PrinceDale99/TyFi/tree/master/contracts/typhoon_resilience_vault" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-sky-400 transition-colors">Smart Contracts (GitHub)</a></li>
+                <li><a href="/transparency" className="text-slate-400 hover:text-sky-400 transition-colors">{t('transparency.menuLink')}</a></li>
                 <li><a href="#" className="text-slate-400 hover:text-sky-400 transition-colors">DAO Governance</a></li>
                 <li><a href="#" className="text-slate-400 hover:text-sky-400 transition-colors">Oracle Status</a></li>
               </ul>
