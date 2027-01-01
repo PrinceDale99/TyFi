@@ -406,6 +406,8 @@ function App() {
 
   // Add Farm & Edit Profile Modals States
   const [isAddFarmModalOpen, setIsAddFarmModalOpen] = useState(false);
+  /** Region of a farm the vault refused because the farmer is not verified; opens the request box. */
+  const [verificationRegion, setVerificationRegion] = useState<string | null>(null);
   const [isEditProfileModalOpen, setIsEditProfileModalOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
 
@@ -1415,9 +1417,6 @@ function App() {
     setClaims([]);
     addNotification(`Securely disconnected from TyFi (${network.toUpperCase()}).`, 'warning');
   };
-
-  /** Region of a farm the vault refused because the farmer is not verified; opens the request box. */
-  const [verificationRegion, setVerificationRegion] = useState<string | null>(null);
 
   const handleVerificationComplete = (newFarmsData: FarmData[]) => {
     if (newFarmsData.length > 0) {
