@@ -53,6 +53,7 @@ These lines are on the `/transparency` page. They were not written by a native s
 | `holds.empty` | No payouts are being held now | Walay gipugngan nga bayad karon | Waray ginpugngan nga bayad yana |
 | `holds.entry` | Payouts for storm {{storm}} in {{region}} were put on hold. | Gipugngan una ang mga bayad alang sa bagyo {{storm}} sa {{region}}. | Ginpugngan anay an mga bayad para ha bagyo {{storm}} ha {{region}}. |
 | `holds.release` | Review period ends: {{time}} | Matapos ang pagsusi: {{time}} | Matatapos an pagsusi: {{time}} |
+| `holds.releasePast` | Review period ended: {{time}} | Natapos ang pagsusi: {{time}} | Natapos an pagsusi: {{time}} |
 | `holds.countdown` | Time left: {{time}} | Nahibiling oras: {{time}} | Nahibibilin nga oras: {{time}} |
 | `holds.status.held` | On hold | Gipugngan | Ginpugngan |
 | `holds.status.open` | Window ended, open for claims | Tapos na ang pagsusi, abli na alang sa claim | Tapos na an pagsusi, abri na para ha claim |
@@ -69,6 +70,8 @@ These lines are on the `/transparency` page. They were not written by a native s
 | `verifications.empty` | No verifications | Walay beripikasyon | Waray beripikasyon |
 | `verifications.entry` | The co-op verified farmer {{farmer}}. | Gi-verify sa kooperatiba ang mag-uuma {{farmer}}. | Gin-verify han kooperatiba an parag-uma {{farmer}}. |
 | `verifications.removed` | The co-op removed the verification of farmer {{farmer}}. | Gitangtang sa kooperatiba ang beripikasyon sa mag-uuma {{farmer}}. | Ginkuha han kooperatiba an beripikasyon han parag-uma {{farmer}}. |
+| `verifications.verified` | Verified | Na-verify | Na-verify |
+| `verifications.unverified` | Verification removed | Gitangtang ang beripikasyon | Ginkuha an beripikasyon |
 | `verifications.about` | Verifications made before January 2027 come from the transactions listed in our test records, so this list may not include every early one. | Ang mga beripikasyon sa wala pa ang Enero 2027 gikan sa mga transaksyon nga nalista sa among mga rekord sa pagsulay, busa basin dili kompleto ang mga nauna. | An mga beripikasyon antes han Enero 2027 tikang ha mga transaksyon nga nakalista ha amon mga rekord han pagsari, salit bangin diri kompleto an mga nauna. |
 | `claims.title` | Paid claims | Nabayran nga mga claim | Nabaydan nga mga claim |
 | `claims.empty` | No paid claims | Walay nabayran nga claim | Waray nabaydan nga claim |
