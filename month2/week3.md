@@ -2,7 +2,7 @@
 
 Goal: anyone can see the vault's storm alerts, held payouts, cancellations, verifications and paid claims, and check each one on Stellar Expert. Nothing here is deployed to mainnet. All amounts are testnet XLM, which has no value.
 
-**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is built and tested but not deployed yet, and no farmer has been verified through it yet.
+**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), but no farmer has been verified through it yet.
 
 ## What was built
 
@@ -19,7 +19,8 @@ Done on 2027-01-01 in a real browser on `www.tyfi.site`, without a wallet, at de
 
 - All 14 entries show, and their 16 transaction links are the ones in our evidence files.
 - The API served 23 events from the database (`savedRecordsOnly: false`) with no gaps. Its last ledger went from 6,552,908 to 6,552,945 in three minutes, so the indexer is running.
-- Not checked yet: that the history is still complete after Render restarts.
+- After Render restarted for the next deploy, the API still served all 23 events with no gaps, and its last ledger moved from 6,554,215 to 6,554,227 in a minute. The page still showed all 14 entries.
+- The live console loaded its list from the backend: one farmer, `GC5W…O5ED`, waiting.
 
 Screenshots: `live-page.png`, `live-holds.png`, `live-page-phone390.png`.
 
@@ -115,7 +116,7 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 - **Tested on 2027-01-01** with the real server, real RPC reads and a local stand-in for Supabase. After a simulated sleep of 12 hours, 6 days and 6.75 days it caught up in 7 to 11 seconds with no gap. The longest run also found the 7 vault events from that time.
 - **A GitHub job wakes the backend twice a day** (`.github/workflows/keep-backend-awake.yml`, 6:17 AM and 6:17 PM Philippine time). It tries twice and then shows as failed. The old job ran more often but showed green even when every try was refused with 429.
 - **`ENABLE_EVENT_LISTENER=false` is the setting chosen for Render.** It stops only `functions/listener.ts`. The indexer starts separately and kept working with it in the test above.
-- **If the backend is blocked for a visitor,** the page shows its own copy of the saved records together with the last 7 days from RPC, and says so. It names any ledgers that neither covers. Tested with two kinds of 429, a 403 challenge and an HTML page in place of data: all 14 entries still show. Before this, only 6 did. This is not on the live site yet.
+- **If the backend is blocked for a visitor,** the page shows its own copy of the saved records together with the last 7 days from RPC, and says so. It names any ledgers that neither covers. Tested with two kinds of 429, a 403 challenge and an HTML page in place of data: all 14 entries still show. Before this, only 6 did. This is deployed, but the blocked case was tested locally, not on the live site.
 
 ## Known issues
 
