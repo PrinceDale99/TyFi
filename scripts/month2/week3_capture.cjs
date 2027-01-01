@@ -121,6 +121,24 @@ async function main() {
         }
         return;
       }
+      // Keyboard: every link and control is reached in order, and shows focus.
+      const total = await page.$$eval('a[href], button, select', (x) => x.length);
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+      const seen = new Set();
+      let hidden = 0;
+      for (let i = 0; i < total; i++) {
+        await page.keyboard.press('Tab');
+        const f = await page.evaluate(() => { const a = document.activeElement; a.dataset.seen ??= Math.random(); return [a.dataset.seen, a.tagName, getComputedStyle(a).outlineStyle]; });
+        seen.add(f[0]);
+        if (f[2] === 'none') hidden++;
+      }
+      check(seen.size === total && hidden === 0, `keyboard reaches ${seen.size} of ${total} controls, ${hidden} without visible focus`);
+      const a11y = await page.evaluate(() => ({
+        h1: document.querySelectorAll('h1').length, main: document.querySelectorAll('main').length, live: !!document.querySelector('[role=status][aria-live]'),
+        unnamed: [...document.querySelectorAll('a,button,select')].filter((x) => !(x.innerText || x.closest('label')?.innerText || '').trim()).length,
+        loose: [...document.querySelectorAll('svg')].filter((x) => x.getAttribute('aria-hidden') !== 'true').length,
+      }));
+      check(a11y.h1 === 1 && a11y.main === 1 && a11y.live && !a11y.unnamed && !a11y.loose, `structure for screen readers ${JSON.stringify(a11y)}`);
     }));
 
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
