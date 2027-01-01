@@ -45,4 +45,28 @@ describe('transparency page', () => {
     expect(html({})).not.toContain('<button');
   });
 
+  it('loading, empty and failed look different', () => {
+    const loading = html(nothing, { alerts: null, disputeWindow: null });
+    expect(loading).toContain('Loading…');
+    expect(loading).not.toMatch(/No active|No paid|Unavailable/);
+    // An alert that has not expired is not called "unavailable" while the vault is still being read.
+    const running = events.filter((e) => e.type === 'storm_alert_set').slice(0, 1).map((e) => ({ ...e, data: { expiresAt: NOW / 1000 + 60 } }));
+    expect(html({ events: running }, { alerts: null })).not.toContain('unavailable');
+
+    const empty = html({ events: [] });
+    for (const s of ['No active storm alerts', 'No payouts are being held now', 'No cancellations', 'No verifications', 'No paid claims']) expect(empty).toContain(s);
+
+    const failed = html({ ...nothing, backend: 'down', failed: true }, { alerts: { Bicol_Region: FAILED }, disputeWindow: FAILED });
+    expect(count(failed, 'Try again')).toBe(5);
+    expect(failed).toContain('Could not check: Bicol Region');
+    expect(failed).toContain('Review period for new reports: Unavailable');
+    expect(failed).not.toMatch(/No active|No paid|No payouts/);
+  });
+
+  it('never says "no alerts" when a region could not be checked', () => {
+    const page = html({}, { alerts: { Bicol_Region: FAILED, Eastern_Visayas: null } });
+    expect(page).toContain('Could not check: Bicol Region');
+    expect(page).not.toContain('No active storm alerts');
+  });
+
 });
