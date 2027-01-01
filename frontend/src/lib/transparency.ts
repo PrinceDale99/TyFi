@@ -215,3 +215,17 @@ export async function readEach<T>(keys: string[], read: (key: string) => Promise
   }));
   return out;
 }
+
+export type AlertReads = Record<string, Read<StormAlertInfo | null>>;
+export const readAlerts = (regions: string[]): Promise<AlertReads> =>
+  readEach(regions, async (region) => {
+    const native = await readVault('get_storm_alert', region);
+    const alert = toStormAlert(native);
+    if (native && !alert) throw new Error('unexpected alert');
+    return alert;
+  });
+
+export const readDisputeWindow = async (): Promise<Read<number>> => {
+  const secs = await readVault('get_dispute_window').then(Number, () => NaN);
+  return Number.isFinite(secs) && secs > 0 ? secs : FAILED;
+};
