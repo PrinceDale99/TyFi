@@ -39,4 +39,15 @@ describe('holds', () => {
     expect(holdsToRead([created], { [key]: hold(1000, { claimable: true }) }, 1601_000)).toEqual([]);
   });
 
+  it('is released only with the event', () => {
+    const released = ev('hold_released', 1700, { data: { releaseAt: 1600 } });
+    expect(holdEntries([created, released], {}, 1800_000)[0]).toMatchObject({ status: 'released', endedBy: released });
+  });
+
+  it('says so when the vault could not be read', () => {
+    expect(status([created], {}, 1100)).toEqual(['checking']);
+    expect(status([created], { [key]: FAILED }, 1100)).toEqual(['unavailable']);
+    expect(status([created], { [key]: { hold: null, claimable: false } }, 1100)).toEqual(['unavailable']);
+  });
+
 });
