@@ -111,6 +111,30 @@
         "ended": "No longer active",
         "unknown": "Current state unavailable"
       }
+    },
+    "holds": {
+      "title": "Held payouts",
+      "about": "After a storm report, payouts wait for a review period. The co-op guardians can cancel a wrong report during that time.",
+      "window": "Review period for new reports: {{duration}}",
+      "empty": "No payouts are being held now",
+      "entry": "Payouts for storm {{storm}} in {{region}} were put on hold.",
+      "release": "Review period ends: {{time}}",
+      "countdown": "Time left: {{time}}",
+      "status": {
+        "held": "On hold",
+        "open": "Window ended, open for claims",
+        "released": "Released",
+        "cancelled": "Cancelled by guardians",
+        "replaced": "Replaced by a newer report",
+        "checking": "Checking the vault…",
+        "unavailable": "Current state unavailable"
+      }
+    },
+    "duration": {
+      "seconds": "{{n}} seconds",
+      "minutes": "{{n}} minutes",
+      "hours": "{{n}} hours",
+      "days": "{{n}} days"
     }
   }
 }
