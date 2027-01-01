@@ -8,7 +8,7 @@ import { TransparencyView, type TransparencyViewProps } from './TransparencyPage
 
 const events = [...(seed.events as ChainEvent[])].reverse();
 const NOW = Date.parse('2027-01-01T05:00:00Z');
-const base: Timeline = { events, stored: true, backend: 'ok', failed: false, savedRecordsOnly: false, truncated: false, lastUpdatedAt: '2027-01-01T04:59:00.000Z', gaps: [] };
+const base: Timeline = { events, stored: true, backend: 'ok', failed: false, savedRecordsOnly: false, truncated: false, lastUpdatedAt: '2027-01-01T04:59:00.000Z', gaps: [], savedUntil: null, recentRead: false };
 const nothing: Timeline = { ...base, events: null, stored: false, backend: 'loading', lastUpdatedAt: null };
 const open = Object.fromEntries(events.filter((e) => e.type === 'hold_created').map((e) => [holdKey(e), { hold: { createdAt: Date.parse(e.at) / 1000, releaseAt: e.data.releaseAt!, cancelled: false }, claimable: true }]));
 
@@ -86,6 +86,17 @@ describe('transparency page', () => {
     expect(html({ backend: 'down' })).toContain('may be out of date');
     expect(html({ savedRecordsOnly: true })).toContain('Showing saved records');
     expect(html({ gaps: [{ fromLedger: 5, toLedger: 9 }] })).toContain('Events in ledgers 5 to 9 were not recorded');
+  });
+
+  it('shows all entries from the page’s own saved records, and says until when, while the backend is down', () => {
+    const down: Partial<Timeline> = { backend: 'down', stored: false, savedUntil: seed.savedAt, recentRead: true };
+    const page = html(down);
+    expect(count(page, '<li')).toBe(count(html({}), '<li'));
+    expect(page).toContain('Showing saved records up to Jan 1, 2027, 12:37 PM PHT and the last 7 days');
+    expect(page).not.toContain('Only events from the last 7 days');
+    expect(page).toContain('Saved record');
+    expect(html({ ...down, recentRead: false })).toContain('newer events could not be read');
+    expect(html({ ...down, gaps: [{ fromLedger: 5, toLedger: 9 }] })).toContain('Events in ledgers 5 to 9 cannot be shown until our server answers');
   });
 
   it('shows a countdown and an active alert in words', () => {

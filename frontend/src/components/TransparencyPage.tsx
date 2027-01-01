@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle, ArrowLeft, Ban, CheckCircle2, HelpCircle, Clock, CloudLightning, ExternalLink, History, Hourglass, Unlock, RefreshCw, UserCheck, UserX, type LucideIcon,
 } from 'lucide-react';
+import savedRecords from '../data/transparency-seed.json';
 import type { ChainEvent } from '../lib/chainEventDecode';
 import { formatCountdown } from '../lib/payoutHold';
 import { formatManila } from '../lib/stormLockout';
 import {
   FAILED, activeAlerts, fetchBackendEvents, fetchRecentEvents, followTimeline, formatStroops, holdEntries, holdsToRead, isMonth1, isTeamTest,
   pastAlerts, readAlerts, readDisputeWindow, readHolds, regionName, regionsToCheck, shortAddress, txUrl, vaultUrl, VAULT_ID,
-  type AlertReads, type HoldEntry, type HoldReads, type PastAlert, type Read, type Timeline,
+  type AlertReads, type HoldEntry, type HoldReads, type PastAlert, type Read, type SavedRecords, type Timeline,
 } from '../lib/transparency';
 
 const LANGUAGES = [['en', 'English'], ['tl', 'Tagalog'], ['ceb', 'Cebuano'], ['war', 'Waray']] as const;
@@ -155,7 +156,8 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   };
 
   const message =
-    backend === 'slow' && events ? t('transparency.slow')
+    timeline.savedUntil ? t(timeline.recentRead ? 'transparency.savedFile' : 'transparency.savedFileOnly', { time: manila(timeline.savedUntil) })
+      : backend === 'slow' && events ? t('transparency.slow')
       : backend === 'down' && events ? t(timeline.stored ? 'transparency.stale' : 'transparency.down')
         : backend === 'ok' && timeline.savedRecordsOnly ? t('transparency.savedOnly')
           : !events && !failed ? t('transparency.loading') : '';
@@ -188,7 +190,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
             {message && <p className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">{message}</p>}
           </div>
           {timeline.gaps.map((g) => (
-            <p key={g.fromLedger} className="rounded-xl border border-amber-500/40 px-4 py-3 text-sm text-amber-100">{t('transparency.gap', { from: g.fromLedger, to: g.toLedger })}</p>
+            <p key={g.fromLedger} className="rounded-xl border border-amber-500/40 px-4 py-3 text-sm text-amber-100">{t(timeline.savedUntil ? 'transparency.gapWaiting' : 'transparency.gap', { from: g.fromLedger, to: g.toLedger })}</p>
           ))}
           {timeline.truncated && events && <p className="text-sm text-amber-100">{t('transparency.truncated', { count: events.length })}</p>}
         </header>
@@ -287,7 +289,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   );
 };
 
-const START: Timeline = { events: null, stored: false, backend: 'loading', failed: false, savedRecordsOnly: false, truncated: false, lastUpdatedAt: null, gaps: [] };
+const START: Timeline = { events: null, stored: false, backend: 'loading', failed: false, savedRecordsOnly: false, truncated: false, lastUpdatedAt: null, gaps: [], savedUntil: null, recentRead: false };
 
 /** Public page (/transparency): opens without a wallet and cannot sign or send anything. */
 export const TransparencyPage: React.FC = () => {
@@ -307,7 +309,7 @@ export const TransparencyPage: React.FC = () => {
 
   useEffect(() => {
     const stop = new AbortController();
-    void followTimeline({ backend: fetchBackendEvents, recent: fetchRecentEvents }, setTimeline, stop.signal);
+    void followTimeline({ backend: fetchBackendEvents, recent: fetchRecentEvents, saved: savedRecords as SavedRecords }, setTimeline, stop.signal);
     return () => stop.abort();
   }, [attempt]);
 
