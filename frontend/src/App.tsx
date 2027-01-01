@@ -196,6 +196,7 @@ function App() {
   const [isWalletConnected, setIsWalletConnected] = useState(() => {
     return localStorage.getItem('typhoon_vault_isWalletConnected') === 'true';
   });
+  const [profileUnreadable, setProfileUnreadable] = useState(false);
   const [hasAgreedToLegal, setHasAgreedToLegal] = useState(() => {
     const initialNetwork = localStorage.getItem('typhoon_vault_network') || 'testnet';
     const initialAddress = localStorage.getItem('typhoon_vault_walletAddress') || '';
@@ -951,6 +952,8 @@ function App() {
         } catch (e) {}
       }
     }
+    // An empty local copy counts as nothing: the app saves one right after the first load.
+    setProfileUnreadable(fb === undefined && !parsed?.farms?.length && !parsed?.isVerified);
 
     if (parsed) {
       setFarms(parsed.farms || []);
@@ -986,7 +989,10 @@ function App() {
    */
   const carryProfileToPasskeyWallet = async (account: string, wallet: string) => {
     const net = network;
-    const existing = await getUserProfile(wallet, net);
+    let existing: any = await getUserProfile(wallet, net);
+    if (!existing) {
+      try { existing = JSON.parse(localStorage.getItem(`typhoon_vault_${net}_${wallet}`) || 'null'); } catch { existing = null; }
+    }
     if (existing && ((existing.farms?.length ?? 0) > 0 || existing.isVerified)) return;
 
     let source: any = await getUserProfile(account, net);
@@ -1668,6 +1674,7 @@ function App() {
               <h2 className="text-2xl font-black text-white uppercase tracking-tight italic">Protocol Onboarding</h2>
             </div>
             <p className="text-slate-400 text-sm font-medium">Please review and accept our legal policies to proceed with TyFi.</p>
+            {profileUnreadable && <p role="status" className="mt-3 text-sm text-amber-200">If you saved a profile before, it cannot be loaded on this device right now. It has not been deleted.</p>}
           </div>
 
           <div className="p-8 overflow-y-auto space-y-10 text-[13px] text-slate-300 leading-relaxed custom-scrollbar">
@@ -1839,6 +1846,7 @@ function App() {
           </button>
           
           <div className="text-center mb-16 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            {profileUnreadable && <p role="status" className="mb-6 text-sm text-amber-200">If you saved a profile before, it cannot be loaded on this device right now. It has not been deleted.</p>}
             <div className={`text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full border inline-block mb-6 shadow-2xl ${
                   isMainnet 
                     ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' 
