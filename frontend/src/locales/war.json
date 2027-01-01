@@ -76,6 +76,23 @@
     "alertSource": "An mga pahimatngon ha bagyo ginbasar ha mga publiko nga bulletin han PAGASA.",
     "vault": "Kontrata han vault",
     "lastUpdated": "Kataposan nga na-update: {{time}}",
-    "savedNote": "An mas daan nga mga rekord tikang ha na-save nga mga talaan, kay mga 7 ka adlaw la gintitipigan han publiko nga server han network an mga event."
+    "savedNote": "An mas daan nga mga rekord tikang ha na-save nga mga talaan, kay mga 7 ka adlaw la gintitipigan han publiko nga server han network an mga event.",
+    "loading": "Nagkakarga…",
+    "slow": "Ginpapakita an bag-o nga mga event tikang gud ha network. Nagkakarga pa an mas daan nga mga rekord.",
+    "down": "Diri maabot an amon server. Mga event la han nakalabay nga 7 ka adlaw an ginpapakita. Ginsasarihan utro.",
+    "stale": "Inundang pagbaton an amon server. Bangin diri na bag-o ini nga mga rekord. Ginsasarihan utro.",
+    "savedOnly": "Diri mabasa an amon database yana. Ginpapakita an mga na-save nga rekord ngan an nakalabay nga 7 ka adlaw.",
+    "gap": "Waray marekord an mga event ha ledger {{from}} ngadto ha {{to}} ngan bangin waray dinhi.",
+    "truncated": "An pinakabag-o nga {{count}} nga rekord la an ginpapakita.",
+    "unavailable": "Diri makuha",
+    "retry": "Sarihi utro",
+    "txLink": "Kitaa an transaksyon ha Stellar Expert",
+    "endTxLink": "Kitaa an transaksyon nga nagtapos hini",
+    "newTab": "maabri ha bag-o nga tab",
+    "teamTest": "Pagsari han team",
+    "month1": "Siyahan nga Bulan",
+    "savedRecord": "Na-save nga rekord",
+    "now": "Yana",
+    "earlier": "Hadto"
   }
 }
