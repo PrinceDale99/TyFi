@@ -141,6 +141,22 @@ async function main() {
       check(a11y.h1 === 1 && a11y.main === 1 && a11y.live && !a11y.unnamed && !a11y.loose, `structure for screen readers ${JSON.stringify(a11y)}`);
     }));
 
+    await Promise.all([
+      (async () => {
+        const page = await open(browser, SIZES[0], { backend: 'down' });
+        pages.push(page);
+        check(await has(page, 'Only events from the last 7 days are shown'), 'backend down: says only 7 days are shown');
+        const text = await page.evaluate(() => document.body.innerText);
+        check(!text.includes('Month 1') && !text.includes('SIMULATED'), 'backend down: shows nothing older than the RPC keeps');
+      })(),
+      (async () => {
+        const page = await open(browser, SIZES[0], { backend: 'slow' });
+        pages.push(page);
+        const t0 = Date.now();
+        check(await has(page, 'Older entries are still loading', 13_000), `slow backend: recent events after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        check(await has(page, 'Amount paid: 212.5 XLM', 30_000) && !(await page.evaluate(() => document.body.innerText.includes('still loading'))), 'slow backend: older entries appear once it answers');
+      })(),
+    ]);
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
 
     const links = pages.find((p) => p.hashes).hashes;
