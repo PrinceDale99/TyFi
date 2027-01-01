@@ -257,9 +257,10 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
               ? (
                 <List>
                   {verifications.map((e) => (
-                    <Entry key={e.id} event={e} sentence={t(e.data.isVerified ? 'transparency.verifications.entry' : 'transparency.verifications.removed', { farmer: shortAddress(e.data.farmer!) })}>
-                      {e.data.isVerified ? <UserCheck size={18} aria-hidden="true" className="text-emerald-300" /> : <UserX size={18} aria-hidden="true" className="text-rose-300" />}
-                    </Entry>
+                    <Entry key={e.id} event={e} sentence={t(e.data.isVerified ? 'transparency.verifications.entry' : 'transparency.verifications.removed', { farmer: shortAddress(e.data.farmer!) })}
+                      status={e.data.isVerified
+                        ? <Status icon={UserCheck} tone="good">{t('transparency.verifications.verified')}</Status>
+                        : <Status icon={UserX} tone="stop">{t('transparency.verifications.unverified')}</Status>} />
                   ))}
                 </List>
               )
