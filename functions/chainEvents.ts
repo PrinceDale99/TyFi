@@ -182,3 +182,29 @@ export async function indexOnce({ call, store, contractId, seed, log = logEvent,
     await store.saveState({ cursor: page.cursor, lastLedger: fullyRead, updatedAt: now().toISOString(), gaps });
   });
 }
+
+const POLL_MS = 60_000;
+const MAX_BACKOFF_MS = 15 * 60_000;
+export const nextDelay = (failures: number): number => Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+
+let started = false;
+/** Starts polling. Called only by the long-running server, never on Vercel. */
+export function startTransparencyIndexer(deps: IndexerDeps = {
+  call: rpcCaller(NETWORK_CONFIGS.testnet.rpcUrl), store: getEventStore(), contractId: VAULT_ID, seed: seedFor(VAULT_ID),
+}): void {
+  if (started) return;
+  started = true;
+  let failures = 0;
+  // The next run is scheduled only after this one ends, so runs never overlap.
+  const tick = async () => {
+    try {
+      await indexOnce(deps);
+      failures = 0;
+    } catch (e) {
+      failures++;
+      await logEvent('WARNING', 'Transparency indexer: run failed, will retry', { failures, errorMessage: e instanceof Error ? e.message : String(e) });
+    }
+    setTimeout(tick, nextDelay(failures)).unref();
+  };
+  void tick();
+}
