@@ -52,6 +52,10 @@ export const describeVaultError = (error: unknown, region?: string): string | nu
   }
 };
 
+/** The co-op has not verified this farmer, so the vault refuses cover. */
+export const isNotVerifiedError = (error: unknown): boolean =>
+  String((error as { message?: unknown })?.message ?? error ?? '').includes(`Error(Contract, #${VAULT_ERROR_NOT_VERIFIED})`);
+
 /** Decodes the vault's StormAlert struct (scValToNative output); null for None or anything unexpected. */
 export const toStormAlert = (native: unknown): StormAlertInfo | null => {
   if (!native || typeof native !== 'object') return null;
