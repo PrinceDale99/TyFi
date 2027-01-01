@@ -255,6 +255,17 @@ test('the API filters, pages newest first and reports the indexer state', async 
   assert.deepEqual(some.map((e: ChainEvent) => e.type), ['hold_created', 'hold_cancelled', 'hold_created', 'hold_created']);
 });
 
+test('the API refuses bad parameters and limits page size and request rate', async (t) => {
+  assert.equal((parseQuery({ limit: '5000' }) as { limit: number }).limit, 100);
+  for (const q of [{ limit: '0' }, { limit: '-1' }, { limit: 'x' }, { limit: ['1', '2'] }, { type: 'deposit_reinsurance' }, { type: '' }, { type: ['a'] }, { before: "' or 1=1" }]) assert.equal(typeof parseQuery(q), 'string', JSON.stringify(q));
+  const store = await storeWith([]);
+  const get = await serve(t, () => store, null, 3);
+  assert.equal((await get('?type=nope')).status, 400);
+  assert.equal((await get()).status, 200);
+  assert.equal((await get()).status, 200);
+  assert.equal((await get()).status, 429);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
