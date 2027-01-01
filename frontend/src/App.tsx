@@ -2304,6 +2304,12 @@ function App() {
                   </button>
                 );
               })}
+              {isTestnet && (
+                <a href="/transparency" className="flex items-center gap-3 px-3 min-h-[52px] rounded-2xl text-left text-sm font-bold border bg-white/[0.03] text-slate-300 border-white/5 active:bg-white/10">
+                  <FileText size={18} className="shrink-0" />
+                  <span className="leading-tight">{t('transparency.menuLink')}</span>
+                </a>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2 p-3 mt-1 border-t border-white/5">
               <button
