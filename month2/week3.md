@@ -12,3 +12,28 @@ Goal: anyone can see the vault's storm alerts, held payouts, cancellations, veri
 4. **Saved records**, `functions/data/transparency-seed.json`: 23 older events that RPC no longer keeps. If the database is down, the API serves these and the page reads the last 7 days from RPC itself.
 5. **A `farmer_verified` event** in `verify_farmer`, one added line in the contract. **Not live yet.**
 6. **Reviewer guide:** [`docs/TRANSPARENCY_GUIDE.md`](../docs/TRANSPARENCY_GUIDE.md).
+
+## Entry check against the evidence files
+
+Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json`, `month2-week1-testnet.json` and `month2-week2-testnet.json`: transaction, time, region or farmer, storm, damage and amount. The page shows 14 entries covering these 16 transactions (a lifted alert is shown on the alert it ended). **No mismatches.** Stellar Expert returned all 16 transactions.
+
+| Entry | Ledger time (UTC) | Transaction | Recovered from | Evidence | Result |
+|---|---|---|---|---|---|
+| Alert set, Eastern Visayas, `SIMULATED` | 2026-12-21 10:20:51Z | [`a82de0c8…564764`](https://stellar.expert/explorer/testnet/tx/a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764) | Stellar Expert | Week 1 | match |
+| Alert lifted, Eastern Visayas | 2026-12-21 10:25:51Z | [`8e9c3c7a…3fc7be`](https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be) | Stellar Expert | Week 1 | match |
+| Alert set, Bicol Region, `GUARDIAN_TEST` | 2026-12-21 10:26:21Z | [`1393d4e4…7facdb`](https://stellar.expert/explorer/testnet/tx/1393d4e438a14e7a9fed87ca0ffcd3b2b2fa33c010fd1d5a56924c65427facdb) | Stellar Expert | Week 1 | match |
+| Alert lifted, Bicol Region | 2026-12-21 10:26:31Z | [`3894811a…3275fc`](https://stellar.expert/explorer/testnet/tx/3894811aab1af5b7cb6c0f4fe1b10ea7fbf3669752b8b8c23cc92ef3c83275fc) | Stellar Expert | Week 1 | match |
+| Farmer verified, user_1 | 2026-12-21 10:18:26Z | [`0f884de6…c98276`](https://stellar.expert/explorer/testnet/tx/0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276) | transaction | Week 1 | match |
+| Farmer verified, user_2 | 2026-12-21 10:18:36Z | [`7b1d03d1…d83bb9`](https://stellar.expert/explorer/testnet/tx/7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9) | transaction | Week 1 | match |
+| Farmer verified, user_3 | 2026-12-21 10:18:46Z | [`fa264619…3b179e`](https://stellar.expert/explorer/testnet/tx/fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e) | transaction | Week 1 | match |
+| Hold A, 80% damage | 2026-12-25 09:43:09Z | [`c8d6142d…46c0f9`](https://stellar.expert/explorer/testnet/tx/c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9) | event snapshot | Week 2 | match |
+| Hold B, false report, 100% | 2026-12-25 14:31:19Z | [`73358902…8fc352`](https://stellar.expert/explorer/testnet/tx/73358902c1952605f8bc51247dbd618708e424681189e59b45dee473f48fc352) | event snapshot | Week 2 | match |
+| Hold B cancelled by two guardians | 2026-12-25 14:31:34Z | [`572f0390…b21e8d`](https://stellar.expert/explorer/testnet/tx/572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d) | event snapshot | Week 2 | match |
+| Hold B, corrected report, 40% | 2026-12-25 14:31:49Z | [`3936076c…0a034e`](https://stellar.expert/explorer/testnet/tx/3936076c0f0ffea67a7dbaa267d8127583bbc23cdc884560095c2214d20a034e) | event snapshot | Week 2 | match |
+| Claim A paid, 200 XLM | 2026-12-25 14:30:59Z | [`ec306384…056a7f`](https://stellar.expert/explorer/testnet/tx/ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f) | event snapshot | Week 2 | match |
+| Claim B paid, 100 XLM | 2026-12-25 14:41:59Z | [`1ac271eb…c1f3af`](https://stellar.expert/explorer/testnet/tx/1ac271eb6e47d6d35d2cfd9e28c1b25747f2f220be730006e268b4f168c1f3af) | event snapshot | Week 2 | match |
+| Farmer verified, Month 1 passkey wallet | 2026-10-23 14:27:22Z | [`7b0944b8…cb1df2`](https://stellar.expert/explorer/testnet/tx/7b0944b8457faa339b94ede5b1432c1fc393a9ceb32834380667d8d65dcb1df2) | transaction | Month 1 | match |
+| Claim paid, 170 XLM | 2026-10-24 10:12:17Z | [`d9962ba0…497706`](https://stellar.expert/explorer/testnet/tx/d9962ba020588862def4e25f6fc348cfd8f660516d336cc726a6f1ba7d497706) | Stellar Expert | Month 1 | match |
+| Claim paid, 212.5 XLM | 2026-10-24 16:27:27Z | [`194bb2bd…25053d`](https://stellar.expert/explorer/testnet/tx/194bb2bd96d8facc3605be4fc7675aa717c34936d510adc80f9e5654f525053d) | Stellar Expert | Month 1 | match |
+
+**How older entries were recovered.** RPC keeps about 7 days of events. The Week 2 events come from a snapshot saved in time. The Week 1 alerts and the Month 1 claims come from Stellar Expert's public API. `verify_farmer` emitted no event, so verifications come from the transactions themselves. All 23 were checked against their transactions. Two Month 1 test reports (`eeae878f`, `fe1d7daa`) are in the records but in no evidence file; the page does not list reports on their own, so they are not shown.
