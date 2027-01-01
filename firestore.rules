@@ -1,18 +1,28 @@
-rules_version='2'
+rules_version = '2';
 
+// Temporary lock on personal data. The app has no Firebase sign-in, so these
+// rules cannot tell one visitor from another: what a browser may read here,
+// anyone may read. The backend uses the admin SDK, which skips these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if true;
+    // Farmer names, and sponsor names, emails and birth dates: can be sent in, never read back.
+    match /subsidy_requests/{id} {
+      allow create: if true;
     }
+    match /sponsors/{id} {
+      allow create: if true;
+    }
+
+    // The app's history screen reads these. They hold wallet addresses, regions and
+    // farm names, but no person's name or contact. Still open until there is a sign-in.
+    match /predictions/{id} {
+      allow read, create: if true;
+    }
+    match /payouts/{id} {
+      allow read, create: if true;
+    }
+
+    // Everything else is closed, user_profiles included. Its writes are closed
+    // too: a browser that cannot read a profile would save an empty one over it.
   }
 }
