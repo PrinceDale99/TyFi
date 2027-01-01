@@ -97,6 +97,10 @@ const Unavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
   );
 };
 
+const HOLD_LOOK: Record<HoldEntry['status'], [LucideIcon, Tone]> = {
+  held: [Hourglass, 'wait'], open: [Unlock, 'good'], released: [CheckCircle2, 'good'], cancelled: [Ban, 'stop'],
+  replaced: [History, 'plain'], checking: [Clock, 'plain'], unavailable: [HelpCircle, 'wait'],
+};
 const ALERT_LOOK: Record<PastAlert['outcome'], [LucideIcon, Tone]> = {
   cleared: [CheckCircle2, 'good'], replaced: [History, 'plain'], expired: [Clock, 'plain'], ended: [CheckCircle2, 'plain'], unknown: [HelpCircle, 'wait'],
 };
@@ -116,6 +120,10 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const { t, i18n } = useTranslation();
   const { events, backend, failed } = timeline;
 
+  const duration = (secs: number) => {
+    const [unit, size] = ([['days', 86_400], ['hours', 3_600], ['minutes', 60], ['seconds', 1]] as const).find(([, s]) => secs >= s && secs % s === 0)!;
+    return t(`transparency.duration.${unit}`, { n: secs / size });
+  };
   const place = (e: ChainEvent) => ({ storm: e.typhoonId, region: regionName(e.region ?? '') });
   /** What a list shows while there is nothing to list: loading, failed or empty. */
   const instead = (empty: string) => (failed ? <Unavailable onRetry={onRetry} /> : events ? <Note>{empty}</Note> : <Note>{t('transparency.loading')}</Note>);
@@ -124,6 +132,25 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const active = alerts ? activeAlerts(events ?? [], alerts, nowMs) : [];
   const past = pastAlerts(events ?? [], alerts ?? {}, nowMs);
   const unread = alerts ? Object.keys(alerts).filter((r) => alerts[r] === FAILED) : [];
+  const allHolds = holdEntries(events ?? [], holds, nowMs);
+  const current = allHolds.filter((h) => h.status === 'held' || h.status === 'checking');
+  const finished = allHolds.filter((h) => !current.includes(h));
+
+  const holdRow = (h: HoldEntry) => {
+    const [icon, tone] = HOLD_LOOK[h.status];
+    const left = h.status === 'held' ? formatCountdown(h.releaseAt, nowMs) : null;
+    return (
+      <Entry key={h.event.id} event={h.event} endedBy={h.endedBy} sentence={t('transparency.holds.entry', place(h.event))}
+        status={<Status icon={icon} tone={tone}>{t(`transparency.holds.status.${h.status}`)}</Status>}>
+        <div className="space-y-1 text-sm text-slate-200">
+          {h.damagePercent !== null && <p>{t('transparency.damage', { percent: h.damagePercent })}</p>}
+          {h.status !== 'cancelled' && h.status !== 'replaced' && <p>{t('transparency.holds.release', { time: formatManila(h.releaseAt) })}</p>}
+          {left && <p role="timer" className="text-lg font-black text-amber-200">{t('transparency.holds.countdown', { time: left })}</p>}
+        </div>
+      </Entry>
+    );
+  };
+
   const message =
     backend === 'slow' && events ? t('transparency.slow')
       : backend === 'down' && events ? t(timeline.stored ? 'transparency.stale' : 'transparency.down')
@@ -198,6 +225,20 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
                     );
                   })}
                 </List>
+              </>
+            )}
+          </Section>
+
+          <Section id="holds" title={t('transparency.holds.title')} about={t('transparency.holds.about')}>
+            <p className="text-sm text-slate-200">
+              {t('transparency.holds.window', { duration: disputeWindow === null ? t('transparency.loading') : disputeWindow === FAILED ? t('transparency.unavailable') : duration(disputeWindow) })}
+            </p>
+            <h3 className="font-bold text-slate-200">{t('transparency.now')}</h3>
+            {current.length > 0 ? <List>{current.map(holdRow)}</List> : instead(t('transparency.holds.empty'))}
+            {finished.length > 0 && (
+              <>
+                <h3 className="pt-2 font-bold text-slate-200">{t('transparency.earlier')}</h3>
+                <List>{finished.map(holdRow)}</List>
               </>
             )}
           </Section>
