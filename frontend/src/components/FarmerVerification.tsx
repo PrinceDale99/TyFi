@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import type { FarmData } from '../types';
 import { registerPolicyOnChain } from '../lib/stellar';
-import { describeVaultError } from '../lib/stormLockout';
+import { describeVaultError, isNotVerifiedError } from '../lib/stormLockout';
 import { PremiumError, checkBalance, insufficientBalanceMessage, splitPremiumStroops } from '../lib/premium';
 import { useWalletBalance } from '../hooks/useWalletBalance';
 import { StrKey } from '@stellar/stellar-sdk';
@@ -42,6 +42,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ModalShell } from './ui/ModalShell';
+import { RequestVerification } from './RequestVerification';
 
 // Helper components for Leaflet map interaction
 const FlyToCenter = ({ center }: { center: [number, number] }) => {
@@ -88,6 +89,9 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
   const [diditSessionId, setDiditSessionId] = useState<string | null>(null);
   const [isDiditLoading, setIsDiditLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** The vault refused the payment because the co-op has not verified this farmer. */
+  const [mustBeVerified, setMustBeVerified] = useState(false);
+  const paidFarms = React.useRef(new Set<string>());
   const [needsSubsidy, setNeedsSubsidy] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   
@@ -352,6 +356,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
+    setMustBeVerified(false);
     let submissionSucceeded = false;
     
     // Enrich farms with payment data
@@ -360,7 +365,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       ...farmerInfo,
       paymentPlan,
       premiumPaid: needsSubsidy ? 0 : installmentAmount,
-      isInsured: !needsSubsidy, // Insured immediately if they pay the first installment
+      isInsured: !needsSubsidy && !isOffline, // only once the vault has taken the first installment
     }));
 
     try {
@@ -398,6 +403,8 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
           // in proportion to their harvest value (the shares add up to the plan price).
           const premiums = splitPremiumStroops(installmentAmount, enrichedFarms.map(f => f.expectedHarvestValue || 0));
           for (const [i, farm] of enrichedFarms.entries()) {
+            // Paid on an earlier try, when a later farm failed: never charge it twice.
+            if (farm.id && paidFarms.current.has(farm.id)) continue;
             await registerPolicyOnChain(
               walletAddress,
               farm.id || farm.farmName.replace(/\s+/g, '_'), // claims look the policy up by farm.id
@@ -406,6 +413,7 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
               farm.season || 'Wet Season 2026',
               network
             );
+            if (farm.id) paidFarms.current.add(farm.id);
           }
         }
 
@@ -425,7 +433,8 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       console.error('Failed to complete submission:', error);
       // #4 not verified, #18 region locked out: tell the farmer why, not nothing.
       const friendly = describeVaultError(error, enrichedFarms[0]?.region) ?? (error instanceof PremiumError ? error.message : null);
-      if (friendly) showToast(friendly, 'error');
+      setMustBeVerified(isNotVerifiedError(error));
+      showToast(friendly ?? 'The payment did not go through. You are not insured yet. Please try again.', 'error');
     }
 
     if (submissionSucceeded) {
@@ -438,7 +447,8 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
       });
     }
     setIsSubmitting(false);
-    onVerificationComplete(enrichedFarms);
+    // Refused or failed: stay on this step, so nobody leaves thinking they are insured.
+    if (submissionSucceeded) onVerificationComplete(enrichedFarms);
   };
 
   return (
@@ -1307,6 +1317,8 @@ const FarmerVerification: React.FC<FarmerVerificationProps> = ({ onVerificationC
                 {insufficientBalanceMessage(balanceCheck, walletBalance.xlm, network)}
               </div>
             )}
+
+            {mustBeVerified && walletAddress && <RequestVerification address={walletAddress} region={farms[0]?.region || farmerInfo.region} />}
 
             <div className="flex gap-4">
               <button 

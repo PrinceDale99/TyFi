@@ -1,4 +1,6 @@
 export interface FarmData {
+  /** True only after the vault took the premium. */
+  isInsured?: boolean;
   id: string;
   farmerName: string;
   rsbsaNumber: string;
