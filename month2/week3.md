@@ -46,7 +46,7 @@ Each approval was signed offline and sent from the live console with a connected
 
 The second and third farmers are new testnet wallets made for this test. An automated Chrome took them through the live site with demo details and a simulated Freighter that signed with each wallet's own key: sign-up, refusal by the vault, **Request verification**, then the console. They are not real farmers. Screenshot: `live-console-verified.png`.
 
-## Loading a saved profile again
+## Loading and saving profiles
 
 Closing `user_profiles` to browsers had a side effect: a returning user on a browser with no local copy was shown sign-up again. Their profile was not deleted.
 
@@ -54,7 +54,14 @@ Closing `user_profiles` to browsers had a side effect: a returning user on a bro
 - **Passkey wallets** confirm with one passkey prompt instead. The backend checks it against the key stored in the wallet on-chain, then returns the profile. If the wallet has none of its own, it uses the profile of the account it is linked to.
 - A message works once, for five minutes, for one wallet and network. `POST /api/profile/challenge` and `POST /api/profile/load` are limited to 20 requests a minute per visitor.
 - Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. Passkeys were checked in Chrome with a virtual passkey and a simulated on-chain key: loading, a closed prompt, a removed passkey and a wallet with no profile. On the live site, a throwaway key got "no saved profile", and a wrong signature and a reused message were refused. The project owner then loaded their own profile there with their wallet.
-- **Limits:** Albedo cannot use it, because it cannot sign messages. Profiles made or changed since 2027-01-01 are kept only in that browser, because browser writes are closed too.
+- **Limit:** Albedo cannot use it, because it cannot sign messages.
+
+Closing browser writes had a second effect: new sign-ups and new farms were kept only in that browser. They are now saved through the backend.
+
+- **The owner confirms once.** The same signature or passkey prompt also gives the browser a token that can only save that wallet's profile, for 12 hours with a wallet and 2 hours with a passkey. Signing out removes it, and a backend restart ends it. If changes are waiting and there is no token, the dashboard says they are only on this device and offers **Save to my account**.
+- **Two devices do not overwrite each other.** Every save names the revision it started from (`POST /api/profile/save`). If the cloud copy changed since, the app merges both by farm and by field, then saves again. If both changed the same thing, the device saving last wins. An empty copy never deletes anything in the cloud.
+- The backend accepts only the six listed fields, checks their shape, and limits the size to 200 kB. What the profile says about verification or insurance is never trusted for payouts: the vault checks those itself.
+- Checked in Chrome with a local backend and made-up profiles. Simulated Freighter, phone and laptop: a refused signature, joining an older cloud profile, editing and deleting, the backend being down, and a restarted backend. Virtual passkey: a refused prompt, saving, and reloading. Firestore was replaced by a stand-in, and the live site has not been checked yet.
 
 ## Entry check against the evidence files
 
@@ -107,8 +114,8 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 153 | 0 |
-| Frontend (`vitest run`) | 214 | 0 |
+| Functions (`npm test`) | 157 | 0 |
+| Frontend (`vitest run`) | 229 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`, `sign_verify_farmer.test.mjs`) | 19 | 0 |
