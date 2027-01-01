@@ -99,7 +99,7 @@ import { formatVaultXlm, poolShareText, reserveRatioText } from './lib/vaultNumb
 import { FARM_LOCATION_HINT, hasFarmLocation } from './lib/farmLocation';
 
 const SponsorVerification = lazy(() => import('./components/SponsorVerification'));
-import { registerForSubsidy, getUserProfile, saveUserProfile, logPayout } from './services/firebaseService';
+import { registerForSubsidy, getUserProfile, logPayout } from './services/firebaseService';
 const GovernancePortal = lazy(() => import('./components/GovernancePortal').then((m) => ({ default: m.GovernancePortal })));
 const ZkPayoutPanel = lazy(() => import('./components/ZkPayoutPanel').then((m) => ({ default: m.ZkPayoutPanel })));
 import LandingPage from './components/LandingPage';
@@ -111,6 +111,9 @@ import MagneticButton from './components/MagneticButton';
 import { capturePostHogEvent, isPostHogEnabled, posthog } from './lib/posthog';
 import { analytics, isInAppWalletId, walletTypeFromId } from './lib/analytics';
 import { LoadSavedProfile } from './components/LoadSavedProfile';
+import { CloudSaveBar } from './components/CloudSaveBar';
+import { forgetCloudSession } from './lib/cloudProfile';
+import { useCloudProfile } from './lib/useCloudProfile';
 import { clearDemoWallet, getDemoMode, markDemoWallet, newSandboxWalletId } from './lib/demoMode';
 import {
   clearPasskeySession,
@@ -910,18 +913,21 @@ function App() {
 
 
   const loadProfileSeq = React.useRef(0);
-  const loadProfile = async (address: string, net: 'testnet' | 'mainnet') => {
+  /** `deviceOnly` reads this device's copy at once, so no change made meanwhile is lost. */
+  const loadProfile = async (address: string, net: 'testnet' | 'mainnet', deviceOnly = false) => {
     const seq = ++loadProfileSeq.current;
     const consentKey = `typhoon_vault_legal_consent_${net}_${address}`;
     const roleKey = `typhoon_vault_role_${net}_${address}`;
     const consentBefore = localStorage.getItem(consentKey);
     const roleBefore = localStorage.getItem(roleKey);
 
-    let fb: any = null;
-    try {
-      fb = await getUserProfile(address, net);
-    } catch (e) {
-      console.error(e);
+    let fb: any = undefined;
+    if (!deviceOnly) {
+      try {
+        fb = await getUserProfile(address, net);
+      } catch (e) {
+        console.error(e);
+      }
     }
     // A newer load (reconnect, other address or network) started meanwhile; it wins.
     if (seq !== loadProfileSeq.current) return;
@@ -1007,7 +1013,6 @@ function App() {
 
     const { walletAddress: _ignored, ...profile } = source;
     const carried = { ...profile, linkedAccount: account };
-    await saveUserProfile(wallet, carried, net);
     localStorage.setItem(`typhoon_vault_${net}_${wallet}`, JSON.stringify(carried));
     for (const key of ['legal_consent', 'role']) {
       const value = localStorage.getItem(`typhoon_vault_${key}_${net}_${account}`);
@@ -1206,6 +1211,10 @@ function App() {
     identifiedWalletRef.current = walletAddress;
   }, [isWalletConnected, walletAddress]);
 
+  // A simulated account has no wallet to confirm with, so it stays on this device.
+  const cloudAddress = isWalletConnected && walletAddress && getDemoMode(walletAddress, network) !== 'sandbox' ? walletAddress : null;
+  const cloud = useCloudProfile(cloudAddress, network, () => void loadProfile(walletAddress, network, true));
+
   // Sync state when network, wallet address, or connection status changes
   useEffect(() => {
     // SECURITY PATCH: Clear weather state when switching networks to prevent testnet/demo simulation data from being carried over to mainnet
@@ -1251,10 +1260,7 @@ function App() {
         const data = { farms, isVerified, claims, profileForm, hasAgreedToLegal, role: userRole };
         localStorage.setItem(`typhoon_vault_${network}_${walletAddress}`, JSON.stringify(data));
         
-        // Sync with Firebase asynchronously (if user has accepted legal or has a role/farm)
-        if (hasAgreedToLegal || userRole || farms.length > 0) {
-          saveUserProfile(walletAddress, data, network).catch(console.error);
-        }
+        cloud.changed();
       }
     }
   }, [farms, isVerified, claims, network, walletAddress, profileForm, hasAgreedToLegal, userRole]);
@@ -1405,6 +1411,7 @@ function App() {
   };
 
   const handleDisconnect = () => {
+    forgetCloudSession(walletAddress, network);
     clearDemoWallet();
     if (localStorage.getItem('typhoon_vault_walletId') === PASSKEY_WALLET_ID) {
       clearPasskeySession();
@@ -1599,7 +1606,11 @@ function App() {
   // A simulated account has no wallet to sign with, and never had a saved profile.
   const savedProfileBox = profileUnreadable && walletAddress && demoMode !== 'sandbox' && (
     <LoadSavedProfile key={`${network}_${walletAddress}`} address={walletAddress} network={network} sign={signTextMessage}
-      onLoaded={() => loadProfile(walletAddress, network)} />
+      onLoaded={() => loadProfile(walletAddress, network)} onConfirmed={cloud.confirmed} />
+  );
+  const cloudSaveBar = walletAddress && demoMode !== 'sandbox' && (
+    <CloudSaveBar key={`cloud_${network}_${walletAddress}`} address={walletAddress} network={network} status={cloud.status} sign={signTextMessage}
+      onConfirmed={cloud.confirmed} onRetry={cloud.retry} />
   );
 
   if (!isWalletConnected) {
@@ -2358,6 +2369,7 @@ function App() {
 
       {/* Main Viewport */}
       <main className="flex-1 h-screen h-dvh overflow-y-auto overscroll-y-contain relative z-10 custom-scrollbar px-3 sm:px-4 md:p-8 pt-[calc(5.25rem+env(safe-area-inset-top))] md:pt-32 pb-[max(1.5rem,env(safe-area-inset-bottom))] w-full max-w-7xl mx-auto">
+        {cloudSaveBar}
         <Suspense fallback={<SectionLoader />}>
         {activeTab === 'monitor' && userRole === 'farmer' ? (
           <FarmerDashboard 

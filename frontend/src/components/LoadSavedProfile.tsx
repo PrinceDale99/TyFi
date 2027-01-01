@@ -15,10 +15,10 @@ const MESSAGES: Record<Problem, string> = {
   failed: 'Your profile could not be loaded. Check your connection and try again. It has not been deleted.',
 };
 
-interface Props { address: string; network: Network; sign: SignMessage; onLoaded: () => void | Promise<void>; load?: typeof loadSavedProfile; loadPasskey?: typeof loadPasskeyProfile }
+interface Props { address: string; network: Network; sign: SignMessage; onLoaded: () => void | Promise<void>; onConfirmed?: (result: LoadResult) => Promise<void>; load?: typeof loadSavedProfile; loadPasskey?: typeof loadPasskeyProfile }
 
 /** Shown while signing up, when this device has no copy of the wallet's profile. */
-export const LoadSavedProfile: React.FC<Props> = ({ address, network, sign, onLoaded, load = loadSavedProfile, loadPasskey = loadPasskeyProfile }) => {
+export const LoadSavedProfile: React.FC<Props> = ({ address, network, sign, onLoaded, onConfirmed, load = loadSavedProfile, loadPasskey = loadPasskeyProfile }) => {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const passkey = isPasskeyWalletAddress(address);
@@ -28,6 +28,8 @@ export const LoadSavedProfile: React.FC<Props> = ({ address, network, sign, onLo
     setBusy(true);
     setProblem(null);
     const result = passkey ? await loadPasskey(address, network) : await load(address, network, sign);
+    // From here on, a profile made or changed in this browser is saved too.
+    if (result.session) void onConfirmed?.(result);
     if ('problem' in result) setProblem(result.problem);
     else if (!keepOnThisDevice(address, network, result.profile)) setProblem('none');
     else await onLoaded();

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { Firestore } from 'firebase-admin/firestore';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
-import { FirestoreProfileStore, LIFETIME_MS, ProfileDeps, createProfileRouter, readSignature, signedHash } from '../savedProfile';
+import { FirestoreProfileStore, LIFETIME_MS, ProfileDeps, ProfileSessions, WALLET_SESSION_MS, checkProfile, createProfileRouter, readSignature, signedHash } from '../savedProfile';
 
 const key = (n: number) => Keypair.fromRawEd25519Seed(Buffer.alloc(32, n));
 const owner = key(1); const stranger = key(2);
@@ -12,7 +12,7 @@ const SAVED = { role: 'farmer', farms: [{ id: 'f1' }], isVerified: true, hasAgre
 
 async function serve(t: { after(fn: () => void): void }, over: Partial<ProfileDeps> = {}) {
   const asked: string[] = [];
-  const store = { get: async (a: string, n: string) => { asked.push(`${n}_${a}`); return a === owner.publicKey() && n === 'testnet' ? SAVED : null; } };
+  const store = { get: async (a: string, n: string) => { asked.push(`${n}_${a}`); return a === owner.publicKey() && n === 'testnet' ? SAVED : null; }, save: async () => null };
   const server = express().use('/p', createProfileRouter({ store: () => store, requestsPerMinute: 1000, ...over })).listen(0);
   await new Promise((r) => server.once('listening', r));
   t.after(() => server.close());
@@ -85,8 +85,9 @@ test('a message stops working after five minutes, on another network, when chang
 test('a wallet with no saved profile gets null; a database problem is not "no profile"', async (t) => {
   const s = await serve(t);
   const none = await s.ask(stranger);
-  assert.deepEqual((await s.post('load', { ...none.proof, signature: sign(stranger, none.message) })).body, { profile: null });
-  for (const store of [() => null, () => ({ get: async () => { throw new Error('down'); } })]) {
+  const empty = (await s.post('load', { ...none.proof, signature: sign(stranger, none.message) })).body;
+  assert.deepEqual([empty.profile, empty.revision], [null, 0]);
+  for (const store of [() => null, () => ({ get: async () => { throw new Error('down'); }, save: async () => null })]) {
     const bad = await serve(t, { store });
     const a = await bad.ask();
     const { status, body } = await bad.post('load', { ...a.proof, signature: sign(owner, a.message) });
@@ -112,4 +113,85 @@ test('the database read is one document, named by network and wallet', async () 
   const db = { collection: (c: string) => ({ doc: (d: string) => { path = `${c}/${d}`; return { get: async () => ({ data: () => undefined }) }; } }) } as unknown as Firestore;
   assert.equal(await new FirestoreProfileStore(db).get(owner.publicKey(), 'testnet'), null);
   assert.equal(path, `user_profiles/testnet_${owner.publicKey()}`);
+});
+
+/** Firestore's transaction and `mergeFields`, as far as the store uses them. */
+function fakeDb(docs: Record<string, any> = {}) {
+  const ref = (id: string) => ({ id, get: async () => ({ data: () => docs[id] }) });
+  const db = {
+    collection: () => ({ doc: ref }),
+    runTransaction: (run: any) => run({ get: (r: any) => r.get(), set: (r: any, data: any, { mergeFields }: any) => { docs[r.id] = { ...docs[r.id], ...Object.fromEntries(mergeFields.map((f: string) => [f, data[f]])) }; } }),
+  } as unknown as Firestore;
+  return { docs, store: new FirestoreProfileStore(db) };
+}
+async function saver(t: { after(fn: () => void): void }, docs: Record<string, any> = {}, now = Date.now) {
+  const { store } = fakeDb(docs);
+  const server = express().use('/p', createProfileRouter({ store: () => store, now, requestsPerMinute: 1000 })).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => server.close());
+  const post = async (path: string, body: unknown, token?: string) => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/p/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const signIn = async (kp = owner) => {
+    const who = { address: kp.publicKey(), network: 'testnet' };
+    const { message, ...rest } = (await post('challenge', who)).body;
+    return (await post('load', { ...who, ...rest, signature: sign(kp, message) })).body;
+  };
+  return { post, signIn };
+}
+const ID = `testnet_${owner.publicKey()}`;
+const FARMER = { role: 'farmer', farms: [{ id: 'f1' }], isVerified: true };
+
+test('the owner saves, and another device then loads it', async (t) => {
+  const docs: Record<string, any> = { [ID]: { role: 'farmer', farms: [], linkedAccount: 'kept' } };
+  const s = await saver(t, docs);
+  const first = await s.signIn();
+  assert.equal(first.revision, 0);
+  assert.deepEqual(await s.post('save', { profile: { ...FARMER, secret: 'x', walletAddress: 'other', revision: 99 }, revision: 0 }, first.token), { status: 200, body: { revision: 1 } });
+  const { updatedAt, ...saved } = docs[ID];
+  assert.ok(updatedAt instanceof Date);
+  assert.deepEqual(saved, { ...FARMER, linkedAccount: 'kept', walletAddress: owner.publicKey(), network: 'testnet', revision: 1 });
+  assert.deepEqual(await s.post('current', {}, first.token), { status: 200, body: { profile: FARMER, revision: 1 } });
+  assert.deepEqual(await s.post('current', { address: owner.publicKey() }), { status: 401, body: { error: 'session' } });
+  const second = await s.signIn();
+  assert.deepEqual([second.profile, second.revision], [FARMER, 1]);
+});
+
+test('an old copy never overwrites a newer one, and gets the newer one back', async (t) => {
+  const docs: Record<string, any> = {};
+  const s = await saver(t, docs);
+  const { token } = await s.signIn();
+  assert.equal((await s.post('save', { profile: FARMER, revision: 0 }, token)).status, 200);
+  assert.deepEqual(await s.post('save', { profile: { role: 'sponsor' }, revision: 0 }, token), { status: 409, body: { error: 'changed', profile: FARMER, revision: 1 } });
+  assert.equal(docs[ID].role, 'farmer');
+});
+
+test('a token only saves its own wallet, until it expires, on the server that made it', async (t) => {
+  let time = Date.now(); const docs: Record<string, any> = {};
+  const s = await saver(t, docs, () => time);
+  const theirs = await s.signIn(stranger);
+  assert.equal((await s.post('save', { address: owner.publicKey(), profile: FARMER, revision: 0 }, theirs.token)).status, 200);
+  assert.deepEqual(Object.keys(docs), [`testnet_${stranger.publicKey()}`]);
+  const other = new ProfileSessions().issue(owner.publicKey(), 'testnet', 1e6).token;
+  const [body, mac] = theirs.token.split('.');
+  const edited = `${Buffer.from(Buffer.from(body, 'base64url').toString().replace(stranger.publicKey(), owner.publicKey())).toString('base64url')}.${mac}`;
+  for (const token of [undefined, '', 'x', 'x.y', '.', other, edited]) assert.deepEqual(await s.post('save', { profile: FARMER, revision: 0 }, token), { status: 401, body: { error: 'session' } });
+  time += WALLET_SESSION_MS;
+  assert.equal((await s.post('save', { profile: FARMER, revision: 1 }, theirs.token)).status, 401);
+  assert.equal(docs[ID], undefined);
+});
+
+test('an empty or malformed profile is refused and changes nothing', async (t) => {
+  const docs: Record<string, any> = { [ID]: FARMER };
+  const s = await saver(t, docs);
+  const { token } = await s.signIn();
+  const nested = { a: { a: { a: { a: { a: { a: { a: { a: 1 } } } } } } } };
+  for (const profile of [null, 'x', {}, { farms: [], isVerified: false }, { role: 'admin' }, { ...FARMER, farms: {} }, { ...FARMER, farms: ['x'] }, { ...FARMER, farms: [{ a: [[1]] }] }, { ...FARMER, farms: [{ __x__: 1 }] }, { ...FARMER, isVerified: 'yes' }, { ...FARMER, profileForm: [] }, { ...FARMER, profileForm: nested }, { ...FARMER, claims: Array(201).fill({}) }]) {
+    assert.deepEqual(await s.post('save', { profile, revision: 0 }, token), { status: 400, body: { error: 'bad_profile' } }, JSON.stringify(profile)?.slice(0, 80));
+  }
+  for (const revision of [undefined, -1, 1.5, '0']) assert.equal((await s.post('save', { profile: FARMER, revision }, token)).status, 400);
+  assert.equal((await s.post('save', { profile: { ...FARMER, profileForm: { a: 'x'.repeat(210_000) } }, revision: 0 }, token)).status, 413);
+  assert.deepEqual(docs, { [ID]: FARMER });
+  assert.deepEqual(checkProfile({ ...FARMER, claims: null, other: 1 }), FARMER);
 });

@@ -2,7 +2,7 @@
 
 Goal: anyone can see the vault's storm alerts, held payouts, cancellations, verifications and paid claims, and check each one on Stellar Expert. Nothing here is deployed to mainnet. All amounts are testnet XLM, which has no value.
 
-**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), and the first farmer, a team test wallet, was verified through it.
+**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), and three farmers, all team test wallets, were verified through it.
 
 ## What was built
 
@@ -34,23 +34,34 @@ Screenshots: `live-page.png`, `live-holds.png`, `live-page-phone390.png`.
 
 Checked in a browser with the real vault (read only) and a local backend: sign-up with an unverified wallet was refused with error 4 and stayed on the payment step; an old approval and one from a stranger's key were refused. 
 
-### First farmer verified through the console
+### First farmers verified through the console
 
 | Farmer | When | Ledger | Transaction |
 |---|---|---|---|
 | `GC5W…O5ED`, team test wallet | 2027-01-01 09:32:13Z | 6,554,454 | [`075ed5ad…f1b97c`](https://stellar.expert/explorer/testnet/tx/075ed5ada57c02c0ba1ff294288b45a703e71158ab98e6cb8098d5c468f1b97c) |
+| `GBZZ…UZCV`, team test wallet | 2027-01-01 10:18:08Z | 6,555,005 | [`e321ba54…4a9174`](https://stellar.expert/explorer/testnet/tx/e321ba541523a23390e9331a3baf18d50cd74edc236950890cfbe8de0d4a9174) |
+| `GAYH…HZS7`, team test wallet | 2027-01-01 10:18:33Z | 6,555,010 | [`ace99d04…4bf982`](https://stellar.expert/explorer/testnet/tx/ace99d04e8a2018b2cc1d5b7000c5f82392fd125685d4be5785628f8464bf982) |
 
-The approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 29, and the live queue showed the farmer as verified. The sprint target is three farmers, so two are left.
+Each approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 31, and the live queue showed all three as verified. That meets the sprint target of three.
 
-## Loading a saved profile again
+The second and third farmers are new testnet wallets made for this test. An automated Chrome took them through the live site with demo details and a simulated Freighter that signed with each wallet's own key: sign-up, refusal by the vault, **Request verification**, then the console. They are not real farmers. Screenshot: `live-console-verified.png`.
+
+## Loading and saving profiles
 
 Closing `user_profiles` to browsers had a side effect: a returning user on a browser with no local copy was shown sign-up again. Their profile was not deleted.
 
 - During sign-up the app now offers **Load my profile**. The wallet signs a short message (SEP-53, not a transaction) and the backend returns only that wallet's profile, and only six listed fields.
 - **Passkey wallets** confirm with one passkey prompt instead. The backend checks it against the key stored in the wallet on-chain, then returns the profile. If the wallet has none of its own, it uses the profile of the account it is linked to.
 - A message works once, for five minutes, for one wallet and network. `POST /api/profile/challenge` and `POST /api/profile/load` are limited to 20 requests a minute per visitor.
-- Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. Passkeys were checked in Chrome with a virtual passkey and a simulated on-chain key: loading, a closed prompt, a removed passkey and a wallet with no profile. **Not checked yet:** a real wallet or passkey on the live site.
-- **Limits:** Albedo cannot use it, because it cannot sign messages. Profiles made or changed since 2027-01-01 are kept only in that browser, because browser writes are closed too.
+- Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. Passkeys were checked in Chrome with a virtual passkey and a simulated on-chain key: loading, a closed prompt, a removed passkey and a wallet with no profile. On the live site, a throwaway key got "no saved profile", and a wrong signature and a reused message were refused. The project owner then loaded their own profile there with their wallet.
+- **Limit:** Albedo cannot use it, because it cannot sign messages.
+
+Closing browser writes had a second effect: new sign-ups and new farms were kept only in that browser. They are now saved through the backend.
+
+- **The owner confirms once.** The same signature or passkey prompt also gives the browser a token that can only save that wallet's profile, for 12 hours with a wallet and 2 hours with a passkey. Signing out removes it, and a backend restart ends it. If changes are waiting and there is no token, the dashboard says they are only on this device and offers **Save to my account**.
+- **Two devices do not overwrite each other.** Every save names the revision it started from (`POST /api/profile/save`). If the cloud copy changed since, the app merges both by farm and by field, then saves again. If both changed the same thing, the device saving last wins. An empty copy never deletes anything in the cloud.
+- The backend accepts only the six listed fields, checks their shape, and limits the size to 200 kB. What the profile says about verification or insurance is never trusted for payouts: the vault checks those itself.
+- Checked in Chrome with a local backend and made-up profiles. Simulated Freighter, phone and laptop: a refused signature, joining an older cloud profile, editing and deleting, the backend being down, and a restarted backend. Virtual passkey: a refused prompt, saving, and reloading. Firestore was replaced by a stand-in, and the live site has not been checked yet.
 
 ## Entry check against the evidence files
 
@@ -103,8 +114,8 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 153 | 0 |
-| Frontend (`vitest run`) | 214 | 0 |
+| Functions (`npm test`) | 157 | 0 |
+| Frontend (`vitest run`) | 229 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`, `sign_verify_farmer.test.mjs`) | 19 | 0 |

@@ -10,9 +10,12 @@ export interface SavedProfile {
   hasAgreedToLegal?: boolean;
   profileForm?: Record<string, unknown>;
 }
-export type LoadResult =
+/** Lets this browser save the profile for a while. `revision` is the one the cloud had. */
+export interface CloudSession { token: string; tokenExpiresAt: number; revision: number }
+export type LoadResult = { session?: CloudSession } & (
   | { profile: SavedProfile }
-  | { problem: 'none' | 'cancelled' | 'wrong_wallet' | 'wallet_not_supported' | 'expired' | 'too_many' | 'failed' };
+  | { problem: 'none' | 'cancelled' | 'wrong_wallet' | 'wallet_not_supported' | 'expired' | 'too_many' | 'failed' }
+);
 export type SignMessage = (message: string, address: string, network: Network) => Promise<{ signature: string; signer?: string }>;
 
 /** Passkey wallets (C…) cannot sign text. They use passkey/profile.ts. */
@@ -27,6 +30,12 @@ async function post(path: string, body: unknown, fetchFn: typeof fetch) {
   });
   return { ok: res.ok, body: await res.json().catch(() => null) as Record<string, unknown> | null };
 }
+
+/** The session in an answer, if the backend gave one. */
+export const sessionIn = (body: object): CloudSession | undefined => {
+  const { token, tokenExpiresAt, revision } = body as Partial<CloudSession>;
+  return typeof token === 'string' && typeof tokenExpiresAt === 'number' && typeof revision === 'number' ? { token, tokenExpiresAt, revision } : undefined;
+};
 
 const problemOf = (body: Record<string, unknown> | null): LoadResult => {
   const error = body?.error;
@@ -56,7 +65,8 @@ export async function loadSavedProfile(address: string, network: Network, sign: 
     const loaded = await post('load', { address, network, expiresAt, nonce, seal, signature: signed.signature }, fetchFn);
     if (!loaded.ok || !loaded.body || !('profile' in loaded.body)) return problemOf(loaded.body);
     const profile = loaded.body.profile as SavedProfile | null;
-    return profile ? { profile } : { problem: 'none' };
+    const session = sessionIn(loaded.body);
+    return profile ? { profile, session } : { problem: 'none', session };
   } catch {
     return { problem: 'failed' };
   }
