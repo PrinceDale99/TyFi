@@ -113,3 +113,7 @@ it('labels the team’s own test storms only', () => {
   expect(new Set(SEED.filter((e) => e.type === 'hold_created' || e.type === 'storm_alert_set' || e.type === 'payout_claimed').map((e) => isTestStorm(e.typhoonId)))).toEqual(new Set([true]));
   expect(['PAENG', 'ODETTE', null].map(isTestStorm)).toEqual([false, false, false]);
 });
+
+it('uses the vault in current.json', () => {
+  expect(VAULT_ID).toBe(current.contracts.typhoon_resilience_vault.address);
+});
