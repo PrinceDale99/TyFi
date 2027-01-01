@@ -254,3 +254,24 @@ export const activeAlerts = (events: ChainEvent[], reads: AlertReads, nowMs: num
     const event = events.find((e) => e.type === 'storm_alert_set' && e.region === region && seconds(e.at) === alert.setAt) ?? null;
     return [{ region, alert, event }];
   });
+
+export interface PastAlert {
+  event: ChainEvent;
+  /** unknown: it should still be active, but the vault could not be read. */
+  outcome: 'cleared' | 'replaced' | 'expired' | 'ended' | 'unknown';
+  endedBy: ChainEvent | null;
+}
+
+/** Every alert that is not active now, newest first. */
+export const pastAlerts = (events: ChainEvent[], reads: AlertReads, nowMs: number): PastAlert[] => {
+  const active = new Set(activeAlerts(events, reads, nowMs).map((a) => a.event?.id));
+  const ordered = oldestFirst(events).filter((e) => e.type === 'storm_alert_set' || e.type === 'storm_alert_cleared');
+  return ordered.flatMap((event, i): PastAlert[] => {
+    if (event.type !== 'storm_alert_set' || active.has(event.id)) return [];
+    const next = ordered.slice(i + 1).find((e) => e.region === event.region);
+    if (next && seconds(next.at) < event.data.expiresAt!) return [{ event, outcome: next.type === 'storm_alert_cleared' ? 'cleared' : 'replaced', endedBy: next }];
+    if (event.data.expiresAt! * 1000 <= nowMs) return [{ event, outcome: 'expired', endedBy: null }];
+    const read = reads[event.region!];
+    return [{ event, outcome: read === undefined || read === FAILED ? 'unknown' : 'ended', endedBy: null }];
+  }).reverse();
+};
