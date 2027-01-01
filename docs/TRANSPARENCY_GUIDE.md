@@ -43,4 +43,11 @@ Stellar Expert is a public website that TyFi does not run. Each entry has a **Vi
 
 The same line shows what was done. Compare it with the examples below. (Ignore endings such as `sym`, `u32` and `i128`; they only name the type of value.)
 
+### A storm alert
+Example: [Eastern Visayas, 21 December 2026](https://stellar.expert/explorer/testnet/tx/a82de0c8318f7d2bcd2d371aa4200000bfcf5fbbed1d92a062a540c95d564764)
+
+- Look for `set_storm_alert(…, "Eastern_Visayas", "SIMULATED", 1797891635)`: the region, the storm and the time the alert would expire. That last number counts seconds since 1970; any "Unix time converter" turns it into a date.
+- The [transaction that ended it](https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be) names the same region.
+- An alert can also end by itself at its expiry time. Then there is no second transaction.
+
 If anything on the page does not match Stellar Expert, Stellar Expert is right. Please tell us.
