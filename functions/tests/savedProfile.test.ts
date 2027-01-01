@@ -152,6 +152,8 @@ test('the owner saves, and another device then loads it', async (t) => {
   const { updatedAt, ...saved } = docs[ID];
   assert.ok(updatedAt instanceof Date);
   assert.deepEqual(saved, { ...FARMER, linkedAccount: 'kept', walletAddress: owner.publicKey(), network: 'testnet', revision: 1 });
+  assert.deepEqual(await s.post('current', {}, first.token), { status: 200, body: { profile: FARMER, revision: 1 } });
+  assert.deepEqual(await s.post('current', { address: owner.publicKey() }), { status: 401, body: { error: 'session' } });
   const second = await s.signIn();
   assert.deepEqual([second.profile, second.revision], [FARMER, 1]);
 });

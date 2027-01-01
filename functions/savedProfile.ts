@@ -4,6 +4,7 @@
  *
  *   POST /api/profile/challenge  { address, network }  → { message, expiresAt, nonce, seal }
  *   POST /api/profile/load       { address, network, expiresAt, nonce, seal, signature }  → { profile, revision, token, tokenExpiresAt }
+ *   POST /api/profile/current    Bearer token  → { profile, revision }
  *   POST /api/profile/save       Bearer token, { profile, revision }  → { revision }
  *
  * A save names the revision it started from. If the profile changed since, nothing
@@ -16,7 +17,7 @@
  * and use GET /api/passkey/devices/profile (passkey/devicesRouter.ts).
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import express, { ErrorRequestHandler, Response, Router } from 'express';
+import express, { ErrorRequestHandler, RequestHandler, Response, Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { Firestore } from 'firebase-admin/firestore';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
@@ -157,14 +158,26 @@ export function createProfileRouter({ store, now = Date.now, sessions = new Prof
     res.status(503).json({ error: 'unavailable' });
   };
 
-  const router = Router();
-  router.post('/save', limit(), (req, res, next) => {
+  const ownerOnly: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     // Checked before the body is read, so only an owner can send a large one.
     res.locals.owner = sessions.read((req.headers.authorization ?? '').replace(/^Bearer /, ''));
     if (!res.locals.owner) return res.status(401).json({ error: 'session' });
     next();
-  }, express.json({ limit: '200kb' }), async (req, res) => {
+  };
+
+  const router = Router();
+  router.post('/current', limit(), ownerOnly, async (_req, res) => {
+    const { address, network } = res.locals.owner as { address: string; network: Network };
+    const from = store();
+    if (!from) return res.status(503).json({ error: 'unavailable' });
+    try {
+      res.json(await readProfile(from, address, network));
+    } catch (e) {
+      await failed(res, 'read', e);
+    }
+  });
+  router.post('/save', limit(), ownerOnly, express.json({ limit: '200kb' }), async (req, res) => {
     const { address, network } = res.locals.owner as { address: string; network: Network };
     const { profile, revision } = (req.body ?? {}) as Record<string, unknown>;
     const fields = checkProfile(profile);
