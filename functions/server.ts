@@ -9,6 +9,7 @@ import { logEvent } from './logger';
 import { generateCertificate } from './certificateService';
 import { handleIncomingSms, sendSms } from './smsHandler';
 import { safeInitiatePayout } from './payoutService';
+import { requireFiatPayouts } from './fiatPayouts';
 import { getXlmRates } from './pdax';
 import { supabase } from './supabase';
 import { oracleRouter } from './oracle';
@@ -133,7 +134,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-app.get('/api/preferences/:address', async (req, res) => {
+app.get('/api/preferences/:address', requireFiatPayouts, async (req, res) => {
   const { address } = req.params;
   try {
     const { data, error } = await supabase
@@ -153,7 +154,7 @@ app.get('/api/preferences/:address', async (req, res) => {
   }
 });
 
-app.post('/api/preferences', async (req, res) => {
+app.post('/api/preferences', requireFiatPayouts, async (req, res) => {
   const { walletAddress, isAutoCollectEnabled, paymentMethod, fiatProvider, accountNumber, accountName } = req.body;
   
   if (!walletAddress) {
@@ -353,7 +354,7 @@ app.post('/api/notify-payout', async (req, res) => {
   }
 });
 
-app.post('/api/execute-offramp', async (req, res) => {
+app.post('/api/execute-offramp', requireFiatPayouts, async (req, res) => {
   const { address, amount, network = 'testnet' } = req.body;
 
   await logEvent('INFO', `Received request to execute off-ramp on ${network}`, { address, amount, network });
