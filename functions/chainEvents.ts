@@ -80,3 +80,45 @@ export class MemoryEventStore implements EventStore {
     this.state = state;
   }
 }
+
+const DB_TIMEOUT_MS = 8_000;
+
+/** Tables: functions/sql/transparency.sql. */
+export class SupabaseEventStore implements EventStore {
+  constructor(private db: SupabaseClient, private contractId: string) {}
+
+  async add(events: ChainEvent[]) {
+    if (events.length === 0) return;
+    const rows = events.map((e) => ({
+      id: e.id, contract_id: this.contractId, type: e.type, ledger: e.ledger, occurred_at: e.at, tx_hash: e.txHash,
+      region: e.region, typhoon_id: e.typhoonId, data: e.data, source: e.source,
+    }));
+    const { error } = await this.db.from('chain_events').upsert(rows, { onConflict: 'id', ignoreDuplicates: true }).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
+    if (error) throw new Error(`chain_events: ${error.message}`);
+  }
+
+  async page({ types, limit, before }: EventQuery) {
+    let q = this.db.from('chain_events').select('id,type,ledger,occurred_at,tx_hash,region,typhoon_id,data,source').eq('contract_id', this.contractId);
+    if (types) q = q.in('type', types);
+    if (before) q = q.lt('id', before);
+    const { data, error } = await q.order('id', { ascending: false }).limit(limit).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
+    if (error) throw new Error(`chain_events: ${error.message}`);
+    return (data ?? []).map((r): ChainEvent => ({
+      id: r.id, type: r.type, ledger: Number(r.ledger), at: new Date(r.occurred_at).toISOString(), txHash: r.tx_hash,
+      region: r.region, typhoonId: r.typhoon_id, data: r.data, source: r.source,
+    }));
+  }
+
+  async getState() {
+    const { data, error } = await this.db.from('chain_indexer_state').select('cursor,last_ledger,updated_at,gaps')
+      .eq('contract_id', this.contractId).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS)).maybeSingle();
+    if (error) throw new Error(`chain_indexer_state: ${error.message}`);
+    return data && { cursor: data.cursor, lastLedger: Number(data.last_ledger), updatedAt: new Date(data.updated_at).toISOString(), gaps: data.gaps ?? [] };
+  }
+
+  async saveState(s: IndexerState) {
+    const row = { contract_id: this.contractId, cursor: s.cursor, last_ledger: s.lastLedger, updated_at: s.updatedAt, gaps: s.gaps };
+    const { error } = await this.db.from('chain_indexer_state').upsert(row, { onConflict: 'contract_id' }).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
+    if (error) throw new Error(`chain_indexer_state: ${error.message}`);
+  }
+}
