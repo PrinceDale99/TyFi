@@ -93,6 +93,24 @@
     "month1": "Siyahan nga Bulan",
     "savedRecord": "Na-save nga rekord",
     "now": "Yana",
-    "earlier": "Hadto"
+    "earlier": "Hadto",
+    "alerts": {
+      "title": "Aktibo nga mga pahimatngon ha bagyo",
+      "about": "Samtang aktibo an pahimatngon, diri makakapalit hin bag-o nga proteksyon hito nga rehiyon.",
+      "empty": "Waray aktibo nga pahimatngon ha bagyo",
+      "checked": "Nasusi an ngatanan nga {{count}} nga rehiyon.",
+      "someFailed": "Waray masusi: {{regions}}",
+      "active": "Pahimatngon ha bagyo para ha {{region}}, bagyo {{storm}}. Matatapos ini ha {{time}} gawas kon kuhaon hin mas temprano.",
+      "noTx": "Waray pa ha amon rekord an transaksyon hini nga pahimatngon.",
+      "past": "Pahimatngon ha bagyo para ha {{region}}, bagyo {{storm}}.",
+      "status": {
+        "active": "Aktibo",
+        "cleared": "Ginkuha han {{time}}",
+        "replaced": "Ginsaliwnan hin mas bag-o nga pahimatngon",
+        "expired": "Nag-expire ha iya la kalugaringon han {{time}}",
+        "ended": "Diri na aktibo",
+        "unknown": "Diri makuha an yana nga kahimtang"
+      }
+    }
   }
 }
