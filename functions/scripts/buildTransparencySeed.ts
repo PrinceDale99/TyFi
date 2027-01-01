@@ -72,3 +72,75 @@ const CALLS: Record<string, string[]> = {
   consensus_reached: ['submit_weather_report', 'submit_weather_report_zk', 'submit_weather_report_noir'],
   payout_claimed: ['claim_payout'],
 };
+
+async function main() {
+  const out = new Map<string, ChainEvent>();
+  const report: string[] = [];
+  const add = (e: ChainEvent, check: string) => {
+    out.set(e.id, e);
+    const ev = evidence.get(e.txHash);
+    report.push(`${e.at} ${e.type.padEnd(20)} ${e.txHash.slice(0, 8)} ${e.source.padEnd(14)} ${check}; ${ev ? `${ev.file} "${ev.step}"` : 'not in an evidence file'}`);
+  };
+
+  // Week 2: saved RPC answers.
+  const saved = readJson(path.join(snapshotDir, 'vault-events-snapshot.json'));
+  const savedTx = readJson(path.join(snapshotDir, 'vault-tx-snapshot.json'));
+  need(saved.contractId === VAULT, 'the snapshot is of this vault');
+  for (const raw of saved.events as RawChainEvent[]) {
+    const e = decodeChainEvent(raw, 'saved_snapshot');
+    const tx = savedTx[raw.txHash];
+    need(tx?.status === 'SUCCESS' && tx.ledger === raw.ledger && new Date(Number(tx.createdAt) * 1000).getTime() === new Date(raw.ledgerClosedAt).getTime(), `${raw.id} matches its transaction's ledger and time`);
+    const emitted = (tx.events.contractEventsXdr as string[][]).flat().map((x) => xdr.ContractEvent.fromXDR(x, 'base64').body().v0());
+    need(emitted.some((b) => b.data().toXDR('base64') === raw.value && JSON.stringify(b.topics().map((t) => t.toXDR('base64'))) === JSON.stringify(raw.topic)), `${raw.id} is in its transaction`);
+    if (e) add(e, 'same bytes in the saved transaction');
+  }
+
+  // Everything older: Stellar Expert, newest first.
+  const records: any[] = [];
+  let url = `/explorer/testnet/contract/${VAULT}/events?limit=200&order=desc`;
+  for (;;) {
+    const page = await getJson(EXPERT + url);
+    if (!page._embedded.records.length) break;
+    records.push(...page._embedded.records);
+    url = page._links.next.href;
+  }
+  for (const r of records) {
+    // Stellar Expert counts operations from 1, the RPC from 0.
+    const [toid, index] = r.id.split('-');
+    const id = `${String(BigInt(toid) - 1n).padStart(19, '0')}-${index.padStart(10, '0')}`;
+    const ledger = ledgerOfCursor(id);
+    const raw = { id, ledger, ledgerClosedAt: new Date(r.ts * 1000).toISOString(), txHash: '0'.repeat(64), topic: r.topicsXdr, value: r.bodyXdr };
+    if (out.has(id) || !decodeChainEvent(raw, 'stellar_expert')) continue;
+    raw.txHash = (await getJson(`${EXPERT}/explorer/testnet/tx/${BigInt(toid) - 1n}`)).hash;
+    const e = decodeChainEvent(raw, 'stellar_expert')!;
+    const call = await vaultCall(e.txHash);
+    need(call.ledger === ledger && call.at === e.at, `${id} matches its transaction's ledger and time`);
+    need(CALLS[e.type]?.includes(call.fn), `${id}: ${call.fn} can emit ${e.type}`);
+    for (const v of [e.region, e.typhoonId, e.data.farmer, e.data.farmId].filter(Boolean)) need(call.args.includes(v), `${id}: ${v} is an argument of ${call.fn}`);
+    if (e.data.expiresAt) need(call.args.includes(BigInt(e.data.expiresAt)), `${id}: expiry is an argument`);
+    add(e, `${call.fn} on Horizon`);
+  }
+
+  // Verifications made before the vault announced them.
+  for (const [hash, { step, farmer }] of evidence) {
+    if (!step?.startsWith('verify_farmer')) continue;
+    const call = await vaultCall(hash);
+    const [, who, isVerified] = call.args;
+    need(call.fn === 'verify_farmer' && who === farmer && isVerified === true, `${hash} verifies ${farmer}`);
+    add({
+      id: `${String(call.toid).padStart(19, '0')}-tx`, type: 'farmer_verified', ledger: call.ledger, at: call.at, txHash: hash,
+      region: null, typhoonId: null, data: { farmer, isVerified: true }, source: 'transaction',
+    }, 'verify_farmer on Horizon');
+  }
+
+  const events = [...out.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const seed = { contractId: VAULT, coveredThroughLedger: saved.savedAtLedger, savedAt: new Date(saved.savedAt).toISOString(), events };
+  fs.writeFileSync(path.join(__dirname, '../data/transparency-seed.json'), `${JSON.stringify(seed, null, 2)}\n`);
+  console.log(report.sort().join('\n'));
+  console.log(`${events.length} events saved, ${records.length} Stellar Expert records read, covered through ledger ${seed.coveredThroughLedger}. All checks passed.`);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exitCode = 1;
+});
