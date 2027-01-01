@@ -47,3 +47,21 @@ test('amounts larger than a JavaScript number stay exact', () => {
   const raw = built([sym('payout_claimed'), nativeToScVal(FARMER, { type: 'address' }), sym('F')], xdr.ScVal.scvVec([sym('T'), xdr.ScVal.scvU32(50), nativeToScVal(90071992547409931n, { type: 'i128' })]));
   assert.equal(decodeChainEvent(raw, 'rpc')!.data.amountStroops, '90071992547409931');
 });
+
+test('malformed events are skipped and reported; other vault events are ignored', () => {
+  const bad = [
+    { ...REAL.hold_created, value: 'not xdr' },
+    { ...REAL.hold_created, value: b64(sym('soon')) },
+    { ...REAL.hold_created, topic: REAL.hold_created.topic.slice(0, 2) },
+    { ...REAL.payout_claimed, value: REAL.consensus_reached.value },
+    { ...REAL.consensus_reached, value: b64(xdr.ScVal.scvU32(101)) },
+    { ...REAL.storm_alert_set, txHash: 'nope' },
+    { ...REAL.storm_alert_set, id: '12' },
+    verified(xdr.ScVal.scvU32(1)),
+    { ...REAL.hold_created, topic: undefined } as unknown as RawChainEvent,
+  ];
+  const skipped: string[] = [];
+  assert.deepEqual(decodeChainEvents([...bad, REAL.deposit_reinsurance, REAL.hold_created], 'rpc', (id) => skipped.push(id)).map((e) => e.type), ['hold_created']);
+  assert.equal(skipped.length, bad.length);
+  assert.equal(decodeChainEvent({ ...REAL.hold_created, inSuccessfulContractCall: false }, 'rpc'), null);
+});
