@@ -74,7 +74,7 @@ import UnifiedCopilot from './components/UnifiedCopilot';
 import LedgerStream from './components/LedgerStream';
 import { fetchWeather } from './services/weatherService';
 import type { WeatherData, FarmData, Claim } from "./types";
-import { describeVaultError, formatManila, lockoutMessage } from './lib/stormLockout';
+import { describeVaultError, formatManila, isNotVerifiedError, lockoutMessage } from './lib/stormLockout';
 import { formatXlm, type VaultPayout } from './lib/claimAmount';
 import { getClaimedPayoutStroops } from './lib/zkOracle';
 import { useStormAlert } from './hooks/useStormAlert';
@@ -145,6 +145,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ModalShell } from './components/ui/ModalShell';
+import { RequestVerification } from './components/RequestVerification';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { isLiteMode, whenIdle } from './lib/perf';
 
@@ -405,6 +406,8 @@ function App() {
 
   // Add Farm & Edit Profile Modals States
   const [isAddFarmModalOpen, setIsAddFarmModalOpen] = useState(false);
+  /** Region of a farm the vault refused because the farmer is not verified; opens the request box. */
+  const [verificationRegion, setVerificationRegion] = useState<string | null>(null);
   const [isEditProfileModalOpen, setIsEditProfileModalOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
 
@@ -1367,13 +1370,15 @@ function App() {
         addNotification('Stellar ledger transaction confirmed!', 'success');
       } catch (err: any) {
         console.error('Error registering policy on chain:', err);
+        if (isNotVerifiedError(err)) setVerificationRegion(profileForm.region);
         // #4 not verified / #18 region locked out get a plain-language reason.
         const reason = describeVaultError(err, profileForm.region) ?? (err.message || 'connection timeout');
         addNotification(`On-chain insurance failed: ${reason}. The farm was saved locally but is not insured yet.`, 'warning');
       }
     }
 
-    setFarms(prev => [...prev, newFarm]);
+    // Insured only when the vault took the premium.
+    setFarms(prev => [...prev, { ...newFarm, isInsured: insuredOnChain }]);
     setIsAddFarmModalOpen(false);
     
     // Reset form and modal states
@@ -1430,11 +1435,13 @@ function App() {
     const newFarms: Farm[] = newFarmsData.map(farmData => ({
       ...farmData,
       id: farmData.id || `FARM-${Math.floor(Math.random() * 10000)}`,
-      isInsured: true
+      isInsured: farmData.isInsured === true
     }));
     setFarms(newFarms);
     setIsVerified(true);
-    addNotification(`${newFarms.length} farm(s) verified and secured on Stellar ${isMainnet ? 'Mainnet' : 'Testnet'}`, 'success');
+    const insured = newFarms.filter((f) => f.isInsured).length;
+    if (insured > 0) addNotification(`${insured} farm(s) insured on Stellar ${isMainnet ? 'Mainnet' : 'Testnet'}`, 'success');
+    else if (newFarms.length > 0) addNotification(`${newFarms.length} farm(s) saved. They are not insured yet.`, 'info');
   };
 
   /** `vaultPayout` is what the simulated claim pays. It replaces the app's own estimate wherever it is known. */
@@ -3494,6 +3501,14 @@ function App() {
       )}
 
       {/* Edit Profile Modal Overlay */}
+      {verificationRegion && walletAddress && (
+        <ModalShell onClose={() => setVerificationRegion(null)}>
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6">
+            <RequestVerification address={walletAddress} region={verificationRegion} />
+            <button type="button" onClick={() => setVerificationRegion(null)} className="min-h-[44px] w-full rounded-xl border border-white/20 font-bold text-white hover:bg-white/10">Close</button>
+          </div>
+        </ModalShell>
+      )}
       {isEditProfileModalOpen && (
         <ModalShell onClose={() => setIsEditProfileModalOpen(false)} zIndex={150}>
           <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200">

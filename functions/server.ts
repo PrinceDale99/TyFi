@@ -15,6 +15,7 @@ import { supabase } from './supabase';
 import { oracleRouter } from './oracle';
 import { createPasskeyRouter } from './passkey/router';
 import { createTransparencyRouter } from './transparencyRouter';
+import { FirestoreQueueStore, createVerificationRouter } from './verificationQueue';
 import { getBondPortfolio } from './bondService';
 import { fetchCropPrices, fetchCycloneStatus } from './oracles/publicFeeds';
 import { flushOfflineQueue } from './offlineQueue';
@@ -93,6 +94,9 @@ const microloanLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Farmers waiting for co-op verification. Before express.json(), which would accept larger bodies.
+app.use('/api', createVerificationRouter({ store: () => (admin.apps.length ? new FirestoreQueueStore(admin.firestore()) : null) }));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

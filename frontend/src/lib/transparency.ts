@@ -11,7 +11,7 @@ import { toStormAlert, type StormAlertInfo } from './stormLockout';
 /** contracts/deployments/current.json. A test compares them. */
 export const VAULT_ID = 'CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR';
 const RPC_URL = 'https://soroban-testnet.stellar.org';
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://tyfi-yzbn.onrender.com';
+export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://tyfi-yzbn.onrender.com';
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
@@ -62,6 +62,8 @@ export interface BackendEvents {
   truncated: boolean;
 }
 export interface RecentEvents { events: ChainEvent[]; fromLedger: number }
+/** The saved records that ship with the page (src/data/transparency-seed.json). */
+export interface SavedRecords { contractId: string; coveredThroughLedger: number; savedAt: string; events: ChainEvent[] }
 
 const MAX_API_PAGES = 10;
 
@@ -111,6 +113,10 @@ export interface Timeline {
   truncated: boolean;
   lastUpdatedAt: string | null;
   gaps: LedgerGap[];
+  /** Date of the page's own saved records, while they stand in for the backend. */
+  savedUntil: string | null;
+  /** True once the last 7 days have been read from the RPC. */
+  recentRead: boolean;
 }
 
 const merge = (...lists: ChainEvent[][]): ChainEvent[] =>
@@ -125,6 +131,8 @@ const sleep = (ms: number, signal: AbortSignal) =>
 export interface TimelineDeps {
   backend: (signal: AbortSignal) => Promise<BackendEvents>;
   recent: () => Promise<RecentEvents>;
+  /** Shown while the backend has not answered. Ignored when they are from another vault. */
+  saved?: SavedRecords;
   now?: () => Date;
   slowMs?: number;
   retryMs?: number;
@@ -134,10 +142,11 @@ export interface TimelineDeps {
 /**
  * Keeps the history up to date until `signal` aborts. The free backend can take
  * about 40 seconds to wake, so after `slowMs` recent events come straight from
- * the RPC while the backend is still being asked.
+ * the RPC while the backend is still being asked. The RPC keeps only 7 days, so
+ * the page's saved records are shown with them.
  */
 export async function followTimeline(
-  { backend, recent, now = () => new Date(), slowMs = 8_000, retryMs = 15_000, refreshMs = 60_000 }: TimelineDeps,
+  { backend, recent, saved, now = () => new Date(), slowMs = 8_000, retryMs = 15_000, refreshMs = 60_000 }: TimelineDeps,
   publish: (t: Timeline) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -150,20 +159,24 @@ export async function followTimeline(
   const emit = () => {
     if (signal.aborted) return;
     const gaps = [...(stored?.gaps ?? [])];
+    const own = !stored && state !== 'loading' && saved?.contractId === VAULT_ID ? saved : null;
     // Saved records end at a fixed ledger; the RPC may start later than that.
-    if (stored?.savedRecordsOnly && stored.lastLedger !== null && live && live.fromLedger > stored.lastLedger + 1) {
-      gaps.push({ fromLedger: stored.lastLedger + 1, toLedger: live.fromLedger - 1 });
+    const savedThrough = own?.coveredThroughLedger ?? (stored?.savedRecordsOnly ? stored.lastLedger : null);
+    if (savedThrough !== null && live && live.fromLedger > savedThrough + 1) {
+      gaps.push({ fromLedger: savedThrough + 1, toLedger: live.fromLedger - 1 });
     }
     const useLive = live && (!stored || stored.savedRecordsOnly || state !== 'ok');
     publish({
-      events: stored || live ? merge(stored?.events ?? [], live?.events ?? []) : null,
+      events: stored || live || own ? merge(own?.events ?? [], stored?.events ?? [], live?.events ?? []) : null,
       stored: stored !== null,
       backend: state,
-      failed: !stored && !live && state === 'down' && recentFailed,
+      failed: !stored && !live && !own && state === 'down' && recentFailed,
       savedRecordsOnly: stored?.savedRecordsOnly ?? false,
       truncated: stored?.truncated ?? false,
-      lastUpdatedAt: useLive ? live!.readAt : stored?.lastUpdatedAt ?? null,
+      lastUpdatedAt: useLive ? live!.readAt : stored?.lastUpdatedAt ?? own?.savedAt ?? null,
       gaps,
+      savedUntil: own?.savedAt ?? null,
+      recentRead: live !== null,
     });
   };
   const readRecent = () => {
@@ -201,15 +214,17 @@ export const FAILED = 'failed' as const;
 export type Read<T> = T | typeof FAILED;
 
 /** Calls a read function of the vault by simulation: no wallet, no fee, nothing sent. */
-async function readVault(method: string, ...args: string[]): Promise<unknown> {
+export async function readVaultWith(method: string, ...args: xdr.ScVal[]): Promise<unknown> {
   const tx = new TransactionBuilder(new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'), { fee: '100', networkPassphrase: Networks.TESTNET })
-    .addOperation(new Contract(VAULT_ID).call(method, ...args.map((a) => xdr.ScVal.scvSymbol(a))))
+    .addOperation(new Contract(VAULT_ID).call(method, ...args))
     .setTimeout(60)
     .build();
   const sim = await new rpc.Server(RPC_URL).simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) throw new Error(`${method} could not be read`);
   return scValToNative(sim.result.retval);
 }
+
+const readVault = (method: string, ...symbols: string[]) => readVaultWith(method, ...symbols.map((a) => xdr.ScVal.scvSymbol(a)));
 
 /** Runs `read` for each key, a few at a time. One failure does not hide the others. */
 export async function readEach<T>(keys: string[], read: (key: string) => Promise<T>, atOnce = 6): Promise<Record<string, Read<T>>> {

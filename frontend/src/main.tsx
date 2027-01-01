@@ -12,6 +12,8 @@ import App from './App'
 const PasskeyLab = lazy(() => import('./components/PasskeyLab'))
 // Public record of alerts, holds and payouts (/transparency). Needs no wallet.
 const TransparencyPage = lazy(() => import('./components/TransparencyPage'))
+// Co-op console (/console): farmers waiting to be verified.
+const VerificationQueue = lazy(() => import('./components/VerificationQueue'))
 const path = window.location.pathname.replace(/\/+$/, '')
 
 createRoot(document.getElementById('root')!).render(
@@ -19,6 +21,10 @@ createRoot(document.getElementById('root')!).render(
     {path === '/transparency' ? (
       <Suspense fallback={null}>
         <TransparencyPage />
+      </Suspense>
+    ) : path === '/console' ? (
+      <Suspense fallback={null}>
+        <VerificationQueue />
       </Suspense>
     ) : path === '/passkey' ? (
       <Suspense fallback={null}>

@@ -2,7 +2,7 @@
 
 Goal: anyone can see the vault's storm alerts, held payouts, cancellations, verifications and paid claims, and check each one on Stellar Expert. Nothing here is deployed to mainnet. All amounts are testnet XLM, which has no value.
 
-**Status on 2027-01-01: built and tested, the testnet vault is upgraded, and the database is ready. The page is not deployed yet;** its link will be added here after the pull request is merged.
+**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is built and tested but not deployed yet, and no farmer has been verified through it yet.
 
 ## What was built
 
@@ -12,6 +12,26 @@ Goal: anyone can see the vault's storm alerts, held payouts, cancellations, veri
 4. **Saved records**, `functions/data/transparency-seed.json`: 23 older events that RPC no longer keeps. If the database is down, the API serves these and the page reads the last 7 days from RPC itself.
 5. **A `farmer_verified` event** in `verify_farmer`, one added line in the contract, live on testnet since 2027-01-01.
 6. **Reviewer guide:** [`docs/TRANSPARENCY_GUIDE.md`](../docs/TRANSPARENCY_GUIDE.md).
+
+## Live check
+
+Done on 2027-01-01 in a real browser on `www.tyfi.site`, without a wallet, at desktop width and 390 px.
+
+- All 14 entries show, and their 16 transaction links are the ones in our evidence files.
+- The API served 23 events from the database (`savedRecordsOnly: false`) with no gaps. Its last ledger went from 6,552,908 to 6,552,945 in three minutes, so the indexer is running.
+- Not checked yet: that the history is still complete after Render restarts.
+
+Screenshots: `live-page.png`, `live-holds.png`, `live-page-phone390.png`.
+
+## Farmer verification queue (start of Deliverable 4)
+
+- **Farmer:** when the vault refuses cover because the co-op has not verified them, the app says "You are not insured yet" and offers **Request verification**. Before this, sign-up said the farm was "verified and secured on Stellar" even after a refusal. That is fixed.
+- **List:** `GET /api/verification-queue` gives only the short wallet, region, date and on-chain status. `POST /api/verification-requests` saves only the wallet, region and date, and refuses repeats, large requests and a full queue.
+- **Co-op console, `/console`:** lists the farmers and calls the vault's `verify_farmer`. Anyone can open it, but only an approval signed with the co-op key works.
+- **Signing:** `node scripts/month2/sign_verify_farmer.mjs <full address>` runs on the computer that holds the key. The officer confirms the full address, then pastes the printed approval into the console. The key never reaches the browser or our server.
+- **Before sending,** the console checks the farmer, the signatures, the signers and the nonce against the live vault. Afterwards it reads the farmer's status back.
+
+Checked in a browser with the real vault (read only) and a local backend: sign-up with an unverified wallet was refused with error 4 and stayed on the payment step; an old approval and one from a stranger's key were refused. **Not done yet:** a real verification through the console.
 
 ## Entry check against the evidence files
 
@@ -64,12 +84,14 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 128 | 0 |
-| Frontend (`vitest run`) | 174 | 0 |
+| Functions (`npm test`) | 141 | 0 |
+| Frontend (`vitest run`) | 206 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
-| Scripts (`lib.test.mjs`) | 17 | 0 |
+| Scripts (`lib.test.mjs`, `sign_verify_farmer.test.mjs`) | 19 | 0 |
 | Firestore rules (local emulator) | 55 | 0 |
+
+Functions, frontend, scripts, the type check and the build were run again after the queue was added. The contracts, Firestore rules and `week3_capture.cjs` were not: the contracts and rules did not change, and the capture ran before the saved-history change.
 
 Earlier runs that failed: two contract runs stopped while compiling (first because the other contracts were not built yet, then because the computer ran out of memory with 3 build jobs), and two test files in each of the app suites needed a PostHog key that this checkout did not have. The runs above use one build job and a placeholder key.
 
@@ -77,7 +99,7 @@ Before going to Supabase, the SQL was run in a local Postgres (pglite): each fil
 
 ## Screenshots
 
-In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page, alerts, held payouts, cancellations, verifications and paid claims. They show real testnet data from a local server. `mocked-active-alert-and-hold-phone390.png` is the exception: nothing was active that day, so its alert and hold are invented, and a yellow label on the image says so.
+In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page, alerts, held payouts, cancellations, verifications and paid claims. Files starting with `live-` are from the live site, and `console-` files are the co-op console on a local server. The others show real testnet data from a local server. `mocked-active-alert-and-hold-phone390.png` is the exception: nothing was active that day, so its alert and hold are invented, and a yellow label on the image says so.
 
 ## Known limits
 
@@ -93,7 +115,7 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 - **Tested on 2027-01-01** with the real server, real RPC reads and a local stand-in for Supabase. After a simulated sleep of 12 hours, 6 days and 6.75 days it caught up in 7 to 11 seconds with no gap. The longest run also found the 7 vault events from that time.
 - **A GitHub job wakes the backend twice a day** (`.github/workflows/keep-backend-awake.yml`, 6:17 AM and 6:17 PM Philippine time). It tries twice and then shows as failed. The old job ran more often but showed green even when every try was refused with 429.
 - **`ENABLE_EVENT_LISTENER=false` is the setting chosen for Render.** It stops only `functions/listener.ts`. The indexer starts separately and kept working with it in the test above.
-- **If the backend is blocked for a visitor,** the page shows the last 7 days from RPC and says so. Checked in real Chrome with two kinds of 429, a 403 challenge and an HTML page in place of data.
+- **If the backend is blocked for a visitor,** the page shows its own copy of the saved records together with the last 7 days from RPC, and says so. It names any ledgers that neither covers. Tested with two kinds of 429, a 403 challenge and an HTML page in place of data: all 14 entries still show. Before this, only 6 did. This is not on the live site yet.
 
 ## Known issues
 

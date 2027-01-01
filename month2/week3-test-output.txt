@@ -727,3 +727,351 @@ anon refused: permission denied for table dao_metrics
 
 ===== firestore.rules in the local Firestore emulator (made-up documents, no sign-in) =====
 rules: 55/55 as expected
+
+########## Run again after the verification queue was added, branch month2/week3-verification-queue ##########
+
+===== cd functions && npm test =====
+> backend@1.0.0 test
+> node -r ts-node/register/transpile-only --test --test-concurrency=1 "passkey/**/*.test.ts" "zk/**/*.test.ts" "oracles/**/*.test.ts" "tests/**/*.test.ts"
+
+✔ page: the live "No Active Tropical Cyclone" page means none (51.5383ms)
+✔ page: an active page yields one cyclone with its bulletin PDF (34.7478ms)
+✔ page: unreadable HTML is unreadable, never "none" (1.2633ms)
+✔ page: a PDF link to a non-PAGASA host is ignored (49.2988ms)
+Warning: TT: undefined function: 32
+Warning: TT: undefined function: 32
+Warning: TT: undefined function: 32
+Warning: TT: undefined function: 32
+✔ bulletin 2 (TCWS #1): Visayas, Caraga and Northern Mindanao regions (292.3368ms)
+✔ bulletin 24 (Palawan only): MIMAROPA, and not the towns Quezon / Rizal / Roxas (88.218ms)
+✔ bulletin 29F (final): all signals lifted, and rainfall provinces are not read (67.3076ms)
+✔ a bulletin without a TCWS section is indeterminate (0.2555ms)
+✔ a TCWS section that names nothing and does not say lifted is indeterminate (0.5314ms)
+✔ a TCWS section without an end marker is indeterminate (could be truncated) (0.2186ms)
+✔ "No Tropical Cyclone Wind Signal" counts as lifted (0.184ms)
+✔ matchRegions: longest name wins and neighbours do not leak (0.3089ms)
+✔ matchRegions: whole words only, case-insensitive, bodies of water ignored (0.3453ms)
+✔ matchRegions: parenthesised municipalities are ignored, including nested (0.1531ms)
+✔ matchRegions: macro areas in the table header match nothing (0.2605ms)
+✔ fetch: no active cyclone (13.707ms)
+✔ fetch: active cyclone with signals (93.5234ms)
+✔ fetch: page request failure is unreadable, not "none" (0.2695ms)
+✔ fetch: PDF failure leaves that cyclone indeterminate (10.9691ms)
+✔ crop prices are read from the price table (13.0134ms)
+✔ crop prices are null when the source fails (0.532ms)
+✔ only the crop that is missing from the page is null (1.406ms)
+✔ PAGASA failing is reported as unknown, never as no storm (1.7144ms)
+✔ an empty NASA list does not hide that PAGASA failed (0.2644ms)
+✔ every source failing is still unknown (0.2572ms)
+✔ PAGASA decides the status when it can be read (0.8226ms)
+✔ a text-message claim goes on only when both sources see a storm (0.2429ms)
+✔ the claim message does not say there is no storm when the source failed (0.6517ms)
+✔ no active cyclone is authoritative with nothing to set (65.8541ms)
+Warning: TT: undefined function: 32
+Warning: TT: undefined function: 32
+✔ Odette bulletin 2 sets four regions under ODETTE (313.8092ms)
+✔ Odette final bulletin lifts everything and is authoritative (78.9178ms)
+✔ an unreadable page or an indeterminate bulletin is not authoritative (0.2418ms)
+✔ one indeterminate cyclone makes the whole run non-authoritative but still sets the readable one (0.3013ms)
+✔ plan: sets an alert for a signalled region with the standard TTL (0.5156ms)
+✔ plan: skips when an equal or later alert exists (0.2714ms)
+✔ plan: refreshes an alert that is about to run out (0.4022ms)
+✔ plan: clears our own alert for a region PAGASA no longer lists (authoritative) (0.44ms)
+✔ plan: never clears when the status is not authoritative (0.2981ms)
+✔ plan: never clears an alert someone else set (guardian, other oracle) (0.1927ms)
+✔ plan: a still-listed region is not cleared while others are (0.2163ms)
+✔ plan is idempotent: replanning after applying the actions does nothing (0.3428ms)
+✔ simulate: region names are normalised to vault symbols, others untouched (0.328ms)
+✔ simulate: "none" is an authoritative no-cyclone status (0.115ms)
+✔ run: DRY_RUN logs the intended calls and sends nothing (0.8927ms)
+✔ run: SIMULATE_ALERT sets the region without reading PAGASA (0.324ms)
+✔ run: SIMULATE_ALERT=none clears alerts this oracle set (0.3375ms)
+✔ run: a failed fetch NEVER clears an existing alert (0.2608ms)
+✔ run: an explicit no-active-cyclone page clears our alert (0.2517ms)
+✔ run: running twice sends transactions only the first time (0.3591ms)
+✔ run: one failing transaction does not stop the others and is reported (0.358ms)
+✔ run: Open-Meteo is only a log line and a failure does not block the alert (0.374ms)
+✔ parseKeyId accepts base64url credential ids (2.111ms)
+✔ parseKeyId rejects empty, oversized and non-base64url values (0.4737ms)
+✔ parsePublicKey accepts real P-256 keys as base64url and hex (4.0032ms)
+✔ parsePublicKey rejects compressed points and points off the curve (0.9508ms)
+✔ codes are long, prefixed and unguessable (1.5473ms)
+✔ full pairing flow: claim once, approve, new device learns the wallet (1.6911ms)
+✔ status needs the private claim token; other wallets cannot resolve (0.3578ms)
+✔ codes expire, and a new code cancels the old one (1.7748ms)
+✔ accepts an allowlisted invocation authorized by a smart wallet (5.7564ms)
+✔ accepts a DAO vote that locks LP shares, and taking them back, with one wallet approval each (3.0503ms)
+✔ rejects contracts that are not allowlisted (0.4777ms)
+✔ rejects the factory on the generic endpoint (deployments use /deploy) (0.7017ms)
+✔ rejects source-account credentials that the sponsor signature would satisfy (0.7776ms)
+✔ rejects the sponsor as an explicit authorizer (1.2602ms)
+✔ rejects classic G-account authorizers (1.7105ms)
+✔ requires at least one authorization entry (0.8367ms)
+✔ rejects non-invoke host functions such as contract uploads (0.8098ms)
+✔ decodeInvocation rejects malformed payloads and too many entries (2.4803ms)
+✔ decodeInvocation round-trips valid XDR (1.5337ms)
+✔ allows a wallet to manage its own passkeys when it is the only authorizer (2.2074ms)
+✔ rejects self-admin calls authorized by another wallet, and other self-calls (1.2112ms)
+✔ challenges are single-use, wallet-bound and expire (1.8103ms)
+✔ session tokens verify, expire and resist tampering (1.8305ms)
+✔ describes common devices (1.3283ms)
+✔ handles missing or hostile user agents (0.3751ms)
+✔ accepts a genuine biometric assertion (4.9549ms)
+✔ rejects a signature from a different passkey (1.3821ms)
+✔ rejects a replayed assertion for another challenge (0.7803ms)
+✔ rejects assertions without user verification, wrong site, wrong origin or wrong type (1.4897ms)
+✔ rejects tampered authenticator data (1.1433ms)
+[Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
+[Passkey] Relayer disabled: PASSKEY_SPONSOR_SECRET is missing or not a valid S… secret
+[WARN] 2027-01-01T07:27:58.035Z - FIREBASE_PROJECT_ID environment variable not found. FCM notifications are in simulated standby mode. 
+✔ cash payouts are on only when the setting is exactly "true" (26.0428ms)
+✔ off: the payout routes answer 503 and touch nothing (107.1562ms)
+[INFO] 2027-01-01T07:27:58.209Z - Received validated scraper data {"averageWindSpeed":150,"maxWindSpeed":200,"isTyphoonActive":true}
+[INFO] 2027-01-01T07:27:58.338Z - Wind threshold breached! Preparing Soroban payout pipeline... 
+[INFO] 2027-01-01T07:27:58.338Z - Auto Collect skipped: cash payouts are turned off 
+✔ off: a typhoon report is accepted but nobody is looked up or paid (153.7444ms)
+[INFO] 2027-01-01T07:27:58.356Z - Received request to execute off-ramp on testnet {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","amount":1,"network":"testnet"}
+[INFO] 2027-01-01T07:27:58.361Z - Received validated scraper data {"averageWindSpeed":150,"maxWindSpeed":200,"isTyphoonActive":true}
+[INFO] 2027-01-01T07:27:58.361Z - Wind threshold breached! Preparing Soroban payout pipeline... 
+[INFO] 2027-01-01T07:27:58.361Z - Scanning Supabase for Auto Collect subscribers... 
+[INFO] 2027-01-01T07:27:58.361Z - No users currently opted into Auto Collect. 
+[WARN] 2027-01-01T07:27:58.364Z - Payout refused: cash payouts are turned off {"source":"AUTO_COLLECT_ORACLE"}
+[WARN] 2027-01-01T07:27:58.365Z - Payout refused: cash payouts are turned off {"source":"EXECUTE_OFFRAMP_API"}
+[WARN] 2027-01-01T07:27:58.365Z - Payout refused: cash payouts are turned off {"source":"AUTO_CLAIM_SMS"}
+[WARN] 2027-01-01T07:27:58.366Z - Payout refused: cash payouts are turned off {"source":"CLAIM_SMS_WITH_VISION"}
+[WARN] 2027-01-01T07:27:58.366Z - Payout refused: cash payouts are turned off {"source":"MICROLOAN_PIPELINE"}
+✔ on: the same requests get past the switch (22.569ms)
+✔ off: the payout function itself refuses, whoever calls it (2.7294ms)
+[Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
+[WARN] 2027-01-01T07:28:01.878Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
+[ERROR] 2027-01-01T07:28:01.880Z - Microloan transaction failed {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","error":"rejected"}
+[WARN] 2027-01-01T07:28:01.880Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
+[INFO] 2027-01-01T07:28:01.882Z - Microloan of 100 XLM confirmed on-chain {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","txHash":"confirmed-hash"}
+[INFO] 2027-01-01T07:28:01.882Z - Microloan payout handed over {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","mode":"MANUAL_QUEUE","txId":"queued"}
+✔ a loan with no confirmed transaction is not a success and pays nothing (4.0145ms)
+✔ a loan confirmed on-chain returns its transaction and is paid once (0.6754ms)
+✔ the bond portfolio uses the share numbers from the vault (2.155ms)
+✔ the bond portfolio fails when the vault cannot be read (0.591ms)
+✔ the XLM price throws when the source fails or sends no price (0.9027ms)
+[Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
+✔ the signature matches the example from Twilio (1.5522ms)
+[INFO] 2027-01-01T07:28:05.151Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.152Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.152Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.152Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.153Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.154Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.154Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.154Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T07:28:05.154Z - Sent SMS via HttpSms {"to":"+639171234567"}
+✔ the webhook accepts only messages Twilio signed (95.5069ms)
+✔ a claim needs a wind signal over the registered region (0.342ms)
+✔ only a registered farmer under the storm gets past the claim check (0.917ms)
+✔ while texts are locked, every message gets only the maintenance reply (5.868ms)
+[Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
+✔ every event type is decoded (11.2882ms)
+✔ amounts larger than a JavaScript number stay exact (1.739ms)
+✔ malformed events are skipped and reported; other vault events are ignored (1.5955ms)
+✔ the browser uses the same decoder (1.1824ms)
+✔ empty pages in the middle do not stop the indexer (2.3318ms)
+✔ running twice, or reading a page again, stores nothing twice (2.346ms)
+✔ a restart continues from the saved cursor (1.6264ms)
+✔ the cursor is saved only after the events are stored (1.5937ms)
+✔ a cursor older than the RPC keeps is recorded as a gap once (1.197ms)
+✔ a first run that starts later than the saved records also records the gap (0.6015ms)
+✔ an RPC failure keeps what was stored, and waits longer each time (0.7529ms)
+✔ an event that cannot be decoded is logged and does not stop the run (0.5325ms)
+✔ the saved events match the Week 1 and Week 2 evidence files (2.7187ms)
+✔ the API filters, pages newest first and reports the indexer state (122.5886ms)
+✔ the API refuses bad parameters and limits page size and request rate (24.2036ms)
+✔ the API returns only the listed public fields (7.5123ms)
+✔ saved records are served, and labelled, when the database fails or is still empty (16.1157ms)
+✔ the Supabase store ignores duplicates, asks only for this vault and reports errors (16.7273ms)
+[Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
+✔ only the short wallet, region, date and status leave the server (145.7664ms)
+✔ the database query asks for five named fields of testnet rows, and nothing else (2.9813ms)
+✔ a saved request has no other fields, and a second one for the wallet is refused by the database (4.3637ms)
+✔ one row per testnet wallet; mainnet rows, bad addresses and unknown regions are not shown as they are (17.9143ms)
+✔ status comes from the vault, and a failed read is "unavailable" (26.4555ms)
+✔ two wallets with the same short address stay two rows (289.4625ms)
+✔ answers are shared for 30 seconds, and a new request shows at once (52.1265ms)
+[ERROR] 2027-01-01T07:28:11.328Z - Verification queue: could not be read {"errorMessage":"secret detail"}
+✔ a database failure is "unavailable", not an empty queue, and is not remembered (19.209ms)
+✔ a request keeps the wallet and region only (10.6785ms)
+✔ bad, repeated and already verified requests are refused (46.5771ms)
+✔ the queue has a limit, and verified farmers do not count towards it (76.6114ms)
+✔ one visitor cannot send many requests (17.1719ms)
+✔ the server mounts the queue before the general body parser, so its own size limit counts (1.1103ms)
+✔ proves a reading with the Noir circuit in the verifier's format (7522.5183ms)
+✔ a reading below the claimed band has no proof (164.6576ms)
+✔ symbolToField fits the BN254 scalar field and is deterministic (1.9293ms)
+✔ g2Bytes puts the imaginary component first (0.2432ms)
+✔ a signed reading above the floor proves and verifies (4357.471ms)
+✔ the raw proof verifies off-chain and fails with a tampered signal (2796.2149ms)
+ERROR:  4 Error in template WeatherThreshold_251 line: 44
+
+✔ a reading below the floor cannot be proven (115.5193ms)
+ERROR:  4 Error in template WeatherThreshold_251 line: 61
+
+✔ a reading signed by a different key cannot be proven against the registered hash (313.8134ms)
+✔ loadOracleZkKey rejects malformed secrets (0.4238ms)
+✔ windFloorFor picks the highest band the reading clears (1.0569ms)
+✔ toSymbol matches the frontend sanitizeSymbol rule (0.274ms)
+✔ parseWeatherTrigger accepts a valid reading and derives the floor (1.1206ms)
+✔ parseWeatherTrigger rejects bad input (0.342ms)
+✔ proofToScVal encodes the Groth16Proof struct as a sorted a/b/c map (4.0346ms)
+ℹ tests 141
+ℹ suites 0
+ℹ pass 141
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 49014.5752
+
+===== cd frontend && npx vitest run =====
+RUN  v3.2.7 frontend
+
+ ✓ src/components/TransparencyPage.test.tsx (12 tests) 295ms
+ ✓ src/lib/verifyFarmer.test.ts (14 tests) 106ms
+ ✓ src/lib/passkey/passkey.test.ts (10 tests) 88ms
+ ✓ src/components/VoteLock.test.tsx (7 tests) 32ms
+ ✓ src/lib/claimEligibility.test.ts (8 tests) 55ms
+ ✓ src/components/ClaimOffer.test.tsx (4 tests) 13ms
+ ✓ src/lib/premium.test.ts (18 tests) 10ms
+ ✓ src/lib/transparency.test.ts (31 tests) 57ms
+ ✓ src/lib/stormLockout.test.ts (16 tests) 12ms
+ ✓ src/components/VerificationQueue.test.tsx (8 tests) 54ms
+ ✓ src/lib/payoutHold.test.ts (41 tests) 10ms
+ ✓ src/lib/unavailableNumbers.test.ts (5 tests) 8ms
+ ✓ src/components/unavailableStates.test.tsx (3 tests) 14ms
+ ✓ src/lib/stroops.test.ts (17 tests) 9ms
+ ✓ src/services/firebaseService.test.ts (3 tests) 7ms
+ ✓ src/lib/marketFeeds.test.ts (5 tests) 6ms
+ ✓ src/lib/demoMode.test.ts (3 tests) 5ms
+ ✓ src/lib/farmLocation.test.ts (1 test) 3ms
+
+ Test Files  18 passed (18)
+      Tests  206 passed (206)
+   Start at  15:28:14
+   Duration  17.78s (transform 906ms, setup 0ms, collect 8.84s, tests 787ms, environment 5ms, prepare 3.66s)
+
+===== cd frontend && npx tsc -b (exit 0, no output) && npx vite build =====
+vite v8.0.12 building client environment for production...
+[2K
+transforming...✓ 5240 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js                               0.13 kB
+dist/manifest.webmanifest                        0.43 kB
+dist/index.html                                  3.96 kB │ gzip:   1.38 kB
+dist/assets/index-DQ1tJXG9.css                 185.16 kB │ gzip:  29.61 kB
+dist/assets/loader-2-CWQLXxu_.js                 0.13 kB │ gzip:   0.15 kB
+dist/assets/plus-B2O_2GBs.js                     0.15 kB │ gzip:   0.15 kB
+dist/assets/send-B0nPBS5V.js                     0.16 kB │ gzip:   0.16 kB
+dist/assets/check-circle-2-Cn22FOUZ.js           0.17 kB │ gzip:   0.17 kB
+dist/assets/clock-B6hsE-kT.js                    0.18 kB │ gzip:   0.17 kB
+dist/assets/lock-BxYlkx0m.js                     0.20 kB │ gzip:   0.19 kB
+dist/assets/x-circle-63zLKLJE.js                 0.20 kB │ gzip:   0.17 kB
+dist/assets/unlock-EErjmKdQ.js                   0.20 kB │ gzip:   0.19 kB
+dist/assets/cloud-lightning-Dwav7JYW.js          0.21 kB │ gzip:   0.19 kB
+dist/assets/help-circle-CSxwYbo9.js              0.23 kB │ gzip:   0.20 kB
+dist/assets/calendar-BzPG602D.js                 0.25 kB │ gzip:   0.20 kB
+dist/assets/download-DEq2c1YF.js                 0.26 kB │ gzip:   0.21 kB
+dist/assets/shield-alert-ZeVKChDv.js             0.35 kB │ gzip:   0.26 kB
+dist/assets/createLucideIcon-DukYdk3H.js         0.75 kB │ gzip:   0.49 kB
+dist/assets/smartphone-PiyheeZx.js               0.84 kB │ gzip:   0.47 kB
+dist/assets/chunk-CzyJ72yW.js                    1.27 kB │ gzip:   0.69 kB
+dist/assets/constants-1DbYE_cX.js                1.28 kB │ gzip:   0.51 kB
+dist/assets/payoutHold-BCujRrID.js               1.38 kB │ gzip:   0.79 kB
+dist/assets/stormLockout-DpAD0pZO.js             1.44 kB │ gzip:   0.82 kB
+dist/assets/CertificateList-BiO0WrAn.js          4.86 kB │ gzip:   1.78 kB
+dist/assets/PaymentSetup-vwJWIwey.js             6.15 kB │ gzip:   2.25 kB
+dist/assets/HistoryDashboard-BW1qSj-U.js         6.86 kB │ gzip:   1.86 kB
+dist/assets/jsx-runtime-CMCeWWMA.js              7.10 kB │ gzip:   2.71 kB
+dist/assets/SponsorVerification-C3EkzycE.js      8.69 kB │ gzip:   2.80 kB
+dist/assets/ZkPayoutPanel-bvbVNycA.js            9.35 kB │ gzip:   3.15 kB
+dist/assets/transparency-BeaYgz0T.js             9.47 kB │ gzip:   4.35 kB
+dist/assets/sac-spec-BXDw-oS4.js                 9.85 kB │ gzip:   3.09 kB
+dist/assets/preact.module-DAnR1MnI.js           10.72 kB │ gzip:   4.51 kB
+dist/assets/PasskeyDevicesPanel-D5cLmSTN.js     11.83 kB │ gzip:   3.96 kB
+dist/assets/SmartCalculator-CrLnrYPE.js         13.03 kB │ gzip:   3.65 kB
+dist/assets/PasskeyLab-B20GKX07.js              13.19 kB │ gzip:   4.50 kB
+dist/assets/DocsTab-B9WqrVYp.js                 13.65 kB │ gzip:   4.93 kB
+dist/assets/AdvancedFeatures-DcmyrwsP.js        13.77 kB │ gzip:   4.31 kB
+dist/assets/SubsidyMarketplace-C6QKrEy1.js      14.06 kB │ gzip:   4.13 kB
+dist/assets/VerificationQueue-DoUsITBJ.js       14.74 kB │ gzip:   5.53 kB
+dist/assets/TransparencyPage-DWnagjBO.js        21.25 kB │ gzip:   6.79 kB
+dist/assets/didit-sdk.esm-Bb05QKsu.js           30.91 kB │ gzip:   9.53 kB
+dist/assets/GovernancePortal-35Ipe1IS.js        38.14 kB │ gzip:  10.58 kB
+dist/assets/FarmerVerification-CCmrLRvI.js      41.54 kB │ gzip:  11.47 kB
+dist/assets/axios-B-RZmBb6.js                   49.94 kB │ gzip:  18.75 kB
+dist/assets/client-d62D1NLG.js                  77.69 kB │ gzip:  21.71 kB
+dist/assets/esm-DqeiC5vH.js                     79.40 kB │ gzip:  24.79 kB
+dist/assets/AiCopilot-BXQfsp7f.js              128.35 kB │ gzip:  38.69 kB
+dist/assets/ModalShell-CUGgKJCb.js             133.85 kB │ gzip:  43.59 kB
+dist/assets/VaultAnalytics-DXgZ3MYe.js         167.89 kB │ gzip:  54.38 kB
+dist/assets/passkey-BVAjKI93.js                175.41 kB │ gzip:  60.26 kB
+dist/assets/utils-Dup9t9Yh.js                  282.43 kB │ gzip:  71.74 kB
+dist/assets/stellar-B1zWqsRg.js                282.55 kB │ gzip:  86.78 kB
+dist/assets/posthog-0ZFf1Mxy.js                305.38 kB │ gzip: 102.22 kB
+dist/assets/firebaseService-D0V5NBGF.js        347.55 kB │ gzip: 104.64 kB
+dist/assets/index-ClrE0Aad.js                  741.06 kB │ gzip: 213.82 kB
+dist/assets/GlobeHero-mI9zBIRL.js            1,892.74 kB │ gzip: 532.01 kB
+
+✓ built in 3.65s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+PWA v1.3.0
+mode      generateSW
+precache  11 entries (971.08 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-7334f08a.js
+
+===== node --test scripts/month2/lib.test.mjs scripts/month2/sign_verify_farmer.test.mjs =====
+✔ guardian_cancel_hold message matches the shared vector (49.7435ms)
+✔ set_guardians message matches the shared vector (4.2507ms)
+✔ rotate_admin_multisig message matches the shared vector (3.2519ms)
+✔ set_oracle message matches the shared vector (2.862ms)
+✔ set_single_oracle message matches the shared vector (2.934ms)
+✔ set_zk_verifying_key message matches the shared vector (3.4639ms)
+✔ set_oracle_zk_key message matches the shared vector (3.9857ms)
+✔ set_noir_verifier message matches the shared vector (3.28ms)
+✔ verify_farmer message matches the shared vector (4.0188ms)
+✔ set_waiting_period message matches the shared vector (3.6997ms)
+✔ set_dispute_window message matches the shared vector (2.4704ms)
+✔ set_quorum_threshold message matches the shared vector (3.1887ms)
+✔ set_dao_address message matches the shared vector (2.5459ms)
+✔ upgrade message matches the shared vector (2.0717ms)
+✔ update_parametric_bands message matches the shared vector (2.2737ms)
+✔ the live build decides the message: name only before the upgrade and after a rollback, arguments otherwise (2.198ms)
+✔ changing any argument or the nonce changes the message (0.4403ms)
+✔ the approval has the signatures the contract tests accept, and no secret (10.5304ms)
+✔ a short address is used only when it stands for exactly one wallet (224.0376ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1166.4661
