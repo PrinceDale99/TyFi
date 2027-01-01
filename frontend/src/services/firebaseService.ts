@@ -10,7 +10,6 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  setDoc,
   type DocumentData
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -237,36 +236,5 @@ export const getUserProfile = async (walletAddress: string, network: string = 't
   } catch (e) {
     console.error("Error getting user profile: ", e);
     return undefined;
-  }
-};
-
-/**
- * Saves or updates a user's unified profile in Firebase.
- */
-export const saveUserProfile = async (walletAddress: string, profileData: any, network: string = 'testnet') => {
-  try {
-    const docRef = doc(db, "user_profiles", `${network}_${walletAddress}`);
-    
-    // 1. Merge all intended data
-    const rawData = {
-      ...profileData,
-      walletAddress,
-      network,
-    };
-
-    // 2. Strip out any 'undefined' values to satisfy Firebase constraints
-    const cleanData = Object.fromEntries(
-      Object.entries(rawData).filter(([_, v]) => v !== undefined)
-    );
-
-    // 3. Save the clean payload
-    await setDoc(docRef, {
-      ...cleanData,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    return true;
-  } catch (e) {
-    console.error("Error saving user profile: ", e);
-    return false;
   }
 };
