@@ -141,6 +141,8 @@
       "empty": "Walang beripikasyon",
       "entry": "Na-verify ng kooperatiba ang magsasakang {{farmer}}.",
       "removed": "Inalis ng kooperatiba ang beripikasyon ng magsasakang {{farmer}}.",
+      "verified": "Na-verify",
+      "unverified": "Inalis ang beripikasyon",
       "about": "Ang mga beripikasyon bago ang Enero 2027 ay mula sa mga transaksyong nakalista sa aming mga tala ng pagsubok, kaya maaaring hindi kumpleto ang mga nauna."
     },
     "claims": {

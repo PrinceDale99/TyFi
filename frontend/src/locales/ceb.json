@@ -141,6 +141,8 @@
       "empty": "Walay beripikasyon",
       "entry": "Gi-verify sa kooperatiba ang mag-uuma {{farmer}}.",
       "removed": "Gitangtang sa kooperatiba ang beripikasyon sa mag-uuma {{farmer}}.",
+      "verified": "Na-verify",
+      "unverified": "Gitangtang ang beripikasyon",
       "about": "Ang mga beripikasyon sa wala pa ang Enero 2027 gikan sa mga transaksyon nga nalista sa among mga rekord sa pagsulay, busa basin dili kompleto ang mga nauna."
     },
     "claims": {

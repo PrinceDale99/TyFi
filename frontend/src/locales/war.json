@@ -141,6 +141,8 @@
       "empty": "Waray beripikasyon",
       "entry": "Gin-verify han kooperatiba an parag-uma {{farmer}}.",
       "removed": "Ginkuha han kooperatiba an beripikasyon han parag-uma {{farmer}}.",
+      "verified": "Na-verify",
+      "unverified": "Ginkuha an beripikasyon",
       "about": "An mga beripikasyon antes han Enero 2027 tikang ha mga transaksyon nga nakalista ha amon mga rekord han pagsari, salit bangin diri kompleto an mga nauna."
     },
     "claims": {

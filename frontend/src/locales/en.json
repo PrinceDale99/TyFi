@@ -141,6 +141,8 @@
       "empty": "No verifications",
       "entry": "The co-op verified farmer {{farmer}}.",
       "removed": "The co-op removed the verification of farmer {{farmer}}.",
+      "verified": "Verified",
+      "unverified": "Verification removed",
       "about": "Verifications made before January 2027 come from the transactions listed in our test records, so this list may not include every early one."
     },
     "claims": {
