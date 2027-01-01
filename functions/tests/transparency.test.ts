@@ -123,6 +123,21 @@ test('a restart continues from the saved cursor', async () => {
   assert.deepEqual(await ledgers(store), [125, 110]);
 });
 
+test('the cursor is saved only after the events are stored', async () => {
+  const store = new MemoryEventStore();
+  const order: string[] = [];
+  const [add, save] = [store.add.bind(store), store.saveState.bind(store)];
+  store.add = async (e) => { order.push('add'); await add(e); };
+  store.saveState = async (s) => { order.push('save'); await save(s); };
+  const { call } = fakeRpc([rawAt(105)], { oldest: 50, latest: 110 });
+  await run(call, store);
+  assert.deepEqual(order, ['add', 'add', 'save']); // saved events, page, cursor
+
+  store.add = async () => { throw new Error('database down'); };
+  await assert.rejects(run(fakeRpc([rawAt(115)], { oldest: 50, latest: 120 }).call, store), /database down/);
+  assert.equal((await store.getState())!.lastLedger, 110);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
