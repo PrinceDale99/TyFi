@@ -80,4 +80,17 @@ describe('alerts', () => {
     expect(pastAlerts([set], { Luzon: alert }, 2000_000)).toEqual([]);
   });
 
+  it('an alert with no later event ends by expiring', () => {
+    expect(outcome([set], { Luzon: null }, 6000)).toEqual(['expired']);
+    expect(outcome([set, ev('storm_alert_cleared', 7000)], {}, 8000)).toEqual(['expired']);
+  });
+
+  it('tells lifted, replaced and unknown apart', () => {
+    expect(outcome([set, ev('storm_alert_cleared', 1500)])).toEqual(['cleared']);
+    expect(outcome([set, ev('storm_alert_set', 1500, { data: { expiresAt: 1900 } })])).toEqual(['expired', 'replaced']);
+    expect(outcome([set], { Luzon: FAILED })).toEqual(['unknown']);
+    expect(outcome([set], { Luzon: null })).toEqual(['ended']);
+    expect(outcome([set, ev('storm_alert_cleared', 1500, { region: 'Samar' })], { Luzon: null })).toEqual(['ended']);
+  });
+
 });
