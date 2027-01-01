@@ -135,6 +135,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const allHolds = holdEntries(events ?? [], holds, nowMs);
   const current = allHolds.filter((h) => h.status === 'held' || h.status === 'checking');
   const finished = allHolds.filter((h) => !current.includes(h));
+  const cancels = ofType('hold_cancelled');
 
   const holdRow = (h: HoldEntry) => {
     const [icon, tone] = HOLD_LOOK[h.status];
@@ -241,6 +242,12 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
                 <List>{finished.map(holdRow)}</List>
               </>
             )}
+          </Section>
+
+          <Section id="cancellations" title={t('transparency.cancels.title')}>
+            {cancels.length > 0
+              ? <List>{cancels.map((e) => <Entry key={e.id} event={e} sentence={t('transparency.cancels.entry', place(e))} status={<Status icon={Ban} tone="stop">{t('transparency.holds.status.cancelled')}</Status>} />)}</List>
+              : instead(t('transparency.cancels.empty'))}
           </Section>
 
         </main>
