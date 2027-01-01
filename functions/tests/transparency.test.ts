@@ -42,3 +42,8 @@ test('every event type is decoded', () => {
   assert.deepEqual([e.id, e.ledger, e.at, e.source], ['0027632213264793600-0000000000', 6433626, '2026-12-25T09:43:09.000Z', 'rpc']);
   assert.match(e.txHash, /^c8d6142d/);
 });
+
+test('amounts larger than a JavaScript number stay exact', () => {
+  const raw = built([sym('payout_claimed'), nativeToScVal(FARMER, { type: 'address' }), sym('F')], xdr.ScVal.scvVec([sym('T'), xdr.ScVal.scvU32(50), nativeToScVal(90071992547409931n, { type: 'i128' })]));
+  assert.equal(decodeChainEvent(raw, 'rpc')!.data.amountStroops, '90071992547409931');
+});
