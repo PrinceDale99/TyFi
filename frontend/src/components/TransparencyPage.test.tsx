@@ -90,4 +90,10 @@ describe('transparency page', () => {
     expect(page).toContain('transaction is not in our records yet');
   });
 
+  it.each(['tl', 'ceb', 'war'])('has no English left over and no missing text in %s', async (lang) => {
+    await i18n.changeLanguage(lang);
+    const page = html({});
+    expect(page).not.toContain('transparency.');
+    expect(page).not.toMatch(/Paid claims|Farmer verifications|Amount paid|On hold|{{/);
+  });
 });
