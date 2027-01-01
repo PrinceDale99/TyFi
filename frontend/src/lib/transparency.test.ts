@@ -108,3 +108,8 @@ describe('alerts', () => {
 it('amounts stay exact', () => {
   expect(['2125000000', '1', '10000000', '0', '90071992547409931', '12345670000000'].map(formatStroops)).toEqual(['212.5', '0.0000001', '1', '0', '9,007,199,254.7409931', '1,234,567']);
 });
+
+it('labels the team’s own test storms only', () => {
+  expect(new Set(SEED.filter((e) => e.type === 'hold_created' || e.type === 'storm_alert_set' || e.type === 'payout_claimed').map((e) => isTestStorm(e.typhoonId)))).toEqual(new Set([true]));
+  expect(['PAENG', 'ODETTE', null].map(isTestStorm)).toEqual([false, false, false]);
+});
