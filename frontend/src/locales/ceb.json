@@ -111,6 +111,30 @@
         "ended": "Dili na aktibo",
         "unknown": "Dili makuha ang kasamtangang kahimtang"
       }
+    },
+    "holds": {
+      "title": "Gipugngan nga mga bayad",
+      "about": "Human sa report sa bagyo, maghulat una ang mga bayad alang sa panahon sa pagsusi. Mahimong kanselahon sa mga guardian sa kooperatiba ang sayop nga report niana nga panahon.",
+      "window": "Panahon sa pagsusi alang sa bag-ong mga report: {{duration}}",
+      "empty": "Walay gipugngan nga bayad karon",
+      "entry": "Gipugngan una ang mga bayad alang sa bagyo {{storm}} sa {{region}}.",
+      "release": "Matapos ang pagsusi: {{time}}",
+      "countdown": "Nahibiling oras: {{time}}",
+      "status": {
+        "held": "Gipugngan",
+        "open": "Tapos na ang pagsusi, abli na alang sa claim",
+        "released": "Gibuhian na",
+        "cancelled": "Gikanselar sa mga guardian",
+        "replaced": "Gipulihan og mas bag-ong report",
+        "checking": "Gisusi ang vault…",
+        "unavailable": "Dili makuha ang kasamtangang kahimtang"
+      }
+    },
+    "duration": {
+      "seconds": "{{n}} ka segundo",
+      "minutes": "{{n}} ka minuto",
+      "hours": "{{n}} ka oras",
+      "days": "{{n}} ka adlaw"
     }
   }
 }
