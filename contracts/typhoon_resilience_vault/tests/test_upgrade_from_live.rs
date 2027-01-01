@@ -10,11 +10,11 @@ mod helpers;
 use helpers::{make_sigs, AdminKey};
 
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, ContractEvents, Events as _, Ledger},
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::{ContractDataDurability, LedgerEntryData, ScAddress, ScVal},
-    Address, Bytes, BytesN, Env, Symbol, U256,
+    Address, Bytes, BytesN, Env, IntoVal, Symbol, U256,
 };
 use std::{collections::BTreeMap, path::Path};
 use typhoon_resilience_vault::{verifier::Groth16VerifyingKey, Error, PayoutBand, TyphoonVaultClient};
@@ -162,6 +162,13 @@ fn upgrade_to_release(f: &Fx) -> BytesN<32> {
     new
 }
 
+/// Verifies a farmer and returns the vault's events from that call.
+fn verify(f: &Fx, farmer: &Address, is_verified: bool) -> ContractEvents {
+    let sigs = make_sigs(&f.env, b"verify_farmer", (farmer.clone(), is_verified), f.vault.admin_nonce(), &[&f.admin]);
+    f.vault.verify_farmer(&sigs, farmer, &is_verified);
+    f.env.events().all().filter_by_contract(&f.vault.address)
+}
+
 #[test]
 fn every_entry_survives_the_upgrade_and_the_rollback() {
     let f = live_vault_with_data();
@@ -188,6 +195,22 @@ fn every_entry_survives_the_upgrade_and_the_rollback() {
         upgrade(&f, hash);
         assert_eq!(storage(&f), stored);
         assert_eq!(answers(&f), answered);
+    }
+}
+
+/// The one intended difference between the two builds.
+#[test]
+fn only_the_release_build_announces_a_verification() {
+    let f = live_vault_with_data();
+    let farmer = Address::generate(&f.env);
+    assert_eq!(verify(&f, &farmer, true), vec![&f.env], "the live build is silent");
+    assert!(f.vault.is_farmer_verified(&farmer));
+
+    upgrade_to_release(&f);
+    for is_verified in [false, true] {
+        let topics = (sym(&f, "farmer_verified"), farmer.clone()).into_val(&f.env);
+        assert_eq!(verify(&f, &farmer, is_verified), vec![&f.env, (f.vault.address.clone(), topics, is_verified.into_val(&f.env))]);
+        assert_eq!(f.vault.is_farmer_verified(&farmer), is_verified);
     }
 }
 
