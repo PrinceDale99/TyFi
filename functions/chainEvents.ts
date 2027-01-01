@@ -122,3 +122,17 @@ export class SupabaseEventStore implements EventStore {
     if (error) throw new Error(`chain_indexer_state: ${error.message}`);
   }
 }
+
+let defaultStore: EventStore | undefined;
+/** Supabase when it is configured, otherwise memory filled with the saved events. */
+export function getEventStore(): EventStore {
+  if (!defaultStore) {
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+      const { supabase } = require('./supabase') as typeof import('./supabase');
+      defaultStore = new SupabaseEventStore(supabase, VAULT_ID);
+    } else {
+      defaultStore = new MemoryEventStore(seedFor(VAULT_ID)?.events);
+    }
+  }
+  return defaultStore;
+}
