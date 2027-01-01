@@ -13,6 +13,7 @@ import { getXlmRates } from './pdax';
 import { supabase } from './supabase';
 import { oracleRouter } from './oracle';
 import { createPasskeyRouter } from './passkey/router';
+import { createTransparencyRouter } from './transparencyRouter';
 import { getBondPortfolio } from './bondService';
 import { fetchCropPrices, fetchCycloneStatus } from './oracles/publicFeeds';
 import { flushOfflineQueue } from './offlineQueue';
@@ -97,6 +98,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/oracle', oracleRouter);
 // Seedless passkey smart wallets: sponsored deployment + passkey-authorized calls.
 app.use('/api/passkey', createPasskeyRouter());
+// Public, read-only vault events for the /transparency page.
+app.use('/api/transparency', createTransparencyRouter());
 
 // Health check endpoint for frontend smart-routing
 app.get('/api/health', (req, res) => res.status(200).send('OK'));
