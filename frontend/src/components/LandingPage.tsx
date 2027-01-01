@@ -1,5 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
 import { Shield, Wind, Activity, ArrowRight, ShieldCheck, Coins, ShieldAlert, Check, Network, Database, Server, Smartphone, Lock, MapPin, Satellite, Banknote, Calculator, Vote, ArrowUpRight, Github, FileText, Video } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { motion, useMotionTemplate, useMotionValue, useScroll, useTransform } from 'framer-motion';
 import MagneticButton from './MagneticButton';
 import SpotlightCard from './SpotlightCard';
@@ -31,6 +32,7 @@ interface LandingPageProps {
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, subsidy, coverage, network }) => {
+  const { t } = useTranslation();
   const [showGlobe] = useState(canRunWebGLHero);
   const [lite] = useState(isLiteMode);
   const mouseX = useMotionValue(0);
@@ -190,6 +192,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onConnect, isLoading, tvl, su
             </MagneticButton>
             <a href="#stats" className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-semibold rounded-2xl border border-white/10 transition-all hover:border-white/20 text-lg w-full sm:w-auto text-center flex items-center justify-center gap-2 hover:scale-105">
               View Protocol Stats
+            </a>
+          </motion.div>
+          <motion.div variants={fadeUp} className="mt-4">
+            <a href="/transparency" className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200">
+              <FileText className="w-4 h-4" aria-hidden="true" /> {t('transparency.landingLink')}
             </a>
           </motion.div>
           
