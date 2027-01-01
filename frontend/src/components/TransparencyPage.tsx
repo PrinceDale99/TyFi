@@ -285,3 +285,32 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
     </div>
   );
 };
+
+const START: Timeline = { events: null, stored: false, backend: 'loading', failed: false, savedRecordsOnly: false, truncated: false, lastUpdatedAt: null, gaps: [] };
+
+/** Public page (/transparency): opens without a wallet and cannot sign or send anything. */
+export const TransparencyPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const [timeline, setTimeline] = useState<Timeline>(START);
+  const [alerts, setAlerts] = useState<AlertReads | null>(null);
+  const [holds, setHolds] = useState<HoldReads>({});
+  const [disputeWindow, setDisputeWindow] = useState<Read<number> | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  useEffect(() => {
+    document.documentElement.lang = i18n.language;
+    document.title = `${t('transparency.title')} · TyFi`;
+  }, [i18n.language, t]);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    void followTimeline({ backend: fetchBackendEvents, recent: fetchRecentEvents }, setTimeline, stop.signal);
+    return () => stop.abort();
+  }, [attempt]);
+
+  return <TransparencyView timeline={timeline} alerts={alerts} holds={holds} disputeWindow={disputeWindow} nowMs={nowMs} onRetry={retry} />;
+};
+
+export default TransparencyPage;
