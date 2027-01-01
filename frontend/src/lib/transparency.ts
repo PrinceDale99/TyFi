@@ -186,3 +186,32 @@ export async function followTimeline(
     await sleep(state === 'ok' ? refreshMs : retryMs, signal);
   }
 }
+
+// ── Current state, read from the vault ─────────────────────────────────────
+
+/** A value that could not be read. Never shown as "none" or zero. */
+export const FAILED = 'failed' as const;
+export type Read<T> = T | typeof FAILED;
+
+/** Calls a read function of the vault by simulation: no wallet, no fee, nothing sent. */
+async function readVault(method: string, ...args: string[]): Promise<unknown> {
+  const tx = new TransactionBuilder(new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'), { fee: '100', networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(VAULT_ID).call(method, ...args.map((a) => xdr.ScVal.scvSymbol(a))))
+    .setTimeout(60)
+    .build();
+  const sim = await new rpc.Server(RPC_URL).simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) throw new Error(`${method} could not be read`);
+  return scValToNative(sim.result.retval);
+}
+
+/** Runs `read` for each key, a few at a time. One failure does not hide the others. */
+export async function readEach<T>(keys: string[], read: (key: string) => Promise<T>, atOnce = 6): Promise<Record<string, Read<T>>> {
+  const out: Record<string, Read<T>> = {};
+  const queue = [...keys];
+  await Promise.all(Array.from({ length: atOnce }, async () => {
+    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+      out[key] = await read(key).catch(() => FAILED);
+    }
+  }));
+  return out;
+}
