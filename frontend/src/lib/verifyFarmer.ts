@@ -64,6 +64,22 @@ export function approvalProblem(approval: Approval, admin: AdminState): string |
   return null;
 }
 
+/** What the pasted text says. `problem` keeps Submit off. */
+export interface Check { approval: Approval | null; problem: string | null }
+/** Checks the pasted text against the chosen row and the live signers. `admin` is null while they are being read. */
+export function checkPasted(pasted: string, wallet: string, admin: AdminState | 'failed' | null): Check {
+  if (!pasted.trim()) return { approval: null, problem: null };
+  let approval: Approval;
+  try {
+    approval = parseApproval(pasted);
+  } catch (e) {
+    return { approval: null, problem: (e as Error).message };
+  }
+  if (shortAddress(approval.farmer) !== wallet) return { approval, problem: `This approval is for a different farmer, not ${wallet}.` };
+  if (admin === 'failed') return { approval, problem: 'The vault could not be read, so the signatures could not be checked. Try again.' };
+  return { approval, problem: admin ? approvalProblem(approval, admin) : 'Checking the signatures…' };
+}
+
 export const approvalArgs = (a: Approval): xdr.ScVal[] => [
   xdr.ScVal.scvVec(a.signatures.map((pair) => xdr.ScVal.scvVec(pair.map((hex) => xdr.ScVal.scvBytes(Buffer.from(hex, 'hex')))))),
   Address.fromString(a.farmer).toScVal(),
