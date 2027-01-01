@@ -55,6 +55,49 @@ const has = (page, text, timeout = 45_000) => page.waitForFunction((t) => docume
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
 const section = (page, id, name) => page.$(`section[aria-labelledby="${id}"]`).then((s) => s.screenshot({ path: path.join(OUT, `${name}.png`) }));
 
+function evidence() {
+  const out = {};
+  for (const [key, file] of [['m1', 'week4-e2e-testnet.json'], ['w1', 'month2-week1-testnet.json'], ['w2', 'month2-week2-testnet.json']]) {
+    const walk = (o) => { if (o && typeof o === 'object') { if (o.txHash) out[`${key}.${o.step}`] = o; Object.values(o).forEach(walk); } };
+    walk(JSON.parse(fs.readFileSync(path.join(root, 'contracts', 'deployments', file), 'utf8')));
+  }
+  return out;
+}
+const manila = (iso) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+
+/** What each section must show, written from the evidence files. */
+async function compare(page) {
+  const e = evidence();
+  const rows = await page.$$eval('main section li', (items) => items.map((li) => ({
+    section: li.closest('section').getAttribute('aria-labelledby'), text: li.innerText, links: [...li.querySelectorAll('a')].map((a) => a.href.split('/').pop()),
+  })));
+  const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+  const wallet = JSON.parse(fs.readFileSync(path.join(root, 'contracts/deployments/week4-e2e-testnet.json'), 'utf8')).wallet;
+  const expected = [
+    ['alerts', 'w1.oracle_set_storm_alert', ['Eastern Visayas', 'SIMULATED', 'Lifted on'], 'w1.oracle_clear_storm_alert'],
+    ['alerts', 'w1.guardian_set_storm_alert', ['Bicol Region', 'GUARDIAN_TEST', 'Lifted on'], 'w1.guardian_clear_storm_alert'],
+    ['holds', 'w2.a_report', ['W2A_669705be11e59713', 'Reported damage: 80%', 'Window ended, open for claims', manila('2026-12-25T09:53:09Z')]],
+    ['holds', 'w2.b_false_report', ['W2B_45405a0fb535217b', 'Reported damage: 100%', 'Cancelled by guardians'], 'w2.b_cancel'],
+    ['holds', 'w2.b_clean_report', ['W2B_45405a0fb535217b', 'Reported damage: 40%', 'Window ended, open for claims', manila('2026-12-25T14:41:49Z')]],
+    ['cancellations', 'w2.b_cancel', ['W2B_45405a0fb535217b', 'Eastern Visayas']],
+    ...[1, 2, 3].map((n) => ['verifications', `w1.verify_farmer_user_${n}`, [short(e[`w1.verify_farmer_user_${n}`].farmer)]]),
+    ['verifications', 'm1.verify_farmer', [short(wallet), 'Month 1']],
+    ['claims', 'w2.a_claim', [short(e['w1.verify_farmer_user_1'].farmer), 'W1_FARM_1', 'Amount paid: 200 XLM', 'Reported damage: 80%']],
+    ['claims', 'w2.b_claim', [short(e['w1.verify_farmer_user_2'].farmer), 'W1_FARM_2', 'Amount paid: 100 XLM', 'Reported damage: 40%']],
+    ['claims', 'm1.passkey_claim_payout', [short(wallet), 'TYFI_COOP_FARM_01', 'Amount paid: 170 XLM', 'Month 1']],
+    ['claims', 'm1.passkey_claim_payout_noir', [short(wallet), 'TYFI_COOP_FARM_02', 'Amount paid: 212.5 XLM', 'Month 1']],
+  ];
+  for (const [where, key, texts, endedBy] of expected) {
+    const found = rows.filter((r) => r.section === where && r.links[0] === e[key].txHash);
+    // `closedAt` is the ledger time. Older steps only have the script's own clock, a few seconds later.
+    const times = e[key].closedAt ? [manila(e[key].closedAt)] : [0, 20_000].map((ms) => manila(new Date(Date.parse(e[key].at) - ms)));
+    const missing = found.length === 1 ? [...texts.filter((t) => !found[0].text.includes(t)), ...(times.some((t) => found[0].text.includes(t)) ? [] : [times[0]]), ...(endedBy && found[0].links[1] !== e[endedBy].txHash ? [endedBy] : []), ...(!endedBy && found[0].links.length !== 1 ? ['unexpected second link'] : [])] : [`${found.length} rows`];
+    check(missing.length === 0, `${where}: ${key} ${e[key].txHash.slice(0, 8)}${missing.length ? ` missing ${missing.join(' | ')}` : ''}`);
+  }
+  check(rows.length === expected.length, `${rows.length} entries on the page, ${expected.length} in the evidence files`);
+  return [...new Set(rows.flatMap((r) => r.links))];
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
@@ -67,10 +110,14 @@ async function main() {
       check(await has(page, 'Window ended, open for claims'), `${size[0]}: holds read from the vault`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(wide <= 0, `${size[0]}: no sideways scrolling (${wide}px)`);
+      if (size[0] === 'desktop') page.hashes = await compare(page);
     }));
 
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
 
+    const links = pages.find((p) => p.hashes).hashes;
+    const found = await Promise.all(links.map((h) => fetch(`https://api.stellar.expert/explorer/testnet/tx/${h}`).then(async (r) => r.ok && (await r.json()).hash === h, () => false)));
+    check(found.every(Boolean), `Stellar Expert knows ${found.filter(Boolean).length} of ${links.length} linked transactions`);
   } finally {
     await browser.close();
   }
