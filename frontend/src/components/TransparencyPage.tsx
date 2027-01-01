@@ -135,6 +135,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const allHolds = holdEntries(events ?? [], holds, nowMs);
   const current = allHolds.filter((h) => h.status === 'held' || h.status === 'checking');
   const finished = allHolds.filter((h) => !current.includes(h));
+  const verifications = ofType('farmer_verified');
   const cancels = ofType('hold_cancelled');
 
   const holdRow = (h: HoldEntry) => {
@@ -248,6 +249,20 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
             {cancels.length > 0
               ? <List>{cancels.map((e) => <Entry key={e.id} event={e} sentence={t('transparency.cancels.entry', place(e))} status={<Status icon={Ban} tone="stop">{t('transparency.holds.status.cancelled')}</Status>} />)}</List>
               : instead(t('transparency.cancels.empty'))}
+          </Section>
+
+          <Section id="verifications" title={t('transparency.verifications.title')} about={t('transparency.verifications.about')}>
+            {verifications.length > 0
+              ? (
+                <List>
+                  {verifications.map((e) => (
+                    <Entry key={e.id} event={e} sentence={t(e.data.isVerified ? 'transparency.verifications.entry' : 'transparency.verifications.removed', { farmer: shortAddress(e.data.farmer!) })}>
+                      {e.data.isVerified ? <UserCheck size={18} aria-hidden="true" className="text-emerald-300" /> : <UserX size={18} aria-hidden="true" className="text-rose-300" />}
+                    </Entry>
+                  ))}
+                </List>
+              )
+              : instead(t('transparency.verifications.empty'))}
           </Section>
 
         </main>
