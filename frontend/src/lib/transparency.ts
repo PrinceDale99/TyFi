@@ -11,7 +11,7 @@ import { toStormAlert, type StormAlertInfo } from './stormLockout';
 /** contracts/deployments/current.json. A test compares them. */
 export const VAULT_ID = 'CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR';
 const RPC_URL = 'https://soroban-testnet.stellar.org';
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://tyfi-yzbn.onrender.com';
+export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://tyfi-yzbn.onrender.com';
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
@@ -214,15 +214,17 @@ export const FAILED = 'failed' as const;
 export type Read<T> = T | typeof FAILED;
 
 /** Calls a read function of the vault by simulation: no wallet, no fee, nothing sent. */
-async function readVault(method: string, ...args: string[]): Promise<unknown> {
+export async function readVaultWith(method: string, ...args: xdr.ScVal[]): Promise<unknown> {
   const tx = new TransactionBuilder(new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'), { fee: '100', networkPassphrase: Networks.TESTNET })
-    .addOperation(new Contract(VAULT_ID).call(method, ...args.map((a) => xdr.ScVal.scvSymbol(a))))
+    .addOperation(new Contract(VAULT_ID).call(method, ...args))
     .setTimeout(60)
     .build();
   const sim = await new rpc.Server(RPC_URL).simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) throw new Error(`${method} could not be read`);
   return scValToNative(sim.result.retval);
 }
+
+const readVault = (method: string, ...symbols: string[]) => readVaultWith(method, ...symbols.map((a) => xdr.ScVal.scvSymbol(a)));
 
 /** Runs `read` for each key, a few at a time. One failure does not hide the others. */
 export async function readEach<T>(keys: string[], read: (key: string) => Promise<T>, atOnce = 6): Promise<Record<string, Read<T>>> {
