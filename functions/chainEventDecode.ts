@@ -70,3 +70,72 @@ const percent = (v: unknown): number => (typeof v === 'number' && Number.isInteg
 const tuple = (v: unknown, size: number): unknown[] => (Array.isArray(v) && v.length === size ? v : fail('value'));
 
 const isKnown = (name: unknown): name is ChainEventType => (CHAIN_EVENT_TYPES as readonly unknown[]).includes(name);
+
+/**
+ * The decoded event, or null for a vault event the page does not show (deposits,
+ * policy sales and so on). Throws when an event of a known type is malformed.
+ */
+export function decodeChainEvent(raw: RawChainEvent, source: ChainEventSource): ChainEvent | null {
+  const topics = raw.topic.map((t) => scValToNative(xdr.ScVal.fromXDR(t, 'base64')) as unknown);
+  const type = topics[0];
+  if (!isKnown(type) || raw.inSuccessfulContractCall === false) return null;
+  const value = scValToNative(xdr.ScVal.fromXDR(raw.value, 'base64')) as unknown;
+
+  if (!/^\d{19}-\d{10}$/.test(raw.id)) fail('id');
+  if (!/^[0-9a-f]{64}$/.test(raw.txHash)) fail('transaction hash');
+  if (!Number.isSafeInteger(raw.ledger) || raw.ledger <= 0) fail('ledger');
+  const closedAt = new Date(raw.ledgerClosedAt);
+  if (Number.isNaN(closedAt.getTime())) fail('ledger time');
+
+  const event: ChainEvent = {
+    id: raw.id, type, ledger: raw.ledger, at: closedAt.toISOString(), txHash: raw.txHash, region: null, typhoonId: null, data: {}, source,
+  };
+  const topicCount = (n: number) => {
+    if (topics.length !== n) fail('number of topics');
+  };
+  switch (type) {
+    case 'storm_alert_set': {
+      topicCount(2);
+      const [typhoonId, expiresAt] = tuple(value, 2);
+      event.region = text(topics[1], 'region');
+      event.typhoonId = text(typhoonId, 'typhoon id');
+      event.data = { expiresAt: time(expiresAt, 'expiry') };
+      break;
+    }
+    case 'storm_alert_cleared':
+      topicCount(2);
+      event.region = text(topics[1], 'region');
+      break;
+    case 'hold_created':
+    case 'hold_released':
+    case 'hold_cancelled':
+    case 'consensus_reached':
+      topicCount(3);
+      event.typhoonId = text(topics[1], 'typhoon id');
+      event.region = text(topics[2], 'region');
+      if (type === 'consensus_reached') event.data = { damagePercent: percent(value) };
+      else if (type === 'hold_cancelled') event.data = { cancelledAt: time(value, 'cancel time') };
+      else event.data = { releaseAt: time(value, 'release time') };
+      break;
+    case 'payout_claimed': {
+      // No region in this event: it stays null rather than being guessed.
+      topicCount(3);
+      const [typhoonId, damage, amount] = tuple(value, 3);
+      if (typeof amount !== 'bigint' || amount < 0n) fail('amount');
+      event.typhoonId = text(typhoonId, 'typhoon id');
+      event.data = {
+        farmer: address(topics[1]),
+        farmId: text(topics[2], 'farm id'),
+        damagePercent: percent(damage),
+        amountStroops: String(amount),
+      };
+      break;
+    }
+    case 'farmer_verified':
+      topicCount(2);
+      if (typeof value !== 'boolean') fail('value');
+      event.data = { farmer: address(topics[1]), isVerified: value as boolean };
+      break;
+  }
+  return event;
+}
