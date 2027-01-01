@@ -93,6 +93,24 @@
     "month1": "Unang Buwan",
     "savedRecord": "Na-save na tala",
     "now": "Ngayon",
-    "earlier": "Nakaraan"
+    "earlier": "Nakaraan",
+    "alerts": {
+      "title": "Mga aktibong babala ng bagyo",
+      "about": "Habang aktibo ang babala, hindi makakabili ng bagong proteksyon sa rehiyong iyon.",
+      "empty": "Walang aktibong babala ng bagyo",
+      "checked": "Nasuri ang lahat ng {{count}} rehiyon.",
+      "someFailed": "Hindi nasuri: {{regions}}",
+      "active": "Babala ng bagyo para sa {{region}}, bagyong {{storm}}. Matatapos ito sa {{time}} maliban kung maagang alisin.",
+      "noTx": "Wala pa sa aming tala ang transaksyon ng babalang ito.",
+      "past": "Babala ng bagyo para sa {{region}}, bagyong {{storm}}.",
+      "status": {
+        "active": "Aktibo",
+        "cleared": "Inalis noong {{time}}",
+        "replaced": "Pinalitan ng mas bagong babala",
+        "expired": "Kusang nag-expire noong {{time}}",
+        "ended": "Hindi na aktibo",
+        "unknown": "Hindi makuha ang kasalukuyang estado"
+      }
+    }
   }
 }
