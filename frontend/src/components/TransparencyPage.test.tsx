@@ -40,6 +40,15 @@ describe('transparency page', () => {
     for (const e of events) if (e.data.farmer) expect(page).not.toContain(e.data.farmer);
   });
 
+  it('says in words whether a farmer was verified or removed', () => {
+    const [first] = events.filter((e) => e.type === 'farmer_verified');
+    const card = (isVerified: boolean) => html({ events: [{ ...first, data: { ...first.data, isVerified } }] });
+    expect(card(true)).toContain(' Verified<');
+    expect(card(true)).not.toContain('Verification removed');
+    expect(card(false)).toContain(' Verification removed<');
+    expect(card(false)).not.toContain(' Verified<');
+  });
+
   it('has nothing that can sign or send', () => {
     expect(html({})).not.toMatch(/<form|<input|connect wallet/i);
     expect(html({})).not.toContain('<button');
