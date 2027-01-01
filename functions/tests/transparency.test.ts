@@ -66,6 +66,41 @@ test('malformed events are skipped and reported; other vault events are ignored'
   assert.equal(decodeChainEvent({ ...REAL.hold_created, inSuccessfulContractCall: false }, 'rpc'), null);
 });
 
+// ── Indexer ────────────────────────────────────────────────────────────────
+
+const cursorAt = (ledger: number) => `${String((BigInt(ledger + 1) << 32n) - 1n).padStart(19, '0')}-4294967295`;
+const rawAt = (ledger: number, n = 0): RawChainEvent => ({ ...REAL.hold_created, ledger, id: `${String(BigInt(ledger) << 32n).padStart(19, '0')}-${String(n).padStart(10, '0')}` });
+
+/** An RPC that keeps ledgers oldest..latest and scans `step` ledgers per call. */
+function fakeRpc(chain: RawChainEvent[], range: { oldest: number; latest: number }, step = 10) {
+  const starts: (string | number)[] = [];
+  const call = mock.fn(async (method: string, params: any) => {
+    if (method === 'getHealth') return { oldestLedger: range.oldest, latestLedger: range.latest };
+    const { startLedger, pagination } = params;
+    assert.equal(startLedger === undefined, pagination.cursor !== undefined, 'either a start ledger or a cursor');
+    const from = startLedger ?? Number(BigInt(pagination.cursor.split('-')[0]) >> 32n) + 1;
+    starts.push(pagination.cursor ?? startLedger);
+    if (from < range.oldest || from > range.latest + 1) throw new Error('startLedger must be within the ledger range');
+    const to = Math.min(from + step - 1, range.latest);
+    return { events: chain.filter((e) => e.ledger >= from && e.ledger <= to), cursor: cursorAt(to), latestLedger: range.latest };
+  });
+  return { call: call as unknown as RpcCall, starts };
+}
+const seedOf = (coveredThroughLedger: number, events: ChainEvent[] = []): TransparencySeed => ({ contractId: VAULT_ID, coveredThroughLedger, savedAt: '2026-12-31T00:00:00.000Z', events });
+const quiet = async () => {};
+const ledgers = async (store: MemoryEventStore) => (await store.page({ limit: 100 })).map((e) => e.ledger);
+const run = (call: RpcCall, store: MemoryEventStore, seed: TransparencySeed | null = seedOf(100), log: any = quiet) => indexOnce({ call, store, contractId: VAULT_ID, seed, log });
+
+test('empty pages in the middle do not stop the indexer', async () => {
+  const store = new MemoryEventStore();
+  const { call, starts } = fakeRpc([rawAt(105), rawAt(148)], { oldest: 50, latest: 150 });
+  await run(call, store);
+  assert.deepEqual(await ledgers(store), [148, 105]);
+  assert.equal(starts.length, 5);
+  assert.equal((await store.getState())!.lastLedger, 150);
+  assert.deepEqual((await store.getState())!.gaps, []);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
