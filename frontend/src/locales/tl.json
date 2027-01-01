@@ -111,6 +111,30 @@
         "ended": "Hindi na aktibo",
         "unknown": "Hindi makuha ang kasalukuyang estado"
       }
+    },
+    "holds": {
+      "title": "Mga nakabinbing bayad",
+      "about": "Pagkatapos ng ulat ng bagyo, naghihintay muna ang mga bayad para sa panahon ng pagsusuri. Maaaring kanselahin ng mga guardian ng kooperatiba ang maling ulat sa panahong iyon.",
+      "window": "Panahon ng pagsusuri para sa mga bagong ulat: {{duration}}",
+      "empty": "Walang nakabinbing bayad ngayon",
+      "entry": "Ipinagpaliban muna ang mga bayad para sa bagyong {{storm}} sa {{region}}.",
+      "release": "Matatapos ang pagsusuri: {{time}}",
+      "countdown": "Natitirang oras: {{time}}",
+      "status": {
+        "held": "Nakabinbin",
+        "open": "Tapos na ang pagsusuri, bukas na sa claim",
+        "released": "Inilabas na",
+        "cancelled": "Kinansela ng mga guardian",
+        "replaced": "Pinalitan ng mas bagong ulat",
+        "checking": "Sinusuri ang vault…",
+        "unavailable": "Hindi makuha ang kasalukuyang estado"
+      }
+    },
+    "duration": {
+      "seconds": "{{n}} segundo",
+      "minutes": "{{n}} minuto",
+      "hours": "{{n}} oras",
+      "days": "{{n}} araw"
     }
   }
 }
