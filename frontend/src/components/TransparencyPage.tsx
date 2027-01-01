@@ -323,6 +323,24 @@ export const TransparencyPage: React.FC = () => {
     return () => { current = false; clearInterval(id); };
   }, [regions, attempt]);
 
+  // Ask the vault about each hold that is not finished: at once, then again when
+  // its countdown ends, and every few minutes in between (it can be cancelled).
+  const pending = holdsToRead(events, holds, nowMs).join(',');
+  const waiting = holdEntries(events, holds, nowMs).some((h) => h.status === 'checking');
+  useEffect(() => {
+    if (!pending) return;
+    let current = true;
+    const read = () => void readHolds(pending.split(',')).then((r) => current && setHolds((old) => ({ ...old, ...r })));
+    read();
+    const id = setInterval(read, waiting ? RECHECK_MS : LIVE_REFRESH_MS / 4);
+    return () => { current = false; clearInterval(id); };
+  }, [pending, waiting, attempt]);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), pending ? 1_000 : 30_000);
+    return () => clearInterval(id);
+  }, [pending]);
+
   return <TransparencyView timeline={timeline} alerts={alerts} holds={holds} disputeWindow={disputeWindow} nowMs={nowMs} onRetry={retry} />;
 };
 
