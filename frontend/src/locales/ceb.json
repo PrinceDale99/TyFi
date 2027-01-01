@@ -76,6 +76,23 @@
     "alertSource": "Ang mga pahimangno sa bagyo gibase sa mga publikong bulletin sa PAGASA.",
     "vault": "Kontrata sa vault",
     "lastUpdated": "Kataposang na-update: {{time}}",
-    "savedNote": "Ang mas karaang mga rekord gikan sa na-save nga mga talaan, kay mga 7 ka adlaw ra tipigan sa publikong server sa network ang mga event."
+    "savedNote": "Ang mas karaang mga rekord gikan sa na-save nga mga talaan, kay mga 7 ka adlaw ra tipigan sa publikong server sa network ang mga event.",
+    "loading": "Nagkarga…",
+    "slow": "Gipakita ang bag-ong mga event gikan mismo sa network. Nagkarga pa ang mas karaang mga rekord.",
+    "down": "Dili maabot ang among server. Mga event ra sa miaging 7 ka adlaw ang gipakita. Gisulayan pag-usab.",
+    "stale": "Mihunong pagtubag ang among server. Basin dili na bag-o kining mga rekord. Gisulayan pag-usab.",
+    "savedOnly": "Dili mabasa ang among database karon. Gipakita ang mga na-save nga rekord ug ang miaging 7 ka adlaw.",
+    "gap": "Wala marekord ang mga event sa ledger {{from}} hangtod {{to}} ug basin wala dinhi.",
+    "truncated": "Ang kinabag-ohang {{count}} ka rekord ra ang gipakita.",
+    "unavailable": "Dili makuha",
+    "retry": "Sulayi pag-usab",
+    "txLink": "Tan-awa ang transaksyon sa Stellar Expert",
+    "endTxLink": "Tan-awa ang transaksyon nga nagtapos niini",
+    "newTab": "moabli sa bag-ong tab",
+    "teamTest": "Pagsulay sa team",
+    "month1": "Unang Bulan",
+    "savedRecord": "Na-save nga rekord",
+    "now": "Karon",
+    "earlier": "Kaniadto"
   }
 }
