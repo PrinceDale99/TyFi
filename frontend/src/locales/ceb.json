@@ -84,7 +84,7 @@
     "savedOnly": "Dili mabasa ang among database karon. Gipakita ang mga na-save nga rekord ug ang miaging 7 ka adlaw.",
     "gap": "Wala marekord ang mga event sa ledger {{from}} hangtod {{to}} ug basin wala dinhi.",
     "savedFile": "Wala pa motubag ang among server. Gipakita ang mga na-save nga rekord hangtod {{time}} ug ang miaging 7 ka adlaw gikan mismo sa network. Gisulayan pag-usab.",
-    "savedFileOnly": "Wala pa motubag ang among server, ug dili pa mabasa ang mas bag-ong mga event. Mga na-save nga rekord ra hangtod {{time}} ang gipakita. Gisulayan pag-usab.",
+    "savedFileOnly": "Wala pa motubag ang among server, ug wala pa makarga ang mas bag-ong mga event. Mga na-save nga rekord ra hangtod {{time}} ang gipakita. Gisulayan pag-usab.",
     "gapWaiting": "Dili mapakita ang mga event sa ledger {{from}} hangtod {{to}} samtang wala pa motubag ang among server.",
     "truncated": "Ang kinabag-ohang {{count}} ka rekord ra ang gipakita.",
     "unavailable": "Dili makuha",

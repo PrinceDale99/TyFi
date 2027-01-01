@@ -95,7 +95,7 @@ describe('transparency page', () => {
     expect(page).toContain('Showing saved records up to Jan 1, 2027, 12:37 PM PHT and the last 7 days');
     expect(page).not.toContain('Only events from the last 7 days');
     expect(page).toContain('Saved record');
-    expect(html({ ...down, recentRead: false })).toContain('newer events could not be read');
+    expect(html({ ...down, recentRead: false })).toContain('newer events have not loaded');
     expect(html({ ...down, gaps: [{ fromLedger: 5, toLedger: 9 }] })).toContain('Events in ledgers 5 to 9 cannot be shown until our server answers');
   });
 

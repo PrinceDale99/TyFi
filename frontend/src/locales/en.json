@@ -84,7 +84,7 @@
     "savedOnly": "Our database cannot be read right now. Showing saved records and the last 7 days.",
     "gap": "Events in ledgers {{from}} to {{to}} were not recorded and may be missing here.",
     "savedFile": "Our server has not answered yet. Showing saved records up to {{time}} and the last 7 days, straight from the network. Trying again.",
-    "savedFileOnly": "Our server has not answered yet, and newer events could not be read. Showing saved records up to {{time}} only. Trying again.",
+    "savedFileOnly": "Our server has not answered yet, and newer events have not loaded. Showing saved records up to {{time}} only. Trying again.",
     "gapWaiting": "Events in ledgers {{from}} to {{to}} cannot be shown until our server answers.",
     "truncated": "Only the latest {{count}} entries are shown.",
     "unavailable": "Unavailable",

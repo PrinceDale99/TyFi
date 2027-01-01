@@ -84,7 +84,7 @@
     "savedOnly": "Hindi mabasa ang aming database ngayon. Ipinapakita ang mga na-save na tala at ang huling 7 araw.",
     "gap": "Hindi naitala ang mga event sa ledger {{from}} hanggang {{to}} at maaaring wala rito.",
     "savedFile": "Hindi pa sumasagot ang aming server. Ipinapakita ang mga na-save na tala hanggang {{time}} at ang huling 7 araw mula mismo sa network. Sinusubukan ulit.",
-    "savedFileOnly": "Hindi pa sumasagot ang aming server, at hindi pa mabasa ang mas bagong mga event. Mga na-save na tala lang hanggang {{time}} ang ipinapakita. Sinusubukan ulit.",
+    "savedFileOnly": "Hindi pa sumasagot ang aming server, at hindi pa naglo-load ang mas bagong mga event. Mga na-save na tala lang hanggang {{time}} ang ipinapakita. Sinusubukan ulit.",
     "gapWaiting": "Hindi maipapakita ang mga event sa ledger {{from}} hanggang {{to}} hangga’t hindi sumasagot ang aming server.",
     "truncated": "Ang pinakabagong {{count}} tala lang ang ipinapakita.",
     "unavailable": "Hindi makuha",
