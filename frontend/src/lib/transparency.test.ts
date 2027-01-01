@@ -7,7 +7,7 @@ import tl from '../locales/tl.json';
 import war from '../locales/war.json';
 import type { ChainEvent } from './chainEventDecode';
 import {
-  FAILED, VAULT_ID, activeAlerts, fetchBackendEvents, followTimeline, formatStroops, holdEntries, holdKey, holdsToRead, isTestStorm, pastAlerts, readEach,
+  FAILED, VAULT_ID, activeAlerts, fetchBackendEvents, followTimeline, formatStroops, holdEntries, holdKey, holdsToRead, isTeamTest, isTestStorm, pastAlerts, readEach,
   regionName, regionSymbol, regionsToCheck, type BackendEvents, type HoldReads, type RecentEvents, type Timeline,
 } from './transparency';
 
@@ -112,6 +112,13 @@ it('amounts stay exact', () => {
 it('labels the team’s own test storms only', () => {
   expect(new Set(SEED.filter((e) => e.type === 'hold_created' || e.type === 'storm_alert_set' || e.type === 'payout_claimed').map((e) => isTestStorm(e.typhoonId)))).toEqual(new Set([true]));
   expect(['PAENG', 'ODETTE', null].map(isTestStorm)).toEqual([false, false, false]);
+});
+
+it('labels the three Week 1 verifications by transaction, never by farmer', () => {
+  const verified = SEED.filter((e) => e.type === 'farmer_verified');
+  expect(verified.filter(isTeamTest).map((e) => e.txHash.slice(0, 8))).toEqual(['0f884de6', '7b1d03d1', 'fa264619']);
+  // The same farmers verified in any other transaction are not labelled.
+  expect(verified.filter((e) => isTeamTest({ ...e, txHash: 'ab'.repeat(32) }))).toEqual([]);
 });
 
 it('uses the vault in current.json', () => {
