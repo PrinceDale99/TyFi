@@ -883,6 +883,12 @@ if (require.main === module) {
       startEventListeners();
     }
 
+    // Event indexer for the /transparency page: reads and stores, nothing else.
+    if (process.env.TRANSPARENCY_INDEXER !== 'false') {
+      const { startTransparencyIndexer } = require('./chainEvents') as typeof import('./chainEvents');
+      startTransparencyIndexer();
+    }
+
     // Storm-alert oracle: sets/clears vault lock-outs from PAGASA bulletins on a
     // timer. Opt-in, and started here so it never runs inside a request handler.
     if (process.env.STORM_ALERTS_ENABLED === '1') {
