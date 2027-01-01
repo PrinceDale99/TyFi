@@ -63,5 +63,19 @@
     "search": "Pangita og salapi...",
     "majorCurrencies": "Nag-unang Salapi",
     "asiaPacific": "Asia-Pasipiko"
+  },
+  "transparency": {
+    "menuLink": "Publikong Rekord",
+    "landingLink": "Tan-awa ang publikong rekord",
+    "back": "Balik sa TyFi",
+    "language": "Pinulongan",
+    "title": "Publikong rekord sa mga bayad sa bagyo",
+    "intro": "Mga narekord nga pahimangno sa bagyo, gipugngan nga bayad, pagkansela, beripikasyon sa mag-uuma ug nabayran nga claim sa TyFi vault. Ang matag rekord adunay link sa transaksyon niini, aron masusi kini ni bisan kinsa.",
+    "testnet": "Stellar Testnet. Pangsulay nga pondo lamang, walay tinuod nga bili.",
+    "testNote": "Ang mga rekord nga gimarkahan og “Pagsulay sa team” kay mga pagsulay sa TyFi team, dili tinuod nga bagyo.",
+    "alertSource": "Ang mga pahimangno sa bagyo gibase sa mga publikong bulletin sa PAGASA.",
+    "vault": "Kontrata sa vault",
+    "lastUpdated": "Kataposang na-update: {{time}}",
+    "savedNote": "Ang mas karaang mga rekord gikan sa na-save nga mga talaan, kay mga 7 ka adlaw ra tipigan sa publikong server sa network ang mga event."
   }
 }
