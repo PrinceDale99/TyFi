@@ -117,6 +117,8 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const instead = (empty: string) => (failed ? <Unavailable onRetry={onRetry} /> : events ? <Note>{empty}</Note> : <Note>{t('transparency.loading')}</Note>);
   const ofType = (type: ChainEvent['type']) => (events ?? []).filter((e) => e.type === type);
 
+  const active = alerts ? activeAlerts(events ?? [], alerts, nowMs) : [];
+  const unread = alerts ? Object.keys(alerts).filter((r) => alerts[r] === FAILED) : [];
   const message =
     backend === 'slow' && events ? t('transparency.slow')
       : backend === 'down' && events ? t(timeline.stored ? 'transparency.stale' : 'transparency.down')
@@ -157,6 +159,29 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
         </header>
 
         <main className="space-y-12">
+          <Section id="alerts" title={t('transparency.alerts.title')} about={`${t('transparency.alerts.about')} ${t('transparency.alertSource')}`}>
+            {active.length > 0 && (
+              <List>
+                {active.map(({ region, alert, event }) => (
+                  <Entry key={region} event={event} sentence={t('transparency.alerts.active', { region: regionName(region), storm: alert.typhoonId, time: formatManila(alert.expiresAt) })}
+                    status={<Status icon={CloudLightning} tone="stop">{t('transparency.alerts.status.active')}</Status>}>
+                    {!event && <p className="text-sm text-slate-300">{t('transparency.alerts.noTx')}</p>}
+                  </Entry>
+                ))}
+              </List>
+            )}
+            {!alerts && <Note>{t('transparency.loading')}</Note>}
+            {alerts && active.length === 0 && unread.length === 0 && (
+              <Note>{t('transparency.alerts.empty')}. {t('transparency.alerts.checked', { count: Object.keys(alerts).length })}</Note>
+            )}
+            {unread.length > 0 && (
+              <>
+                <p className="text-sm text-amber-100">{t('transparency.alerts.someFailed', { regions: unread.map(regionName).join(', ') })}</p>
+                <Unavailable onRetry={onRetry} />
+              </>
+            )}
+          </Section>
+
         </main>
       </div>
     </div>
