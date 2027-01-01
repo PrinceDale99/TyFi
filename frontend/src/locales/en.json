@@ -130,6 +130,25 @@
         "unavailable": "Current state unavailable"
       }
     },
+    "damage": "Reported damage: {{percent}}%",
+    "cancels": {
+      "title": "Guardian cancellations",
+      "empty": "No cancellations",
+      "entry": "The co-op guardians cancelled the report for storm {{storm}} in {{region}}. Nothing was paid on that report."
+    },
+    "verifications": {
+      "title": "Farmer verifications",
+      "empty": "No verifications",
+      "entry": "The co-op verified farmer {{farmer}}.",
+      "removed": "The co-op removed the verification of farmer {{farmer}}.",
+      "about": "Verifications made before January 2027 come from the transactions listed in our test records, so this list may not include every early one."
+    },
+    "claims": {
+      "title": "Paid claims",
+      "empty": "No paid claims",
+      "entry": "Farmer {{farmer}} was paid for storm {{storm}} on farm {{farm}}.",
+      "amount": "Amount paid: {{amount}} XLM"
+    },
     "duration": {
       "seconds": "{{n}} seconds",
       "minutes": "{{n}} minutes",
