@@ -24,3 +24,10 @@ create table if not exists public.chain_indexer_state (
   updated_at  timestamptz not null,
   gaps        jsonb       not null default '[]'::jsonb
 );
+
+-- No policies on purpose: only the backend's secret key can read or write.
+-- The page gets its data from the backend, never from Supabase directly.
+alter table public.chain_events        enable row level security;
+alter table public.chain_indexer_state enable row level security;
+revoke all on public.chain_events, public.chain_indexer_state from anon, authenticated;
+grant select, insert, update on public.chain_events, public.chain_indexer_state to service_role;
