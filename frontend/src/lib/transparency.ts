@@ -90,3 +90,99 @@ export async function fetchRecentEvents(): Promise<RecentEvents> {
   });
   return { events, fromLedger };
 }
+
+export interface Timeline {
+  /** Newest first. Null until something has been read. */
+  events: ChainEvent[] | null;
+  /** True once the backend has answered. */
+  stored: boolean;
+  /** slow: no answer yet after a few seconds. down: it failed; still retrying. */
+  backend: 'loading' | 'slow' | 'down' | 'ok';
+  /** Neither the backend nor the RPC could be read. */
+  failed: boolean;
+  savedRecordsOnly: boolean;
+  truncated: boolean;
+  lastUpdatedAt: string | null;
+  gaps: LedgerGap[];
+}
+
+const merge = (...lists: ChainEvent[][]): ChainEvent[] =>
+  [...new Map(lists.flat().map((e) => [e.id, e])).values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const id = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(id); resolve(); }, { once: true });
+  });
+
+export interface TimelineDeps {
+  backend: (signal: AbortSignal) => Promise<BackendEvents>;
+  recent: () => Promise<RecentEvents>;
+  now?: () => Date;
+  slowMs?: number;
+  retryMs?: number;
+  refreshMs?: number;
+}
+
+/**
+ * Keeps the history up to date until `signal` aborts. The free backend can take
+ * about 40 seconds to wake, so after `slowMs` recent events come straight from
+ * the RPC while the backend is still being asked.
+ */
+export async function followTimeline(
+  { backend, recent, now = () => new Date(), slowMs = 8_000, retryMs = 15_000, refreshMs = 60_000 }: TimelineDeps,
+  publish: (t: Timeline) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  let stored: BackendEvents | null = null;
+  let live: (RecentEvents & { readAt: string }) | null = null;
+  let state: Timeline['backend'] = 'loading';
+  let recentFailed = false;
+  let reading: Promise<void> | null = null;
+
+  const emit = () => {
+    if (signal.aborted) return;
+    const gaps = [...(stored?.gaps ?? [])];
+    // Saved records end at a fixed ledger; the RPC may start later than that.
+    if (stored?.savedRecordsOnly && stored.lastLedger !== null && live && live.fromLedger > stored.lastLedger + 1) {
+      gaps.push({ fromLedger: stored.lastLedger + 1, toLedger: live.fromLedger - 1 });
+    }
+    const useLive = live && (!stored || stored.savedRecordsOnly || state !== 'ok');
+    publish({
+      events: stored || live ? merge(stored?.events ?? [], live?.events ?? []) : null,
+      stored: stored !== null,
+      backend: state,
+      failed: !stored && !live && state === 'down' && recentFailed,
+      savedRecordsOnly: stored?.savedRecordsOnly ?? false,
+      truncated: stored?.truncated ?? false,
+      lastUpdatedAt: useLive ? live!.readAt : stored?.lastUpdatedAt ?? null,
+      gaps,
+    });
+  };
+  const readRecent = () => {
+    reading ??= recent()
+      .then((r) => { live = { ...r, readAt: now().toISOString() }; recentFailed = false; }, () => { recentFailed = true; })
+      .then(() => { reading = null; emit(); });
+  };
+
+  emit();
+  while (!signal.aborted) {
+    const slow = setTimeout(() => {
+      if (state === 'loading') state = 'slow';
+      readRecent();
+      emit();
+    }, slowMs);
+    try {
+      stored = await backend(signal);
+      state = 'ok';
+      if (stored.savedRecordsOnly) readRecent();
+    } catch {
+      state = 'down';
+      readRecent();
+    } finally {
+      clearTimeout(slow);
+    }
+    emit();
+    await sleep(state === 'ok' ? refreshMs : retryMs, signal);
+  }
+}
