@@ -137,6 +137,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const finished = allHolds.filter((h) => !current.includes(h));
   const verifications = ofType('farmer_verified');
   const cancels = ofType('hold_cancelled');
+  const claims = ofType('payout_claimed');
 
   const holdRow = (h: HoldEntry) => {
     const [icon, tone] = HOLD_LOOK[h.status];
@@ -265,6 +266,20 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
               : instead(t('transparency.verifications.empty'))}
           </Section>
 
+          <Section id="claims" title={t('transparency.claims.title')}>
+            {claims.length > 0
+              ? (
+                <List>
+                  {claims.map((e) => (
+                    <Entry key={e.id} event={e} sentence={t('transparency.claims.entry', { farmer: shortAddress(e.data.farmer!), storm: e.typhoonId, farm: e.data.farmId })}>
+                      <p className="text-lg font-black text-emerald-200">{t('transparency.claims.amount', { amount: formatStroops(e.data.amountStroops!) })}</p>
+                      <p className="text-sm text-slate-200">{t('transparency.damage', { percent: e.data.damagePercent })}</p>
+                    </Entry>
+                  ))}
+                </List>
+              )
+              : instead(t('transparency.claims.empty'))}
+          </Section>
         </main>
       </div>
     </div>
