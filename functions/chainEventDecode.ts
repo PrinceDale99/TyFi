@@ -154,3 +154,25 @@ export function decodeChainEvents(raws: RawChainEvent[], source: ChainEventSourc
     }
   });
 }
+
+interface RpcEventsPage {
+  events: RawChainEvent[];
+  cursor: string;
+  latestLedger: number;
+}
+
+export type RpcCall = <T>(method: string, params?: Record<string, unknown>) => Promise<T>;
+
+export const rpcCaller = (url: string, fetchFn: typeof fetch = fetch, timeoutMs = 20_000): RpcCall =>
+  async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
+    const body = await res.json() as { result?: T; error?: { message?: string } };
+    if (body.error || body.result === undefined) throw new Error(`${method}: ${body.error?.message ?? 'empty answer'}`);
+    return body.result;
+  };
