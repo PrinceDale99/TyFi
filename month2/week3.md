@@ -86,7 +86,15 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 - **Cebuano and Waray need a native speaker.** The lines are in [`week3-translations-to-check.md`](week3-translations-to-check.md).
 - **Keyboard and page structure were checked by script.** No one has tried the page with a real screen reader yet.
 
-## Known issues, not fixed this week
+## Keeping the event history complete
+
+- **A sleeping backend loses nothing unless it sleeps for about 7 days.** When it wakes, the indexer continues from its saved ledger. It records a gap only if RPC has already dropped ledgers it had not read.
+- **Tested on 2027-01-01** with the real server, real RPC reads and a local stand-in for Supabase. After a simulated sleep of 12 hours, 6 days and 6.75 days it caught up in 7 to 11 seconds with no gap. The longest run also found the 7 vault events from that time.
+- **A GitHub job wakes the backend twice a day** (`.github/workflows/keep-backend-awake.yml`, 6:17 AM and 6:17 PM Philippine time). It tries twice and then shows as failed. The old job ran more often but showed green even when every try was refused with 429.
+- **`ENABLE_EVENT_LISTENER=false` is the setting chosen for Render.** It stops only `functions/listener.ts`. The indexer starts separately and kept working with it in the test above.
+- **If the backend is blocked for a visitor,** the page shows the last 7 days from RPC and says so. Checked in real Chrome with two kinds of 429, a 403 challenge and an HTML page in place of data.
+
+## Known issues
 
 - **The Vercel copy of the API crashes:** `/api/health` returns 500 (`FUNCTION_INVOCATION_FAILED`). The page uses the Render backend.
 - **Supabase was offline when this work started** (2027-01-01: its address did not exist, and `/api/dao/metrics` returned 503). The same project is online again and is used for the event tables; no new project was made. Only `functions/sql/transparency.sql` is meant to be run there.
