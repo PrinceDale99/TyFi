@@ -111,10 +111,17 @@ export interface TransparencyViewProps {
 export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, alerts, holds, disputeWindow, nowMs, onRetry }) => {
   const { t, i18n } = useTranslation();
   const { events, backend, failed } = timeline;
+
   const place = (e: ChainEvent) => ({ storm: e.typhoonId, region: regionName(e.region ?? '') });
   /** What a list shows while there is nothing to list: loading, failed or empty. */
   const instead = (empty: string) => (failed ? <Unavailable onRetry={onRetry} /> : events ? <Note>{empty}</Note> : <Note>{t('transparency.loading')}</Note>);
   const ofType = (type: ChainEvent['type']) => (events ?? []).filter((e) => e.type === type);
+
+  const message =
+    backend === 'slow' && events ? t('transparency.slow')
+      : backend === 'down' && events ? t(timeline.stored ? 'transparency.stale' : 'transparency.down')
+        : backend === 'ok' && timeline.savedRecordsOnly ? t('transparency.savedOnly')
+          : !events && !failed ? t('transparency.loading') : '';
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-200">
@@ -140,6 +147,13 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
             <p className="break-all">{t('transparency.vault')}: <OutLink href={vaultUrl}><span className="break-all font-mono">{VAULT_ID}</span></OutLink></p>
             <p className="max-w-3xl">{t('transparency.savedNote')}</p>
           </div>
+          <div role="status" aria-live="polite">
+            {message && <p className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">{message}</p>}
+          </div>
+          {timeline.gaps.map((g) => (
+            <p key={g.fromLedger} className="rounded-xl border border-amber-500/40 px-4 py-3 text-sm text-amber-100">{t('transparency.gap', { from: g.fromLedger, to: g.toLedger })}</p>
+          ))}
+          {timeline.truncated && events && <p className="text-sm text-amber-100">{t('transparency.truncated', { count: events.length })}</p>}
         </header>
 
         <main className="space-y-12">
