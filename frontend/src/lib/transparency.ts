@@ -239,3 +239,18 @@ export const readHolds = (keys: string[]): Promise<HoldReads> =>
     const [hold, claimable] = await Promise.all([readVault('get_consensus_hold', ...args), readVault('is_claimable', ...args)]);
     return { hold: toConsensusHold(hold), claimable: claimable === true };
   });
+
+// ── Entries ────────────────────────────────────────────────────────────────
+
+const seconds = (iso: string) => Date.parse(iso) / 1000;
+const oldestFirst = (events: ChainEvent[]) => [...events].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+export interface ActiveAlert { region: string; alert: StormAlertInfo; event: ChainEvent | null }
+
+/** Alerts the vault reports now. An alert also ends without an event, so events alone cannot tell. */
+export const activeAlerts = (events: ChainEvent[], reads: AlertReads, nowMs: number): ActiveAlert[] =>
+  Object.entries(reads).flatMap(([region, alert]) => {
+    if (alert === FAILED || !alert || alert.expiresAt * 1000 <= nowMs) return [];
+    const event = events.find((e) => e.type === 'storm_alert_set' && e.region === region && seconds(e.at) === alert.setAt) ?? null;
+    return [{ region, alert, event }];
+  });
