@@ -11,3 +11,24 @@ Go to `/transparency` on the TyFi site, or choose **See the public record** on t
 The page only reads. It has no button that signs or sends anything.
 
 If our server is asleep, the page shows recent events first and adds the older ones when the server wakes. This can take about 40 seconds.
+
+## 2. What each section shows
+
+| Section | What it means |
+|---|---|
+| **Active storm alerts** | Regions where new cover cannot be bought right now. The page asks the vault about all 18 regions. Ended alerts are listed under "Earlier". |
+| **Held payouts** | After a storm report, payouts wait for a review period. A countdown shows the time left. |
+| **Guardian cancellations** | Reports that the co-op guardians stopped during the review period. |
+| **Farmer verifications** | Farmers the co-op confirmed. Early ones come from our test records, so the list may not be complete. |
+| **Paid claims** | Money the vault paid to a farmer. |
+
+Words you may see:
+
+- **Window ended, open for claims:** the review period is over and the vault says farmers can claim. This happens by itself, so there is no transaction to link to.
+- **Reported damage** is what the storm report said. **Amount paid** is what the farmer received. They are different numbers.
+- **Team test:** a test run by the TyFi team, not a real typhoon.
+- **Month 1:** from the first month of the project (before December 2026).
+- **Saved record:** the network's public server keeps events for only about 7 days. We saved older ones, and you can still check each one on Stellar Expert.
+- **Unavailable:** we could not read the information. It does not mean "none".
+
+Times are Philippine time. Stellar Expert shows UTC, which is 8 hours behind.
