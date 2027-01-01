@@ -3,17 +3,17 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "verifiedAt": "2026-12-27",
+  "verifiedAt": "2027-01-01",
   "contracts": {
     "typhoon_resilience_vault": {
       "status": "active",
       "address": "CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR",
-      "wasmHash": "3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5",
-      "previousWasmHash": "9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14",
+      "wasmHash": "bd56527371124c12659c9ef05501474cd6516d272c1a8fb4911809341756b580",
+      "previousWasmHash": "3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5",
       "source": "contracts/typhoon_resilience_vault",
       "deployedAt": "2026-09-30",
-      "lastUpgradedAt": "2026-12-27",
-      "record": "contracts/deployments/month2-hardening-testnet.json",
+      "lastUpgradedAt": "2027-01-01",
+      "record": "contracts/deployments/month2-verify-event-testnet.json",
       "usedBy": ["frontend/src/lib/stellar.ts", "functions/config.ts"],
       "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR"
     },
