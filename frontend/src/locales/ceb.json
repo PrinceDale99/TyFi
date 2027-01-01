@@ -119,6 +119,7 @@
       "empty": "Walay gipugngan nga bayad karon",
       "entry": "Gipugngan una ang mga bayad alang sa bagyo {{storm}} sa {{region}}.",
       "release": "Matapos ang pagsusi: {{time}}",
+      "releasePast": "Natapos ang pagsusi: {{time}}",
       "countdown": "Nahibiling oras: {{time}}",
       "status": {
         "held": "Gipugngan",

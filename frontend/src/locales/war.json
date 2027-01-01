@@ -119,6 +119,7 @@
       "empty": "Waray ginpugngan nga bayad yana",
       "entry": "Ginpugngan anay an mga bayad para ha bagyo {{storm}} ha {{region}}.",
       "release": "Matatapos an pagsusi: {{time}}",
+      "releasePast": "Natapos an pagsusi: {{time}}",
       "countdown": "Nahibibilin nga oras: {{time}}",
       "status": {
         "held": "Ginpugngan",

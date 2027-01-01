@@ -119,6 +119,7 @@
       "empty": "Walang nakabinbing bayad ngayon",
       "entry": "Ipinagpaliban muna ang mga bayad para sa bagyong {{storm}} sa {{region}}.",
       "release": "Matatapos ang pagsusuri: {{time}}",
+      "releasePast": "Natapos ang pagsusuri: {{time}}",
       "countdown": "Natitirang oras: {{time}}",
       "status": {
         "held": "Nakabinbin",

@@ -119,6 +119,7 @@
       "empty": "No payouts are being held now",
       "entry": "Payouts for storm {{storm}} in {{region}} were put on hold.",
       "release": "Review period ends: {{time}}",
+      "releasePast": "Review period ended: {{time}}",
       "countdown": "Time left: {{time}}",
       "status": {
         "held": "On hold",
