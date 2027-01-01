@@ -1,4 +1,4 @@
-import type { LoadResult, SavedProfile } from '../savedProfile';
+import { sessionIn, type LoadResult, type SavedProfile } from '../savedProfile';
 import { PasskeyApiError, request } from './api';
 import { startDeviceSession } from './devices';
 import { loadPasskeySession } from './session';
@@ -22,8 +22,9 @@ export async function loadPasskeyProfile(address: string, network: 'testnet' | '
   if (network !== 'testnet' || session?.walletAddress !== address) return { problem: 'wallet_not_supported' };
   try {
     const { token } = await startDeviceSession(session);
-    const { profile } = await request<{ profile: SavedProfile | null }>('/devices/profile', undefined, token);
-    return profile ? { profile } : { problem: 'none' };
+    const answer = await request<{ profile: SavedProfile | null }>('/devices/profile', undefined, token);
+    const cloud = sessionIn(answer);
+    return answer.profile ? { profile: answer.profile, session: cloud } : { problem: 'none', session: cloud };
   } catch (err) {
     return profileProblem(err);
   }
