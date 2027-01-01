@@ -158,6 +158,22 @@ test('a first run that starts later than the saved records also records the gap'
   assert.deepEqual((await store.getState())!.gaps, [{ fromLedger: 101, toLedger: 201 }]);
 });
 
+test('an RPC failure keeps what was stored, and waits longer each time', async () => {
+  const store = new MemoryEventStore();
+  const good = fakeRpc([rawAt(105), rawAt(118)], { oldest: 50, latest: 120 });
+  let calls = 0;
+  const flaky = (async (m: string, p: any) => {
+    if (m === 'getEvents' && ++calls === 2) throw new Error('HTTP 503');
+    return good.call(m, p);
+  }) as RpcCall;
+  await assert.rejects(run(flaky, store), /503/);
+  assert.deepEqual(await ledgers(store), [105]);
+  assert.equal((await store.getState())!.lastLedger, 110);
+  await run(good.call, store);
+  assert.deepEqual(await ledgers(store), [118, 105]);
+  assert.deepEqual([0, 1, 2, 10].map(nextDelay), [60_000, 120_000, 240_000, 900_000]);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
