@@ -25,3 +25,15 @@ export const formatStroops = (stroops: string): string => {
   const fraction = digits.slice(-7).replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : whole;
 };
+
+// ── Regions ────────────────────────────────────────────────────────────────
+
+/** Same transform the app uses when it writes a region to the vault. */
+export const regionSymbol = (name: string) => name.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
+const REGION_NAMES = new Map(PHILIPPINE_REGIONS.map((r) => [regionSymbol(r.name), r.name]));
+export const regionName = (symbol: string) => REGION_NAMES.get(symbol) ?? symbol.replace(/_/g, ' ');
+
+/** Every region the app sells cover in, plus any other region that ever had an alert. */
+export const regionsToCheck = (events: ChainEvent[]): string[] => [
+  ...new Set([...REGION_NAMES.keys(), ...events.filter((e) => e.type === 'storm_alert_set').map((e) => e.region!)]),
+];
