@@ -139,3 +139,18 @@ export function decodeChainEvent(raw: RawChainEvent, source: ChainEventSource): 
   }
   return event;
 }
+
+/** Ledger number inside an RPC event id or paging cursor. */
+export const ledgerOfCursor = (cursor: string): number => Number(BigInt(cursor.split('-')[0]) >> 32n);
+
+/** Decodes a page. An event that cannot be decoded is reported and skipped, never fatal. */
+export function decodeChainEvents(raws: RawChainEvent[], source: ChainEventSource, onSkip: (id: string, reason: string) => void): ChainEvent[] {
+  return raws.flatMap((raw) => {
+    try {
+      return decodeChainEvent(raw, source) ?? [];
+    } catch (e) {
+      onSkip(String(raw?.id), e instanceof Error ? e.message : String(e));
+      return [];
+    }
+  });
+}
