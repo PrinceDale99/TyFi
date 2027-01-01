@@ -147,7 +147,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
         status={<Status icon={icon} tone={tone}>{t(`transparency.holds.status.${h.status}`)}</Status>}>
         <div className="space-y-1 text-sm text-slate-200">
           {h.damagePercent !== null && <p>{t('transparency.damage', { percent: h.damagePercent })}</p>}
-          {h.status !== 'cancelled' && h.status !== 'replaced' && <p>{t('transparency.holds.release', { time: formatManila(h.releaseAt) })}</p>}
+          {h.status !== 'cancelled' && h.status !== 'replaced' && <p>{t(h.releaseAt * 1000 <= nowMs ? 'transparency.holds.releasePast' : 'transparency.holds.release', { time: formatManila(h.releaseAt) })}</p>}
           {left && <p role="timer" className="text-lg font-black text-amber-200">{t('transparency.holds.countdown', { time: left })}</p>}
         </div>
       </Entry>
