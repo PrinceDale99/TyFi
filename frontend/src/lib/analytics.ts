@@ -15,7 +15,8 @@ export type TxAction =
   | 'dao_withdraw_locked_shares'
   | 'dao_create_proposal'
   | 'dao_execute_proposal'
-  | 'dao_finalize_proposal';
+  | 'dao_finalize_proposal'
+  | 'verify_farmer';
 export type TxStage = 'simulation' | 'wallet_signing' | 'submission' | 'on_chain_confirmation';
 
 /** Optional context attached to transaction events (used by DAO governance actions). */
