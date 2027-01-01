@@ -2,7 +2,7 @@
 
 Goal: anyone can see the vault's storm alerts, held payouts, cancellations, verifications and paid claims, and check each one on Stellar Expert. Nothing here is deployed to mainnet. All amounts are testnet XLM, which has no value.
 
-**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), but no farmer has been verified through it yet.
+**Status on 2027-01-01: the page is live at [www.tyfi.site/transparency](https://www.tyfi.site/transparency),** and the testnet vault is upgraded. The farmer verification queue is live at [www.tyfi.site/console](https://www.tyfi.site/console), and the first farmer, a team test wallet, was verified through it.
 
 ## What was built
 
@@ -32,7 +32,15 @@ Screenshots: `live-page.png`, `live-holds.png`, `live-page-phone390.png`.
 - **Signing:** `node scripts/month2/sign_verify_farmer.mjs <full address>` runs on the computer that holds the key. The officer confirms the full address, then pastes the printed approval into the console. The key never reaches the browser or our server.
 - **Before sending,** the console checks the farmer, the signatures, the signers and the nonce against the live vault. Afterwards it reads the farmer's status back.
 
-Checked in a browser with the real vault (read only) and a local backend: sign-up with an unverified wallet was refused with error 4 and stayed on the payment step; an old approval and one from a stranger's key were refused. **Not done yet:** a real verification through the console.
+Checked in a browser with the real vault (read only) and a local backend: sign-up with an unverified wallet was refused with error 4 and stayed on the payment step; an old approval and one from a stranger's key were refused. 
+
+### First farmer verified through the console
+
+| Farmer | When | Ledger | Transaction |
+|---|---|---|---|
+| `GC5W…O5ED`, team test wallet | 2027-01-01 09:32:13Z | 6,554,454 | [`075ed5ad…f1b97c`](https://stellar.expert/explorer/testnet/tx/075ed5ada57c02c0ba1ff294288b45a703e71158ab98e6cb8098d5c468f1b97c) |
+
+The approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 29, and the live queue showed the farmer as verified. The sprint target is three farmers, so two are left.
 
 ## Entry check against the evidence files
 
@@ -76,7 +84,7 @@ Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json
 - **Before sending:** the live hash and the built file's hash were confirmed. The unchanged source rebuilds to exactly the previous hash, so the added line is the only difference.
 - **After sending:** the vault was compared with a baseline read just before. All 16 checks passed. Only the code and the admin nonce (27 to 28) changed; the balance, every holder's shares, both holds, all 114 persistent entries and the other instance settings are identical. Every value is in [`month2-verify-event-testnet.json`](../contracts/deployments/month2-verify-event-testnet.json).
 - **Rehearsal:** the tests go upgrade, rollback, upgrade from the previous build. Every stored entry and answer stays the same, and older cover still pays.
-- **Not seen live yet:** no farmer has been verified since the upgrade, so the page has not shown a real `farmer_verified` event. The tests cover it.
+- **Seen live:** the first verification after the upgrade (`075ed5ad…f1b97c`, ledger 6,554,454) was saved by the indexer as event 24 and appeared on the public page, with no gaps.
 
 ## Tests
 
