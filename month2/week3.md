@@ -98,22 +98,16 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 
 - **The Vercel copy of the API crashes:** `/api/health` returns 500 (`FUNCTION_INVOCATION_FAILED`). The page uses the Render backend.
 - **Supabase was offline when this work started** (2027-01-01: its address did not exist, and `/api/dao/metrics` returned 503). The same project is online again and is used for the event tables; no new project was made. Only `functions/sql/transparency.sql` is meant to be run there.
-- **Automatic payouts use made-up details and check too little.** When the scraper reports a typhoon with wind above 100, `functions/oracle.ts` starts a payout for everyone in `user_preferences` who turned on Auto Collect. It does not check the farmer's region or whether they have a policy. Missing details are replaced with invented ones: 15,000 PHP, account `09000000000`, the name "Typhoon Survivor".
-- **That path is off because two tables were renamed on purpose:** `user_preferences` is now `user_preferences_off`, and `dao_metrics` is now `dao_metrics_off`. The lookup fails, is logged, and starts no payout. **Do not rename or recreate either table**, and do not run `functions/sql/existing-tables.sql`. Until the code is fixed, `/api/preferences` and `/api/dao/metrics` return errors.
-- **`POST /api/preferences` has no login check.** Anyone can change the payout account saved for any wallet. `GET /api/preferences/:address` has none either, so anyone could read that account. Both fail while the table is renamed.
-- **`POST /api/execute-offramp` has no login check.** Anyone can ask for a cash payout for any wallet in the `farmers` collection, for any amount they send. It is not affected by the renamed tables.
+- **Cash payouts are now off unless `ENABLE_FIAT_PAYOUTS` is exactly `true`.** Leave it unset. The paths behind it are still unsafe: no login, an amount taken from the request, no region or policy check, and made-up details where some are missing (15,000 PHP, account `09000000000`, the name "Typhoon Survivor").
+  - While it is off, `/api/execute-offramp` and `/api/preferences` answer 503, Auto Collect is skipped, and the payout function itself refuses.
+  - The Payment screen still says "saved" when the backend refuses. Nothing is stored on the server.
+- **Two tables were renamed on purpose:** `user_preferences` is now `user_preferences_off`, and `dao_metrics` is now `dao_metrics_off`. **Do not rename or recreate either table**, and do not run `functions/sql/existing-tables.sql`. `/api/dao/metrics` returns an error meanwhile.
 - **The existing event listener (`functions/listener.ts`) never matches vault events.** It was left alone on purpose: with a working filter, each `payout_claimed` would start the payout notification and PDAX off-ramp code, and each `subscribe` would create a certificate.
-- **Firestore rules are open to everyone.** A fix comes as its own change, before the verification queue.
+- **Firestore: personal data is closed, two collections are not.** Since 2027-01-01 a browser cannot read `subsidy_requests`, `sponsors` or `user_profiles` (checked live, all refused). `predictions` and `payouts` can still be read by anyone; they hold wallet addresses, regions and farm names. Until there is a sign-in, the marketplace list shows "Temporarily unavailable" and profiles stay on the device where they were made.
 
-### Proposed separate fix, not built yet
+### Before cash payouts can be turned on
 
-Keep the three payout paths off unless a setting turns them on:
-
-1. Add one setting, `ENABLE_FIAT_PAYOUTS`, off unless it is exactly `true`. Without it, `/api/preferences` and `/api/execute-offramp` answer 503, and `oracle.ts` skips Auto Collect and logs that it did.
-2. Put the same check inside `safeInitiatePayout`, so a path that was missed cannot pay either.
-3. Before anyone turns it on: require a wallet-signed login, and let a wallet change only its own details; take the amount from the vault's `payout_claimed` event, never from the request; check the region and the policy on-chain; refuse when a detail is missing instead of inventing one.
-
-Steps 1 and 2 are small and can go first, with tests that no path pays while the setting is missing. The renamed tables stay as they are until step 3 is done.
+Require a wallet-signed login, and let a wallet change only its own details. Take the amount from the vault's `payout_claimed` event, never from the request. Check the region and the policy on-chain. Refuse when a detail is missing instead of inventing one.
 
 ## Run it yourself
 
