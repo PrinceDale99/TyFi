@@ -15,3 +15,12 @@ create table if not exists public.chain_events (
   stored_at   timestamptz not null default now()
 );
 create index if not exists chain_events_contract_id_idx on public.chain_events (contract_id, id desc);
+
+-- One row per vault: how far the indexer has read, and any ledgers it missed.
+create table if not exists public.chain_indexer_state (
+  contract_id text        primary key,
+  cursor      text,
+  last_ledger bigint      not null,
+  updated_at  timestamptz not null,
+  gaps        jsonb       not null default '[]'::jsonb
+);
