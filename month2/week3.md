@@ -38,16 +38,24 @@ Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json
 
 **How older entries were recovered.** RPC keeps about 7 days of events. The Week 2 events come from a snapshot saved in time. The Week 1 alerts and the Month 1 claims come from Stellar Expert's public API. `verify_farmer` emitted no event, so verifications come from the transactions themselves. All 23 were checked against their transactions. Two Month 1 test reports (`eeae878f`, `fe1d7daa`) are in the records but in no evidence file; the page does not list reports on their own, so they are not shown.
 
-## The contract change, not sent
+## The contract change
+
+`verify_farmer` now emits `farmer_verified`. The testnet vault was upgraded on 2027-01-01, in two transactions:
+
+| Step | Transaction | Ledger time (UTC) |
+|---|---|---|
+| Upload the new build | [`1ae000d9…43e811`](https://stellar.expert/explorer/testnet/tx/1ae000d93784b0ec54161fa44f434e2be580346a471eb08544e878344743e811) | 2027-01-01 06:09:43Z |
+| Upgrade the vault | [`f1830784…d0d18d`](https://stellar.expert/explorer/testnet/tx/f1830784a94bc62ccf5787a14ee216e2e7e9a38b49a697959f16c54ee2d0d18d) | 2027-01-01 06:09:53Z |
 
 | | Wasm hash |
 |---|---|
-| Live build, and the rollback target | `3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5` |
-| New build (54,161 bytes) | `bd56527371124c12659c9ef05501474cd6516d272c1a8fb4911809341756b580` |
+| Live build (54,161 bytes) | `bd56527371124c12659c9ef05501474cd6516d272c1a8fb4911809341756b580` |
+| Previous build, and the rollback target | `3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5` |
 
-- The unchanged source rebuilds to exactly the live hash, so the added line is the only difference.
-- The local rehearsal starts from the live build and goes upgrade → rollback → upgrade. Every stored entry and answer stayed the same, and older cover still pays.
-- A dry run against testnet (`node scripts/month2/vault_upgrade.mjs verify-event dry-run`) was accepted. Nothing was sent.
+- **Before sending:** the live hash and the built file's hash were confirmed. The unchanged source rebuilds to exactly the previous hash, so the added line is the only difference.
+- **After sending:** the vault was compared with a baseline read just before. All 16 checks passed. Only the code and the admin nonce (27 to 28) changed; the balance, every holder's shares, both holds, all 114 persistent entries and the other instance settings are identical. Every value is in [`month2-verify-event-testnet.json`](../contracts/deployments/month2-verify-event-testnet.json).
+- **Rehearsal:** the tests go upgrade, rollback, upgrade from the previous build. Every stored entry and answer stays the same, and older cover still pays.
+- **Not seen live yet:** no farmer has been verified since the upgrade, so the page has not shown a real `farmer_verified` event. The tests cover it.
 
 ## Tests
 
