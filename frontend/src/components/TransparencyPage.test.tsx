@@ -34,4 +34,15 @@ describe('transparency page', () => {
     expect(count(page, 'Month 1')).toBe(3); // two claims and one verification
   });
 
+  it('shortens farmer addresses', () => {
+    const page = html({});
+    expect(page).toContain('GBF7…I7KM');
+    for (const e of events) if (e.data.farmer) expect(page).not.toContain(e.data.farmer);
+  });
+
+  it('has nothing that can sign or send', () => {
+    expect(html({})).not.toMatch(/<form|<input|connect wallet/i);
+    expect(html({})).not.toContain('<button');
+  });
+
 });
