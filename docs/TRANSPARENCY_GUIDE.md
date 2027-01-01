@@ -32,3 +32,15 @@ Words you may see:
 - **Unavailable:** we could not read the information. It does not mean "none".
 
 Times are Philippine time. Stellar Expert shows UTC, which is 8 hours behind.
+
+## 3. Check an entry yourself
+
+Stellar Expert is a public website that TyFi does not run. Each entry has a **View transaction on Stellar Expert** link. On the page that opens, check three things first:
+
+1. **Status** is "Successful".
+2. **Processed** is the same time as on our page, minus 8 hours.
+3. The line with **invoked contract** names our vault, `CARO…CQZR`. Click it to see the full address: `CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`.
+
+The same line shows what was done. Compare it with the examples below. (Ignore endings such as `sym`, `u32` and `i128`; they only name the type of value.)
+
+If anything on the page does not match Stellar Expert, Stellar Expert is right. Please tell us.
