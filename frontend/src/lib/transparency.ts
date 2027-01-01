@@ -78,3 +78,15 @@ export async function fetchBackendEvents(signal?: AbortSignal, fetchFn: typeof f
   }
   return { ...first!, events, truncated: before !== null };
 }
+
+/** The last 7 days, straight from the RPC. */
+export async function fetchRecentEvents(): Promise<RecentEvents> {
+  const call = rpcCaller(RPC_URL, (...a) => fetch(...a));
+  const { oldestLedger } = await call<{ oldestLedger: number }>('getHealth');
+  const fromLedger = oldestLedger + 2;
+  const events: ChainEvent[] = [];
+  await readEventPages(call, VAULT_ID, { startLedger: fromLedger }, (page) => {
+    events.push(...decodeChainEvents(page.events, 'rpc', (id, reason) => console.warn(`Skipped event ${id}: ${reason}`)));
+  });
+  return { events, fromLedger };
+}
