@@ -788,6 +788,7 @@ impl TyphoonVault {
 
         env.storage().persistent().set(&DataKey::Verified(farmer.clone()), &is_verified);
         log!(&env, "Farmer verification status set", farmer, is_verified);
+        env.events().publish((Symbol::new(&env, "farmer_verified"), farmer), is_verified);
         Ok(())
     }
 
