@@ -182,6 +182,42 @@ test('an event that cannot be decoded is logged and does not stop the run', asyn
   assert.equal(log.mock.callCount(), 1);
 });
 
+// ── Saved events ───────────────────────────────────────────────────────────
+
+test('the saved events match the Week 1 and Week 2 evidence files', () => {
+  const step = (file: string) => {
+    const json = JSON.parse(fs.readFileSync(path.join(__dirname, '../../contracts/deployments', file), 'utf8'));
+    const all = new Map<string, any>();
+    const walk = (o: any): void => { if (o && typeof o === 'object') { if (o.txHash) all.set(o.step, o); Object.values(o).forEach(walk); } };
+    walk(json);
+    return (name: string) => all.get(name);
+  };
+  const [w1, w2, w4] = [step('month2-week1-testnet.json'), step('month2-week2-testnet.json'), step('week4-e2e-testnet.json')];
+  const find = (type: string, hash: string) => SEED.events.filter((e) => e.type === type && e.txHash === hash);
+  const one = (type: string, s: any) => { const f = find(type, s.txHash); assert.equal(f.length, 1, `${type} ${s.step}`); return f[0]; };
+
+  const alert = one('storm_alert_set', w1('oracle_set_storm_alert'));
+  assert.deepEqual([alert.region, alert.typhoonId, alert.data.expiresAt], ['Eastern_Visayas', 'SIMULATED', w1('oracle_set_storm_alert').alert.expires_at]);
+  assert.equal(one('storm_alert_cleared', w1('oracle_clear_storm_alert')).region, 'Eastern_Visayas');
+  assert.equal(one('storm_alert_set', w1('guardian_set_storm_alert')).region, 'Bicol_Region');
+  assert.equal(one('storm_alert_cleared', w1('guardian_clear_storm_alert')).region, 'Bicol_Region');
+  for (const n of [1, 2, 3]) assert.equal(one('farmer_verified', w1(`verify_farmer_user_${n}`)).data.farmer, w1(`verify_farmer_user_${n}`).farmer);
+
+  for (const name of ['a_report', 'b_false_report', 'b_clean_report']) {
+    const s = w2(name);
+    assert.equal(one('consensus_reached', s).data.damagePercent, s.damage);
+    assert.deepEqual([one('hold_created', s).ledger, one('hold_created', s).at], [s.ledger, s.closedAt]);
+  }
+  assert.equal(one('hold_cancelled', w2('b_cancel')).at, w2('b_cancel').closedAt);
+  for (const name of ['a_claim', 'b_claim']) assert.equal(one('payout_claimed', w2(name)).data.amountStroops, w2(name).result);
+
+  for (const name of ['passkey_claim_payout', 'passkey_claim_payout_noir']) {
+    const s = w4(name);
+    assert.equal(one('payout_claimed', s).data.amountStroops, String(BigInt(s.balanceAfterStroops) - BigInt(s.balanceBeforeStroops)));
+  }
+  assert.equal(new Set(SEED.events.map((e) => e.id)).size, SEED.events.length);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
