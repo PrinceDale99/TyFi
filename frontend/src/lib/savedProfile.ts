@@ -15,7 +15,7 @@ export type LoadResult =
   | { problem: 'none' | 'cancelled' | 'wrong_wallet' | 'wallet_not_supported' | 'expired' | 'too_many' | 'failed' };
 export type SignMessage = (message: string, address: string, network: Network) => Promise<{ signature: string; signer?: string }>;
 
-/** Passkey wallets (C…) sign in another way, which the backend does not check yet. */
+/** Passkey wallets (C…) cannot sign text. They use passkey/profile.ts. */
 export const canSignMessages = (address: string) => /^G[A-Z2-7]{55}$/.test(address);
 
 async function post(path: string, body: unknown, fetchFn: typeof fetch) {
