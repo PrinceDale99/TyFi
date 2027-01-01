@@ -174,6 +174,14 @@ test('an RPC failure keeps what was stored, and waits longer each time', async (
   assert.deepEqual([0, 1, 2, 10].map(nextDelay), [60_000, 120_000, 240_000, 900_000]);
 });
 
+test('an event that cannot be decoded is logged and does not stop the run', async () => {
+  const store = new MemoryEventStore();
+  const log = mock.fn(quiet);
+  await run(fakeRpc([{ ...rawAt(105), value: 'broken' }, rawAt(106)], { oldest: 50, latest: 110 }).call, store, seedOf(100), log);
+  assert.deepEqual(await ledgers(store), [106]);
+  assert.equal(log.mock.callCount(), 1);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
