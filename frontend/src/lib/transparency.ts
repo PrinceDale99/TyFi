@@ -40,6 +40,13 @@ export const regionsToCheck = (events: ChainEvent[]): string[] => [
 
 /** Storm ids the team used for its own testnet runs. None of them was a real typhoon report. */
 export const isTestStorm = (id: string | null) => id !== null && /^(SIMULATED|GUARDIAN_TEST|W2[AB]_[0-9a-f]{16}|ODETTE_2026|KRISTINE_2026)$/.test(id);
+/** The Week 1 demo farmers, by transaction (month2/week1.md). A hash can never match a real farmer's verification. */
+const TEAM_TEST_VERIFICATIONS = new Set([
+  '0f884de6b37166ef007bbe0324604da9de3b77bb2349bbb8eaa0df87d5c98276',
+  '7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9',
+  'fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e',
+]);
+export const isTeamTest = (e: ChainEvent) => isTestStorm(e.typhoonId) || (e.type === 'farmer_verified' && TEAM_TEST_VERIFICATIONS.has(e.txHash));
 export const isMonth1 = (e: ChainEvent) => e.at < '2026-12-01';
 
 // ── Loading the history ────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import type { ChainEvent } from '../lib/chainEventDecode';
 import { formatCountdown } from '../lib/payoutHold';
 import { formatManila } from '../lib/stormLockout';
 import {
-  FAILED, activeAlerts, fetchBackendEvents, fetchRecentEvents, followTimeline, formatStroops, holdEntries, holdsToRead, isMonth1, isTestStorm,
+  FAILED, activeAlerts, fetchBackendEvents, fetchRecentEvents, followTimeline, formatStroops, holdEntries, holdsToRead, isMonth1, isTeamTest,
   pastAlerts, readAlerts, readDisputeWindow, readHolds, regionName, regionsToCheck, shortAddress, txUrl, vaultUrl, VAULT_ID,
   type AlertReads, type HoldEntry, type HoldReads, type PastAlert, type Read, type Timeline,
 } from '../lib/transparency';
@@ -61,7 +61,7 @@ const Entry: React.FC<{ event: ChainEvent | null; sentence: string; status?: Rea
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
             <time dateTime={event.at}>{manila(event.at)}</time>
             {isMonth1(event) && <Tag>{t('transparency.month1')}</Tag>}
-            {isTestStorm(event.typhoonId) && <Tag>{t('transparency.teamTest')}</Tag>}
+            {isTeamTest(event) && <Tag>{t('transparency.teamTest')}</Tag>}
             {event.source !== 'rpc' && <Tag>{t('transparency.savedRecord')}</Tag>}
           </div>
           <div className="flex flex-wrap gap-x-6">
