@@ -46,6 +46,8 @@ const TEAM_TEST_VERIFICATIONS = new Set([
   '7b1d03d189ae5dc9519fd16b371591b5e005dda9f08b210a97c79c9174d83bb9',
   'fa264619bd583dbdcb609e37eac0cb73da8ef440b71851e2a51b93b14f3b179e',
   '075ed5ada57c02c0ba1ff294288b45a703e71158ab98e6cb8098d5c468f1b97c',
+  'e321ba541523a23390e9331a3baf18d50cd74edc236950890cfbe8de0d4a9174',
+  'ace99d04e8a2018b2cc1d5b7000c5f82392fd125685d4be5785628f8464bf982',
 ]);
 export const isTeamTest = (e: ChainEvent) => isTestStorm(e.typhoonId) || (e.type === 'farmer_verified' && TEAM_TEST_VERIFICATIONS.has(e.txHash));
 export const isMonth1 = (e: ChainEvent) => e.at < '2026-12-01';
