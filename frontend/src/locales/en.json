@@ -93,6 +93,24 @@
     "month1": "Month 1",
     "savedRecord": "Saved record",
     "now": "Now",
-    "earlier": "Earlier"
+    "earlier": "Earlier",
+    "alerts": {
+      "title": "Active storm alerts",
+      "about": "While an alert is active, new cover cannot be bought in that region.",
+      "empty": "No active storm alerts",
+      "checked": "All {{count}} regions were checked.",
+      "someFailed": "Could not check: {{regions}}",
+      "active": "Storm alert for {{region}}, storm {{storm}}. It ends on {{time}} unless it is lifted sooner.",
+      "noTx": "This alert’s transaction is not in our records yet.",
+      "past": "Storm alert for {{region}}, storm {{storm}}.",
+      "status": {
+        "active": "Active",
+        "cleared": "Lifted on {{time}}",
+        "replaced": "Replaced by a newer alert",
+        "expired": "Expired by itself on {{time}}",
+        "ended": "No longer active",
+        "unknown": "Current state unavailable"
+      }
+    }
   }
 }
