@@ -37,3 +37,14 @@ Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json
 | Claim paid, 212.5 XLM | 2026-10-24 16:27:27Z | [`194bb2bd…25053d`](https://stellar.expert/explorer/testnet/tx/194bb2bd96d8facc3605be4fc7675aa717c34936d510adc80f9e5654f525053d) | Stellar Expert | Month 1 | match |
 
 **How older entries were recovered.** RPC keeps about 7 days of events. The Week 2 events come from a snapshot saved in time. The Week 1 alerts and the Month 1 claims come from Stellar Expert's public API. `verify_farmer` emitted no event, so verifications come from the transactions themselves. All 23 were checked against their transactions. Two Month 1 test reports (`eeae878f`, `fe1d7daa`) are in the records but in no evidence file; the page does not list reports on their own, so they are not shown.
+
+## The contract change, not sent
+
+| | Wasm hash |
+|---|---|
+| Live build, and the rollback target | `3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5` |
+| New build (54,161 bytes) | `bd56527371124c12659c9ef05501474cd6516d272c1a8fb4911809341756b580` |
+
+- The unchanged source rebuilds to exactly the live hash, so the added line is the only difference.
+- The local rehearsal starts from the live build and goes upgrade → rollback → upgrade. Every stored entry and answer stayed the same, and older cover still pays.
+- A dry run against testnet (`node scripts/month2/vault_upgrade.mjs verify-event dry-run`) was accepted. Nothing was sent.
