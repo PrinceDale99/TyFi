@@ -63,5 +63,19 @@
     "search": "Bilnga an salapi...",
     "majorCurrencies": "Nag-una nga Salapi",
     "asiaPacific": "Asia-Pasipiko"
+  },
+  "transparency": {
+    "menuLink": "Publiko nga Rekord",
+    "landingLink": "Kitaa an publiko nga rekord",
+    "back": "Balik ha TyFi",
+    "language": "Yinaknan",
+    "title": "Publiko nga rekord han mga bayad ha bagyo",
+    "intro": "An mga narekord nga pahimatngon ha bagyo, ginpugngan nga bayad, pagkansela, beripikasyon han parag-uma ngan nabaydan nga claim ha TyFi vault. An kada rekord may link ha transaksyon hini, basi masusi ini ni bisan hin-o.",
+    "testnet": "Stellar Testnet. Pansari nga pondo la, waray tinuod nga bili.",
+    "testNote": "An mga rekord nga may marka nga “Pagsari han team” mga pagsari han TyFi team, diri tinuod nga bagyo.",
+    "alertSource": "An mga pahimatngon ha bagyo ginbasar ha mga publiko nga bulletin han PAGASA.",
+    "vault": "Kontrata han vault",
+    "lastUpdated": "Kataposan nga na-update: {{time}}",
+    "savedNote": "An mas daan nga mga rekord tikang ha na-save nga mga talaan, kay mga 7 ka adlaw la gintitipigan han publiko nga server han network an mga event."
   }
 }
