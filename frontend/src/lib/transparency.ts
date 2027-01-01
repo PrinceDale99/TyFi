@@ -37,3 +37,7 @@ export const regionName = (symbol: string) => REGION_NAMES.get(symbol) ?? symbol
 export const regionsToCheck = (events: ChainEvent[]): string[] => [
   ...new Set([...REGION_NAMES.keys(), ...events.filter((e) => e.type === 'storm_alert_set').map((e) => e.region!)]),
 ];
+
+/** Storm ids the team used for its own testnet runs. None of them was a real typhoon report. */
+export const isTestStorm = (id: string | null) => id !== null && /^(SIMULATED|GUARDIAN_TEST|W2[AB]_[0-9a-f]{16}|ODETTE_2026|KRISTINE_2026)$/.test(id);
+export const isMonth1 = (e: ChainEvent) => e.at < '2026-12-01';
