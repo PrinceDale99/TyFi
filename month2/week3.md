@@ -42,6 +42,15 @@ Checked in a browser with the real vault (read only) and a local backend: sign-u
 
 The approval was signed offline and sent from the live console with a connected wallet. Afterwards the vault returned `is_farmer_verified: true`, the admin nonce went from 28 to 29, and the live queue showed the farmer as verified. The sprint target is three farmers, so two are left.
 
+## Loading a saved profile again
+
+Closing `user_profiles` to browsers had a side effect: a returning user on a browser with no local copy was shown sign-up again. Their profile was not deleted.
+
+- During sign-up the app now offers **Load my profile**. The wallet signs a short message (SEP-53, not a transaction) and the backend returns only that wallet's profile, and only six listed fields.
+- A message works once, for five minutes, for one wallet and network. `POST /api/profile/challenge` and `POST /api/profile/load` are limited to 20 requests a minute per visitor.
+- Checked in a browser with a local backend, a made-up profile and a simulated Freighter: loading, a refused signature and a signature from another account. **Not checked yet:** a real wallet on the live site.
+- **Limits:** passkey wallets and Albedo cannot use it yet. Profiles made or changed since 2027-01-01 are kept only in that browser, because browser writes are closed too.
+
 ## Entry check against the evidence files
 
 Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json`, `month2-week1-testnet.json` and `month2-week2-testnet.json`: transaction, time, region or farmer, storm, damage and amount. The page shows 14 entries covering these 16 transactions (a lifted alert is shown on the alert it ended). **No mismatches.** Stellar Expert returned all 16 transactions.
@@ -93,8 +102,8 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 141 | 0 |
-| Frontend (`vitest run`) | 206 | 0 |
+| Functions (`npm test`) | 149 | 0 |
+| Frontend (`vitest run`) | 211 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`, `sign_verify_farmer.test.mjs`) | 19 | 0 |
