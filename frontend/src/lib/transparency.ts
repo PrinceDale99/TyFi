@@ -323,3 +323,8 @@ export const holdEntries = (events: ChainEvent[], reads: HoldReads, nowMs: numbe
     return entry(releaseAt * 1000 > nowMs ? 'held' : 'checking');
   }).reverse();
 };
+
+/** Holds whose state only the vault can tell. Finished ones never change again. */
+export const holdsToRead = (events: ChainEvent[], reads: HoldReads, nowMs: number): string[] => [
+  ...new Set(holdEntries(events, reads, nowMs).filter((h) => ['held', 'checking', 'unavailable'].includes(h.status)).map((h) => holdKey(h.event))),
+];
