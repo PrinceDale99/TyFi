@@ -69,4 +69,25 @@ describe('transparency page', () => {
     expect(page).not.toContain('No active storm alerts');
   });
 
+  it('explains a slow or stopped backend, saved records and gaps', () => {
+    expect(html({ backend: 'slow', stored: false })).toContain('Older entries are still loading');
+    expect(html({ backend: 'down', stored: false })).toContain('Only events from the last 7 days are shown');
+    expect(html({ backend: 'down' })).toContain('may be out of date');
+    expect(html({ savedRecordsOnly: true })).toContain('Showing saved records');
+    expect(html({ gaps: [{ fromLedger: 5, toLedger: 9 }] })).toContain('Events in ledgers 5 to 9 were not recorded');
+  });
+
+  it('shows a countdown and an active alert in words', () => {
+    const at = '2027-01-01T04:55:00.000Z';
+    const created: ChainEvent = { ...events.find((e) => e.type === 'hold_created')!, id: '0099999999999999999-0000000000', at, typhoonId: 'PAENG', data: { releaseAt: NOW / 1000 + 125 } };
+    const page = html({ events: [created] }, {
+      alerts: { Bicol_Region: { typhoonId: 'PAENG', setAt: NOW / 1000 - 60, expiresAt: NOW / 1000 + 3600, setBy: 'G' } },
+      holds: { [holdKey(created)]: { hold: { createdAt: Date.parse(at) / 1000, releaseAt: NOW / 1000 + 125, cancelled: false }, claimable: false } },
+    });
+    expect(page).toContain('Time left: 2m 05s');
+    expect(page).toContain(' On hold<');
+    expect(page).toContain('Storm alert for Bicol Region, storm PAENG.');
+    expect(page).toContain('transaction is not in our records yet');
+  });
+
 });
