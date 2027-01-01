@@ -275,3 +275,51 @@ export const pastAlerts = (events: ChainEvent[], reads: AlertReads, nowMs: numbe
     return [{ event, outcome: read === undefined || read === FAILED ? 'unknown' : 'ended', endedBy: null }];
   }).reverse();
 };
+
+export interface HoldEntry {
+  event: ChainEvent;
+  releaseAt: number;
+  /** From the report in the same transaction. */
+  damagePercent: number | null;
+  /**
+   * open: the window ended and nobody announced it. released: someone called
+   * finalize_hold. checking: waiting for the vault's answer. unavailable: it
+   * could not be read.
+   */
+  status: 'held' | 'open' | 'released' | 'cancelled' | 'replaced' | 'checking' | 'unavailable';
+  /** The transaction that cancelled or released it. */
+  endedBy: ChainEvent | null;
+}
+
+/**
+ * One entry per hold, newest first. The same storm and region can be held again
+ * after a cancel, and the vault only remembers the latest, so each hold is
+ * matched to the vault's answer by the time it was created.
+ */
+export const holdEntries = (events: ChainEvent[], reads: HoldReads, nowMs: number): HoldEntry[] => {
+  const ordered = oldestFirst(events);
+  return ordered.flatMap((event, i): HoldEntry[] => {
+    if (event.type !== 'hold_created') return [];
+    const releaseAt = event.data.releaseAt!;
+    const damagePercent = ordered.find((e) => e.type === 'consensus_reached' && e.txHash === event.txHash)?.data.damagePercent ?? null;
+    const entry = (status: HoldEntry['status'], endedBy: ChainEvent | null = null): HoldEntry[] => [{ event, releaseAt, damagePercent, status, endedBy }];
+
+    const later = ordered.slice(i + 1).filter((e) => holdKey(e) === holdKey(event));
+    const next = later.findIndex((e) => e.type === 'hold_created');
+    const own = next < 0 ? later : later.slice(0, next);
+    const cancel = own.find((e) => e.type === 'hold_cancelled');
+    if (cancel) return entry('cancelled', cancel);
+    const release = own.find((e) => e.type === 'hold_released');
+    if (release) return entry('released', release);
+    if (next >= 0) return entry('replaced');
+
+    const read = reads[holdKey(event)];
+    if (read === undefined) return entry('checking');
+    if (read === FAILED || !read.hold) return entry('unavailable');
+    if (read.hold.createdAt !== seconds(event.at)) return entry(read.hold.createdAt > seconds(event.at) ? 'replaced' : 'unavailable');
+    if (read.hold.cancelled) return entry('cancelled');
+    if (read.claimable) return entry('open');
+    // The countdown is over but the vault has not said so yet: ask again first.
+    return entry(releaseAt * 1000 > nowMs ? 'held' : 'checking');
+  }).reverse();
+};
