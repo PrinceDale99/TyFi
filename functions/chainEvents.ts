@@ -55,3 +55,28 @@ export const VAULT_ID = NETWORK_CONFIGS.testnet.vaultContractId;
 
 /** Saved events belong to one vault. A different CONTRACT_ID_TESTNET must not show them. */
 export const seedFor = (contractId: string): TransparencySeed | null => (SEED.contractId === contractId ? SEED : null);
+
+/** Used without a database, in tests, and to serve the saved events when the database is down. */
+export class MemoryEventStore implements EventStore {
+  private events = new Map<string, ChainEvent>();
+  private state: IndexerState | null = null;
+
+  constructor(initial: ChainEvent[] = []) {
+    for (const e of initial) this.events.set(e.id, e);
+  }
+  async add(events: ChainEvent[]) {
+    for (const e of events) if (!this.events.has(e.id)) this.events.set(e.id, e);
+  }
+  async page({ types, limit, before }: EventQuery) {
+    return [...this.events.values()]
+      .filter((e) => (!types || types.includes(e.type)) && (!before || e.id < before))
+      .sort((a, b) => (a.id < b.id ? 1 : -1))
+      .slice(0, limit);
+  }
+  async getState() {
+    return this.state;
+  }
+  async saveState(state: IndexerState) {
+    this.state = state;
+  }
+}
