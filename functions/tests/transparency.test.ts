@@ -66,6 +66,11 @@ test('malformed events are skipped and reported; other vault events are ignored'
   assert.equal(decodeChainEvent({ ...REAL.hold_created, inSuccessfulContractCall: false }, 'rpc'), null);
 });
 
+test('the browser uses the same decoder', () => {
+  const read = (p: string) => fs.readFileSync(path.join(__dirname, p), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(read('../../frontend/src/lib/chainEventDecode.ts'), read('../chainEventDecode.ts'));
+});
+
 // ── Indexer ────────────────────────────────────────────────────────────────
 
 const cursorAt = (ledger: number) => `${String((BigInt(ledger + 1) << 32n) - 1n).padStart(19, '0')}-4294967295`;
