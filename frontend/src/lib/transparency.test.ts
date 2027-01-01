@@ -118,6 +118,20 @@ it('uses the vault in current.json', () => {
   expect(VAULT_ID).toBe(current.contracts.typhoon_resilience_vault.address);
 });
 
+it('every language has the same texts and placeholders', () => {
+  const flat = (o: object, p = ''): [string, string][] => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, `${p}${k}.`) : [[p + k, v] as [string, string]]));
+  const marks = (s: string) => (s.match(/{{\w+}}/g) ?? []).sort().join();
+  const english = flat(en);
+  for (const other of [tl, ceb, war]) {
+    const map = new Map(flat(other));
+    expect([...map.keys()]).toEqual(english.map(([k]) => k));
+    for (const [k, v] of english) {
+      expect(map.get(k)).toBeTruthy();
+      expect(marks(map.get(k)!), k).toBe(marks(v));
+    }
+  }
+});
+
 describe('loading', () => {
   const stored = (over: Partial<BackendEvents> = {}): BackendEvents => ({ events: [ev('hold_created', 100)], savedRecordsOnly: false, lastLedger: 100, lastUpdatedAt: '2027-01-01T00:00:00.000Z', gaps: [], truncated: false, ...over });
   const recentEvents: RecentEvents = { events: [ev('hold_created', 900)], fromLedger: 500 };
