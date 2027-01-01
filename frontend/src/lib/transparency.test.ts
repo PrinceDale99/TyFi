@@ -168,4 +168,19 @@ describe('loading', () => {
     expect((await follow(no, recent as never, 16_000)).at(-1)).toMatchObject({ failed: false, events: recentEvents.events });
   });
 
+  it('saved records are joined with recent events, and ledgers between them are a gap', async () => {
+    const seen = await follow(async () => stored({ savedRecordsOnly: true }), async () => recentEvents, 1_000);
+    expect(seen.at(-1)!.events).toHaveLength(2);
+    expect(seen.at(-1)!.gaps).toEqual([{ fromLedger: 101, toLedger: 499 }]);
+  });
+
+  it('follows the backend’s pages and refuses an unexpected answer', async () => {
+    const page = (events: ChainEvent[], nextBefore: string | null) => Response.json({ contractId: VAULT_ID, events, nextBefore, gaps: [], lastLedger: 9, savedRecordsOnly: false });
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(page([SEED[1]], SEED[1].id)).mockResolvedValueOnce(page([SEED[0]], null));
+    expect(await fetchBackendEvents(undefined, fetchFn)).toMatchObject({ events: [SEED[1], SEED[0]], truncated: false, lastLedger: 9 });
+    expect(String(fetchFn.mock.calls[1][0])).toContain(`before=${SEED[1].id}`);
+    await expect(fetchBackendEvents(undefined, async () => new Response('<html>', { status: 200 }))).rejects.toThrow();
+    await expect(fetchBackendEvents(undefined, async () => Response.json({ contractId: 'other', events: [] }))).rejects.toThrow('unexpected answer');
+    await expect(fetchBackendEvents(undefined, async () => new Response('', { status: 503 }))).rejects.toThrow('503');
+  });
 });
