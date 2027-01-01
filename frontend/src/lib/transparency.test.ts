@@ -153,4 +153,19 @@ describe('loading', () => {
     expect(done.at(-1)!.events).toHaveLength(2);
   });
 
+  it('falls back to the RPC when the backend is down, and recovers', async () => {
+    const backend = vi.fn<() => Promise<BackendEvents>>().mockRejectedValueOnce(new Error('502')).mockResolvedValue(stored());
+    const seen = await follow(backend, async () => recentEvents, 16_000);
+    expect(seen.find((x) => x.backend === 'down' && x.events)).toMatchObject({ failed: false });
+    expect(seen.at(-1)).toMatchObject({ backend: 'ok' });
+  });
+
+  it('fails only when both are down, and keeps trying', async () => {
+    const no = async () => { throw new Error('down'); };
+    const seen = await follow(no, no, 1_000);
+    expect(seen.at(-1)).toMatchObject({ failed: true, events: null, lastUpdatedAt: null });
+    const recent = vi.fn(no).mockRejectedValueOnce(new Error('down')).mockResolvedValue(recentEvents as never);
+    expect((await follow(no, recent as never, 16_000)).at(-1)).toMatchObject({ failed: false, events: recentEvents.events });
+  });
+
 });
