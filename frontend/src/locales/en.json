@@ -76,6 +76,23 @@
     "alertSource": "Storm alerts are based on PAGASA’s public bulletins.",
     "vault": "Vault contract",
     "lastUpdated": "Last updated: {{time}}",
-    "savedNote": "Older entries come from saved records, because the network’s public server keeps events for only about 7 days."
+    "savedNote": "Older entries come from saved records, because the network’s public server keeps events for only about 7 days.",
+    "loading": "Loading…",
+    "slow": "Showing recent events, straight from the network. Older entries are still loading.",
+    "down": "Our server cannot be reached. Only events from the last 7 days are shown. Trying again.",
+    "stale": "Our server stopped answering. These entries may be out of date. Trying again.",
+    "savedOnly": "Our database cannot be read right now. Showing saved records and the last 7 days.",
+    "gap": "Events in ledgers {{from}} to {{to}} were not recorded and may be missing here.",
+    "truncated": "Only the latest {{count}} entries are shown.",
+    "unavailable": "Unavailable",
+    "retry": "Try again",
+    "txLink": "View transaction on Stellar Expert",
+    "endTxLink": "View the transaction that ended it",
+    "newTab": "opens in a new tab",
+    "teamTest": "Team test",
+    "month1": "Month 1",
+    "savedRecord": "Saved record",
+    "now": "Now",
+    "earlier": "Earlier"
   }
 }
