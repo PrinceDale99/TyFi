@@ -104,3 +104,7 @@ describe('alerts', () => {
     expect(await readEach(['a', 'b', 'c'], async (k) => { if (k === 'b') throw new Error('rpc'); return null; })).toEqual({ a: null, b: FAILED, c: null });
   });
 });
+
+it('amounts stay exact', () => {
+  expect(['2125000000', '1', '10000000', '0', '90071992547409931', '12345670000000'].map(formatStroops)).toEqual(['212.5', '0.0000001', '1', '0', '9,007,199,254.7409931', '1,234,567']);
+});
