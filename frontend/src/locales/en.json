@@ -63,5 +63,19 @@
     "search": "Search currency...",
     "majorCurrencies": "Major Currencies",
     "asiaPacific": "Asia-Pacific"
+  },
+  "transparency": {
+    "menuLink": "Public Records",
+    "landingLink": "See the public record",
+    "back": "Back to TyFi",
+    "language": "Language",
+    "title": "Public record of storm payouts",
+    "intro": "Storm alerts, held payouts, cancellations, farmer verifications and paid claims recorded from the TyFi vault. Each entry links to its transaction, so anyone can check it.",
+    "testnet": "Stellar Testnet. Test funds only, no real value.",
+    "testNote": "Entries marked “Team test” are test runs by the TyFi team, not real typhoons.",
+    "alertSource": "Storm alerts are based on PAGASA’s public bulletins.",
+    "vault": "Vault contract",
+    "lastUpdated": "Last updated: {{time}}",
+    "savedNote": "Older entries come from saved records, because the network’s public server keeps events for only about 7 days."
   }
 }
