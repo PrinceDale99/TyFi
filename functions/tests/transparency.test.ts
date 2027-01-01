@@ -1,0 +1,44 @@
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import { createClient } from '@supabase/supabase-js';
+import { Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { CHAIN_EVENT_TYPES, ChainEvent, RawChainEvent, RpcCall, decodeChainEvent, decodeChainEvents } from '../chainEventDecode';
+import { IndexerState, MemoryEventStore, SEED, SupabaseEventStore, TransparencySeed, VAULT_ID, indexOnce, nextDelay } from '../chainEvents';
+import { createTransparencyRouter, parseQuery } from '../transparencyRouter';
+
+// ── Real events, as the RPC or Stellar Expert sent them ────────────────────
+// fixtures/vaultEvents.json: real base64 topics and values. hold_released and
+// farmer_verified have never been emitted on testnet, so those two are built here.
+const REAL = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/vaultEvents.json'), 'utf8')) as Record<string, RawChainEvent>;
+const sym = (s: string) => xdr.ScVal.scvSymbol(s);
+const b64 = (v: xdr.ScVal) => v.toXDR('base64');
+const FARMER = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9)).publicKey();
+const built = (topic: xdr.ScVal[], value: xdr.ScVal, over: Partial<RawChainEvent> = {}): RawChainEvent => ({
+  id: '0027700000000000000-0000000000', ledger: 6449400, ledgerClosedAt: '2026-12-26T00:00:00Z', txHash: 'ab'.repeat(32), topic: topic.map(b64), value: b64(value), ...over,
+});
+const verified = (value: xdr.ScVal = xdr.ScVal.scvBool(true)) => built([sym('farmer_verified'), nativeToScVal(FARMER, { type: 'address' })], value);
+
+test('every event type is decoded', () => {
+  const d = (raw: RawChainEvent) => decodeChainEvent(raw, 'rpc')!;
+  const shape = (raw: RawChainEvent) => { const { type, region, typhoonId, data } = d(raw); return { type, region, typhoonId, data }; };
+
+  assert.deepEqual(shape(REAL.storm_alert_set), { type: 'storm_alert_set', region: 'Eastern_Visayas', typhoonId: 'SIMULATED', data: { expiresAt: 1797891635 } });
+  assert.deepEqual(shape(REAL.storm_alert_cleared), { type: 'storm_alert_cleared', region: 'Eastern_Visayas', typhoonId: null, data: {} });
+  assert.deepEqual(shape(REAL.hold_created), { type: 'hold_created', region: 'Eastern_Visayas', typhoonId: 'W2A_669705be11e59713', data: { releaseAt: 1798192389 } });
+  assert.deepEqual(shape(REAL.consensus_reached), { type: 'consensus_reached', region: 'Eastern_Visayas', typhoonId: 'W2A_669705be11e59713', data: { damagePercent: 80 } });
+  assert.deepEqual(shape(REAL.hold_cancelled), { type: 'hold_cancelled', region: 'Eastern_Visayas', typhoonId: 'W2B_45405a0fb535217b', data: { cancelledAt: 1798209094 } });
+  assert.deepEqual(shape(REAL.payout_claimed), {
+    type: 'payout_claimed', region: null, typhoonId: 'W2A_669705be11e59713',
+    data: { farmer: 'GBF7B4NU2S7HXVB6ODWWR5VGGGPQGYSV5CNPGXK3JJVFJSV3TMVXI7KM', farmId: 'W1_FARM_1', damagePercent: 80, amountStroops: '2000000000' },
+  });
+  assert.deepEqual(shape(built([sym('hold_released'), sym('YOLANDA'), sym('Luzon')], nativeToScVal(1798192389n, { type: 'u64' }))), { type: 'hold_released', region: 'Luzon', typhoonId: 'YOLANDA', data: { releaseAt: 1798192389 } });
+  assert.deepEqual(shape(verified()), { type: 'farmer_verified', region: null, typhoonId: null, data: { farmer: FARMER, isVerified: true } });
+
+  const e = d(REAL.hold_created);
+  assert.deepEqual([e.id, e.ledger, e.at, e.source], ['0027632213264793600-0000000000', 6433626, '2026-12-25T09:43:09.000Z', 'rpc']);
+  assert.match(e.txHash, /^c8d6142d/);
+});
