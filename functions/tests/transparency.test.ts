@@ -101,6 +101,16 @@ test('empty pages in the middle do not stop the indexer', async () => {
   assert.deepEqual((await store.getState())!.gaps, []);
 });
 
+test('running twice, or reading a page again, stores nothing twice', async () => {
+  const store = new MemoryEventStore();
+  const rpc = fakeRpc([rawAt(105), rawAt(105, 1)], { oldest: 50, latest: 150 });
+  await run(rpc.call, store);
+  await store.saveState({ ...(await store.getState())!, cursor: cursorAt(101), lastLedger: 101 });
+  await run(rpc.call, store);
+  await run(rpc.call, store);
+  assert.deepEqual(await ledgers(store), [105, 105]);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
