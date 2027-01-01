@@ -2096,6 +2096,11 @@ function App() {
               {TAB_META[tab].label}
             </button>
           ))}
+          {isTestnet && (
+            <a href="/transparency" className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent">
+              {t('transparency.menuLink')}
+            </a>
+          )}
         </div>
 
         <div className="p-4 border-t border-white/5 space-y-3 relative">
