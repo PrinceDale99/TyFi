@@ -130,6 +130,25 @@
         "unavailable": "Dili makuha ang kasamtangang kahimtang"
       }
     },
+    "damage": "Gireport nga kadaot: {{percent}}%",
+    "cancels": {
+      "title": "Mga pagkansela sa guardian",
+      "empty": "Walay pagkansela",
+      "entry": "Gikanselar sa mga guardian sa kooperatiba ang report alang sa bagyo {{storm}} sa {{region}}. Walay gibayad base niana nga report."
+    },
+    "verifications": {
+      "title": "Mga beripikasyon sa mag-uuma",
+      "empty": "Walay beripikasyon",
+      "entry": "Gi-verify sa kooperatiba ang mag-uuma {{farmer}}.",
+      "removed": "Gitangtang sa kooperatiba ang beripikasyon sa mag-uuma {{farmer}}.",
+      "about": "Ang mga beripikasyon sa wala pa ang Enero 2027 gikan sa mga transaksyon nga nalista sa among mga rekord sa pagsulay, busa basin dili kompleto ang mga nauna."
+    },
+    "claims": {
+      "title": "Nabayran nga mga claim",
+      "empty": "Walay nabayran nga claim",
+      "entry": "Gibayran ang mag-uuma {{farmer}} alang sa bagyo {{storm}} sa umahan nga {{farm}}.",
+      "amount": "Kantidad nga gibayad: {{amount}} XLM"
+    },
     "duration": {
       "seconds": "{{n}} ka segundo",
       "minutes": "{{n}} ka minuto",
