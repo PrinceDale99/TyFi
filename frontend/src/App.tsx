@@ -79,7 +79,7 @@ import { formatXlm, type VaultPayout } from './lib/claimAmount';
 import { getClaimedPayoutStroops } from './lib/zkOracle';
 import { useStormAlert } from './hooks/useStormAlert';
 import { xlmToStroops } from './lib/stroops';
-import { connectWallet, connectWithKitModal, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, getContractCoverage, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpPosition, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
+import { connectWallet, connectWithKitModal, signTextMessage, registerPolicyOnChain, claimPayoutOnChain, getContractTvl, getContractSubsidy, getContractCoverage, contributeLiquidityOnChain, submitWeatherReportOnChain, getUserLpPosition, NETWORK_CONFIGS, initKit, StellarWalletsKit, signTx } from './lib/stellar';
 import { calculateCombinedDamage } from './utils/DamageCalculator';
 import { useXlmToPhp } from './hooks/useXlmToPhp';
 import { useXlmRates } from './hooks/useXlmRates';
@@ -110,6 +110,7 @@ import ParticleBurst from './components/ParticleBurst';
 import MagneticButton from './components/MagneticButton';
 import { capturePostHogEvent, isPostHogEnabled, posthog } from './lib/posthog';
 import { analytics, isInAppWalletId, walletTypeFromId } from './lib/analytics';
+import { LoadSavedProfile } from './components/LoadSavedProfile';
 import { clearDemoWallet, getDemoMode, markDemoWallet, newSandboxWalletId } from './lib/demoMode';
 import {
   clearPasskeySession,
@@ -1595,6 +1596,11 @@ function App() {
 
   // Both demo versions skip Didit; null on mainnet or for a regular connection.
   const demoMode = isWalletConnected ? getDemoMode(walletAddress, network) : null;
+  // A simulated account has no wallet to sign with, and never had a saved profile.
+  const savedProfileBox = profileUnreadable && walletAddress && demoMode !== 'sandbox' && (
+    <LoadSavedProfile key={`${network}_${walletAddress}`} address={walletAddress} network={network} sign={signTextMessage}
+      onLoaded={() => loadProfile(walletAddress, network)} />
+  );
 
   if (!isWalletConnected) {
     return (
@@ -1681,7 +1687,7 @@ function App() {
               <h2 className="text-2xl font-black text-white uppercase tracking-tight italic">Protocol Onboarding</h2>
             </div>
             <p className="text-slate-400 text-sm font-medium">Please review and accept our legal policies to proceed with TyFi.</p>
-            {profileUnreadable && <p role="status" className="mt-3 text-sm text-amber-200">If you saved a profile before, it cannot be loaded on this device right now. It has not been deleted.</p>}
+            {savedProfileBox && <div className="mt-4">{savedProfileBox}</div>}
           </div>
 
           <div className="p-8 overflow-y-auto space-y-10 text-[13px] text-slate-300 leading-relaxed custom-scrollbar">
@@ -1853,7 +1859,7 @@ function App() {
           </button>
           
           <div className="text-center mb-16 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {profileUnreadable && <p role="status" className="mb-6 text-sm text-amber-200">If you saved a profile before, it cannot be loaded on this device right now. It has not been deleted.</p>}
+            {savedProfileBox && <div className="mx-auto mb-8 max-w-xl">{savedProfileBox}</div>}
             <div className={`text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full border inline-block mb-6 shadow-2xl ${
                   isMainnet 
                     ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' 
@@ -1937,6 +1943,8 @@ function App() {
 
   if (hasAgreedToLegal && userRole === 'farmer' && !isVerified && farms.length === 0) {
     return (
+      <>
+      {savedProfileBox && <div className="mx-auto max-w-4xl px-4 pt-8">{savedProfileBox}</div>}
       <Suspense fallback={<SectionLoader tall />}><FarmerVerification 
         onVerificationComplete={handleVerificationComplete} 
         walletAddress={walletAddress} 
@@ -1948,11 +1956,14 @@ function App() {
           setUserRole(null);
         }}
       /></Suspense>
+      </>
     );
   }
 
   if (hasAgreedToLegal && userRole === 'sponsor' && !isVerified) {
     return (
+      <>
+      {savedProfileBox && <div className="mx-auto max-w-4xl px-4 pt-8">{savedProfileBox}</div>}
       <Suspense fallback={<SectionLoader tall />}><SponsorVerification
         walletAddress={walletAddress}
         network={network}
@@ -1972,6 +1983,7 @@ function App() {
           setUserRole(null);
         }}
       /></Suspense>
+      </>
     );
   }
 
