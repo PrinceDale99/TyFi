@@ -343,177 +343,170 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 ===== cd functions && npm test =====
-
 > backend@1.0.0 test
 > node -r ts-node/register/transpile-only --test --test-concurrency=1 "passkey/**/*.test.ts" "zk/**/*.test.ts" "oracles/**/*.test.ts" "tests/**/*.test.ts"
 
-✔ page: the live "No Active Tropical Cyclone" page means none (48.9817ms)
-✔ page: an active page yields one cyclone with its bulletin PDF (17.8764ms)
-✔ page: unreadable HTML is unreadable, never "none" (1.5421ms)
-✔ page: a PDF link to a non-PAGASA host is ignored (59.9065ms)
+✔ page: the live "No Active Tropical Cyclone" page means none (51.6662ms)
+✔ page: an active page yields one cyclone with its bulletin PDF (15.7625ms)
+✔ page: unreadable HTML is unreadable, never "none" (1.1931ms)
+✔ page: a PDF link to a non-PAGASA host is ignored (57.2943ms)
 Warning: TT: undefined function: 32
 Warning: TT: undefined function: 32
 Warning: TT: undefined function: 32
 Warning: TT: undefined function: 32
-✔ bulletin 2 (TCWS #1): Visayas, Caraga and Northern Mindanao regions (246.918ms)
-✔ bulletin 24 (Palawan only): MIMAROPA, and not the towns Quezon / Rizal / Roxas (104.4057ms)
-✔ bulletin 29F (final): all signals lifted, and rainfall provinces are not read (58.4083ms)
-✔ a bulletin without a TCWS section is indeterminate (0.2439ms)
-✔ a TCWS section that names nothing and does not say lifted is indeterminate (0.9712ms)
-✔ a TCWS section without an end marker is indeterminate (could be truncated) (0.2192ms)
-✔ "No Tropical Cyclone Wind Signal" counts as lifted (0.1667ms)
-✔ matchRegions: longest name wins and neighbours do not leak (0.2942ms)
-✔ matchRegions: whole words only, case-insensitive, bodies of water ignored (0.2067ms)
-✔ matchRegions: parenthesised municipalities are ignored, including nested (0.1076ms)
-✔ matchRegions: macro areas in the table header match nothing (0.0989ms)
-✔ fetch: no active cyclone (11.9405ms)
-✔ fetch: active cyclone with signals (90.3736ms)
-✔ fetch: page request failure is unreadable, not "none" (0.3283ms)
-✔ fetch: PDF failure leaves that cyclone indeterminate (11.3988ms)
-✔ crop prices are read from the price table (5.6824ms)
-✔ crop prices are null when the source fails (0.146ms)
-✔ only the crop that is missing from the page is null (0.89ms)
-✔ PAGASA failing is reported as unknown, never as no storm (0.6079ms)
-✔ an empty NASA list does not hide that PAGASA failed (0.1485ms)
-✔ every source failing is still unknown (0.1223ms)
-✔ PAGASA decides the status when it can be read (0.217ms)
-✔ a text-message claim goes on only when both sources see a storm (0.1342ms)
-✔ the claim message does not say there is no storm when the source failed (0.1694ms)
-✔ no active cyclone is authoritative with nothing to set (60.0333ms)
+✔ bulletin 2 (TCWS #1): Visayas, Caraga and Northern Mindanao regions (367.4064ms)
+✔ bulletin 24 (Palawan only): MIMAROPA, and not the towns Quezon / Rizal / Roxas (170.2914ms)
+✔ bulletin 29F (final): all signals lifted, and rainfall provinces are not read (89.1018ms)
+✔ a bulletin without a TCWS section is indeterminate (0.4676ms)
+✔ a TCWS section that names nothing and does not say lifted is indeterminate (1.0136ms)
+✔ a TCWS section without an end marker is indeterminate (could be truncated) (0.7583ms)
+✔ "No Tropical Cyclone Wind Signal" counts as lifted (0.3287ms)
+✔ matchRegions: longest name wins and neighbours do not leak (0.5761ms)
+✔ matchRegions: whole words only, case-insensitive, bodies of water ignored (0.3437ms)
+✔ matchRegions: parenthesised municipalities are ignored, including nested (0.1761ms)
+✔ matchRegions: macro areas in the table header match nothing (0.1416ms)
+✔ fetch: no active cyclone (25.3935ms)
+✔ fetch: active cyclone with signals (167.7434ms)
+✔ fetch: page request failure is unreadable, not "none" (0.5002ms)
+✔ fetch: PDF failure leaves that cyclone indeterminate (51.0388ms)
+✔ crop prices are read from the price table (15.9581ms)
+✔ crop prices are null when the source fails (0.4401ms)
+✔ only the crop that is missing from the page is null (1.6204ms)
+✔ PAGASA failing is reported as unknown, never as no storm (1.4709ms)
+✔ an empty NASA list does not hide that PAGASA failed (0.4363ms)
+✔ every source failing is still unknown (0.3912ms)
+✔ PAGASA decides the status when it can be read (0.6867ms)
+✔ a text-message claim goes on only when both sources see a storm (0.4176ms)
+✔ the claim message does not say there is no storm when the source failed (0.4248ms)
+✔ no active cyclone is authoritative with nothing to set (59.4904ms)
 Warning: TT: undefined function: 32
 Warning: TT: undefined function: 32
-✔ Odette bulletin 2 sets four regions under ODETTE (279.0818ms)
-✔ Odette final bulletin lifts everything and is authoritative (86.0656ms)
-✔ an unreadable page or an indeterminate bulletin is not authoritative (0.2008ms)
-✔ one indeterminate cyclone makes the whole run non-authoritative but still sets the readable one (0.2103ms)
-✔ plan: sets an alert for a signalled region with the standard TTL (0.7376ms)
-✔ plan: skips when an equal or later alert exists (0.2461ms)
-✔ plan: refreshes an alert that is about to run out (0.3246ms)
-✔ plan: clears our own alert for a region PAGASA no longer lists (authoritative) (0.6748ms)
-✔ plan: never clears when the status is not authoritative (0.4866ms)
-✔ plan: never clears an alert someone else set (guardian, other oracle) (0.2618ms)
-✔ plan: a still-listed region is not cleared while others are (0.158ms)
-✔ plan is idempotent: replanning after applying the actions does nothing (0.3277ms)
-✔ simulate: region names are normalised to vault symbols, others untouched (0.2231ms)
-✔ simulate: "none" is an authoritative no-cyclone status (0.0826ms)
-✔ run: DRY_RUN logs the intended calls and sends nothing (0.687ms)
-✔ run: SIMULATE_ALERT sets the region without reading PAGASA (0.2681ms)
-✔ run: SIMULATE_ALERT=none clears alerts this oracle set (0.3201ms)
-✔ run: a failed fetch NEVER clears an existing alert (0.2638ms)
-✔ run: an explicit no-active-cyclone page clears our alert (0.2271ms)
-✔ run: running twice sends transactions only the first time (0.2871ms)
-✔ run: one failing transaction does not stop the others and is reported (0.2882ms)
-✔ run: Open-Meteo is only a log line and a failure does not block the alert (0.6135ms)
-✔ parseKeyId accepts base64url credential ids (1.8504ms)
-✔ parseKeyId rejects empty, oversized and non-base64url values (0.8675ms)
-✔ parsePublicKey accepts real P-256 keys as base64url and hex (1.8071ms)
-✔ parsePublicKey rejects compressed points and points off the curve (0.544ms)
-✔ codes are long, prefixed and unguessable (3.3527ms)
-✔ full pairing flow: claim once, approve, new device learns the wallet (1.61ms)
-✔ status needs the private claim token; other wallets cannot resolve (0.4313ms)
-✔ codes expire, and a new code cancels the old one (0.4565ms)
-✔ accepts an allowlisted invocation authorized by a smart wallet (5.4428ms)
-✔ accepts a DAO vote that locks LP shares, and taking them back, with one wallet approval each (2.6143ms)
-✔ rejects contracts that are not allowlisted (0.4459ms)
-✔ rejects the factory on the generic endpoint (deployments use /deploy) (0.5433ms)
-✔ rejects source-account credentials that the sponsor signature would satisfy (0.4831ms)
-✔ rejects the sponsor as an explicit authorizer (0.7069ms)
-✔ rejects classic G-account authorizers (1.5368ms)
-✔ requires at least one authorization entry (0.6104ms)
-✔ rejects non-invoke host functions such as contract uploads (0.8888ms)
-✔ decodeInvocation rejects malformed payloads and too many entries (2.3828ms)
-✔ decodeInvocation round-trips valid XDR (1.5033ms)
-✔ allows a wallet to manage its own passkeys when it is the only authorizer (1.9778ms)
-✔ rejects self-admin calls authorized by another wallet, and other self-calls (0.7005ms)
-✔ challenges are single-use, wallet-bound and expire (1.5447ms)
-✔ session tokens verify, expire and resist tampering (1.6644ms)
-✔ describes common devices (1.4362ms)
-✔ handles missing or hostile user agents (0.33ms)
-✔ accepts a genuine biometric assertion (4.6238ms)
-✔ rejects a signature from a different passkey (1.5396ms)
-✔ rejects a replayed assertion for another challenge (0.7004ms)
-✔ rejects assertions without user verification, wrong site, wrong origin or wrong type (1.3173ms)
-✔ rejects tampered authenticator data (1.2363ms)
+✔ Odette bulletin 2 sets four regions under ODETTE (327.3325ms)
+✔ Odette final bulletin lifts everything and is authoritative (109.5664ms)
+✔ an unreadable page or an indeterminate bulletin is not authoritative (0.4189ms)
+✔ one indeterminate cyclone makes the whole run non-authoritative but still sets the readable one (0.3738ms)
+✔ plan: sets an alert for a signalled region with the standard TTL (0.7648ms)
+✔ plan: skips when an equal or later alert exists (0.7414ms)
+✔ plan: refreshes an alert that is about to run out (0.4594ms)
+✔ plan: clears our own alert for a region PAGASA no longer lists (authoritative) (0.391ms)
+✔ plan: never clears when the status is not authoritative (0.4999ms)
+✔ plan: never clears an alert someone else set (guardian, other oracle) (0.3415ms)
+✔ plan: a still-listed region is not cleared while others are (0.4441ms)
+✔ plan is idempotent: replanning after applying the actions does nothing (0.5251ms)
+✔ simulate: region names are normalised to vault symbols, others untouched (0.4686ms)
+✔ simulate: "none" is an authoritative no-cyclone status (0.1229ms)
+✔ run: DRY_RUN logs the intended calls and sends nothing (0.9627ms)
+✔ run: SIMULATE_ALERT sets the region without reading PAGASA (0.542ms)
+✔ run: SIMULATE_ALERT=none clears alerts this oracle set (0.5099ms)
+✔ run: a failed fetch NEVER clears an existing alert (0.9512ms)
+✔ run: an explicit no-active-cyclone page clears our alert (0.4158ms)
+✔ run: running twice sends transactions only the first time (0.8244ms)
+✔ run: one failing transaction does not stop the others and is reported (0.5944ms)
+✔ run: Open-Meteo is only a log line and a failure does not block the alert (0.4237ms)
+✔ parseKeyId accepts base64url credential ids (1.5806ms)
+✔ parseKeyId rejects empty, oversized and non-base64url values (0.7759ms)
+✔ parsePublicKey accepts real P-256 keys as base64url and hex (1.8751ms)
+✔ parsePublicKey rejects compressed points and points off the curve (1.1964ms)
+✔ codes are long, prefixed and unguessable (1.468ms)
+✔ full pairing flow: claim once, approve, new device learns the wallet (3.2495ms)
+✔ status needs the private claim token; other wallets cannot resolve (0.6595ms)
+✔ codes expire, and a new code cancels the old one (0.3487ms)
+✔ accepts an allowlisted invocation authorized by a smart wallet (5.9464ms)
+✔ accepts a DAO vote that locks LP shares, and taking them back, with one wallet approval each (3.3375ms)
+✔ rejects contracts that are not allowlisted (0.7307ms)
+✔ rejects the factory on the generic endpoint (deployments use /deploy) (0.754ms)
+✔ rejects source-account credentials that the sponsor signature would satisfy (0.6602ms)
+✔ rejects the sponsor as an explicit authorizer (0.8403ms)
+✔ rejects classic G-account authorizers (1.8451ms)
+✔ requires at least one authorization entry (0.5148ms)
+✔ rejects non-invoke host functions such as contract uploads (0.4939ms)
+✔ decodeInvocation rejects malformed payloads and too many entries (2.0781ms)
+✔ decodeInvocation round-trips valid XDR (2.02ms)
+✔ allows a wallet to manage its own passkeys when it is the only authorizer (1.8134ms)
+✔ rejects self-admin calls authorized by another wallet, and other self-calls (1.1953ms)
+✔ challenges are single-use, wallet-bound and expire (1.972ms)
+✔ session tokens verify, expire and resist tampering (1.4206ms)
+✔ describes common devices (1.3978ms)
+✔ handles missing or hostile user agents (0.348ms)
+✔ accepts a genuine biometric assertion (2.8431ms)
+✔ rejects a signature from a different passkey (1.0725ms)
+✔ rejects a replayed assertion for another challenge (0.4818ms)
+✔ rejects assertions without user verification, wrong site, wrong origin or wrong type (0.7737ms)
+✔ rejects tampered authenticator data (0.7706ms)
 [Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
-[WARN] 2027-01-01T05:33:15.513Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
-[ERROR] 2027-01-01T05:33:15.516Z - Microloan transaction failed {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","error":"rejected"}
-[WARN] 2027-01-01T05:33:15.516Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
-[INFO] 2027-01-01T05:33:15.517Z - Microloan of 100 XLM confirmed on-chain {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","txHash":"confirmed-hash"}
-[INFO] 2027-01-01T05:33:15.517Z - Microloan payout handed over {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","mode":"MANUAL_QUEUE","txId":"queued"}
-✔ a loan with no confirmed transaction is not a success and pays nothing (4.7279ms)
-✔ a loan confirmed on-chain returns its transaction and is paid once (0.7307ms)
-✔ the bond portfolio uses the share numbers from the vault (2.2296ms)
-✔ the bond portfolio fails when the vault cannot be read (0.673ms)
-✔ the XLM price throws when the source fails or sends no price (0.8955ms)
+[WARN] 2027-01-01T06:10:51.503Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
+[ERROR] 2027-01-01T06:10:51.505Z - Microloan transaction failed {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","error":"rejected"}
+[WARN] 2027-01-01T06:10:51.505Z - Microloan not made: no confirmed on-chain transaction {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"}
+[INFO] 2027-01-01T06:10:51.507Z - Microloan of 100 XLM confirmed on-chain {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","txHash":"confirmed-hash"}
+[INFO] 2027-01-01T06:10:51.507Z - Microloan payout handed over {"address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF","mode":"MANUAL_QUEUE","txId":"queued"}
+✔ a loan with no confirmed transaction is not a success and pays nothing (3.6591ms)
+✔ a loan confirmed on-chain returns its transaction and is paid once (0.7081ms)
+✔ the bond portfolio uses the share numbers from the vault (2.624ms)
+✔ the bond portfolio fails when the vault cannot be read (0.9964ms)
+✔ the XLM price throws when the source fails or sends no price (1.556ms)
 [Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
-✔ the signature matches the example from Twilio (1.3955ms)
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via Twilio {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via HttpSms {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via Twilio {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.387Z - Sent SMS via HttpSms {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via Twilio {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via HttpSms {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via Twilio {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via HttpSms {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via Twilio {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
-[INFO] 2027-01-01T05:33:18.388Z - Sent SMS via HttpSms {"to":"+639171234567"}
-✔ the webhook accepts only messages Twilio signed (105.2531ms)
-✔ a claim needs a wind signal over the registered region (0.3439ms)
-✔ only a registered farmer under the storm gets past the claim check (0.7929ms)
-✔ while texts are locked, every message gets only the maintenance reply (5.3129ms)
+✔ the signature matches the example from Twilio (0.9846ms)
+[INFO] 2027-01-01T06:10:54.330Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.330Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.330Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.331Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via HttpSms {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via Twilio {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via SMS API PH (Key 1) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via SMS API PH (Key 2) {"to":"+639171234567"}
+[INFO] 2027-01-01T06:10:54.332Z - Sent SMS via HttpSms {"to":"+639171234567"}
+✔ the webhook accepts only messages Twilio signed (92.0339ms)
+✔ a claim needs a wind signal over the registered region (0.3251ms)
+✔ only a registered farmer under the storm gets past the claim check (0.6604ms)
+✔ while texts are locked, every message gets only the maintenance reply (4.4298ms)
 [Telemetry] Missing GCP environment credentials. Streaming logs in local simulation mode.
-✔ every event type is decoded (11.5752ms)
-✔ amounts larger than a JavaScript number stay exact (2.2296ms)
-✔ malformed events are skipped and reported; other vault events are ignored (2.9421ms)
-✔ the browser uses the same decoder (0.7884ms)
-✔ empty pages in the middle do not stop the indexer (2.4775ms)
-✔ running twice, or reading a page again, stores nothing twice (2.5765ms)
-✔ a restart continues from the saved cursor (1.5764ms)
-✔ the cursor is saved only after the events are stored (1.7945ms)
-✔ a cursor older than the RPC keeps is recorded as a gap once (1.1531ms)
-✔ a first run that starts later than the saved records also records the gap (0.8738ms)
-✔ an RPC failure keeps what was stored, and waits longer each time (0.8962ms)
-✔ an event that cannot be decoded is logged and does not stop the run (0.5635ms)
-✔ the saved events match the Week 1 and Week 2 evidence files (4.6626ms)
-✔ the API filters, pages newest first and reports the indexer state (140.214ms)
-✔ the API refuses bad parameters and limits page size and request rate (21.5118ms)
-✔ the API returns only the listed public fields (8.3762ms)
-✔ saved records are served, and labelled, when the database fails or is still empty (20.7ms)
-✔ the Supabase store ignores duplicates, asks only for this vault and reports errors (17.0812ms)
-✔ proves a reading with the Noir circuit in the verifier's format (7083.2456ms)
-✔ a reading below the claimed band has no proof (148.536ms)
-✔ symbolToField fits the BN254 scalar field and is deterministic (2.3729ms)
-✔ g2Bytes puts the imaginary component first (0.2416ms)
-✔ a signed reading above the floor proves and verifies (4122.5086ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
-✔ the raw proof verifies off-chain and fails with a tampered signal (3170.6978ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
+✔ every event type is decoded (5.668ms)
+✔ amounts larger than a JavaScript number stay exact (0.7465ms)
+✔ malformed events are skipped and reported; other vault events are ignored (1.4328ms)
+✔ the browser uses the same decoder (0.6524ms)
+✔ empty pages in the middle do not stop the indexer (1.5444ms)
+✔ running twice, or reading a page again, stores nothing twice (1.3418ms)
+✔ a restart continues from the saved cursor (0.6815ms)
+✔ the cursor is saved only after the events are stored (1.1727ms)
+✔ a cursor older than the RPC keeps is recorded as a gap once (0.6745ms)
+✔ a first run that starts later than the saved records also records the gap (0.3611ms)
+✔ an RPC failure keeps what was stored, and waits longer each time (0.72ms)
+✔ an event that cannot be decoded is logged and does not stop the run (0.4654ms)
+✔ the saved events match the Week 1 and Week 2 evidence files (3.0646ms)
+✔ the API filters, pages newest first and reports the indexer state (84.7369ms)
+✔ the API refuses bad parameters and limits page size and request rate (18.5442ms)
+✔ the API returns only the listed public fields (5.5385ms)
+✔ saved records are served, and labelled, when the database fails or is still empty (18.2524ms)
+✔ the Supabase store ignores duplicates, asks only for this vault and reports errors (12.6468ms)
+✔ proves a reading with the Noir circuit in the verifier's format (7677.5011ms)
+✔ a reading below the claimed band has no proof (122.9641ms)
+✔ symbolToField fits the BN254 scalar field and is deterministic (1.8079ms)
+✔ g2Bytes puts the imaginary component first (0.25ms)
+✔ a signed reading above the floor proves and verifies (2855.0953ms)
+✔ the raw proof verifies off-chain and fails with a tampered signal (1923.9631ms)
 ERROR:  4 Error in template WeatherThreshold_251 line: 44
 
-✔ a reading below the floor cannot be proven (427.2596ms)
-Could not allocate 2147418112 bytes. This may cause severe instability. Trying with 1073709056 bytes
-Could not allocate 1073676288 bytes. This may cause severe instability. Trying with 536838144 bytes
+✔ a reading below the floor cannot be proven (97.0613ms)
 ERROR:  4 Error in template WeatherThreshold_251 line: 61
 
-✔ a reading signed by a different key cannot be proven against the registered hash (402.7896ms)
-✔ loadOracleZkKey rejects malformed secrets (0.7375ms)
-✔ windFloorFor picks the highest band the reading clears (1.0681ms)
-✔ toSymbol matches the frontend sanitizeSymbol rule (0.3072ms)
-✔ parseWeatherTrigger accepts a valid reading and derives the floor (1.1066ms)
-✔ parseWeatherTrigger rejects bad input (0.3201ms)
-✔ proofToScVal encodes the Groth16Proof struct as a sorted a/b/c map (3.3532ms)
+✔ a reading signed by a different key cannot be proven against the registered hash (273.368ms)
+✔ loadOracleZkKey rejects malformed secrets (0.3675ms)
+✔ windFloorFor picks the highest band the reading clears (0.9433ms)
+✔ toSymbol matches the frontend sanitizeSymbol rule (0.2584ms)
+✔ parseWeatherTrigger accepts a valid reading and derives the floor (0.9842ms)
+✔ parseWeatherTrigger rejects bad input (0.4755ms)
+✔ proofToScVal encodes the Groth16Proof struct as a sorted a/b/c map (4.9458ms)
 ℹ tests 123
 ℹ suites 0
 ℹ pass 123
@@ -521,33 +514,31 @@ ERROR:  4 Error in template WeatherThreshold_251 line: 61
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 35093.1663
+ℹ duration_ms 36002.8183
 
 ===== cd frontend && npx vitest run =====
+RUN  v3.2.7 <repo>/frontend
 
- RUN  v3.2.7 <repo>/frontend
-
- ✓ src/lib/marketFeeds.test.ts (5 tests) 3ms
- ✓ src/components/ClaimOffer.test.tsx (4 tests) 18ms
- ✓ src/lib/farmLocation.test.ts (1 test) 2ms
- ✓ src/lib/stormLockout.test.ts (16 tests) 26ms
- ✓ src/lib/stroops.test.ts (17 tests) 6ms
- ✓ src/lib/unavailableNumbers.test.ts (5 tests) 14ms
- ✓ src/lib/premium.test.ts (18 tests) 22ms
- ✓ src/lib/demoMode.test.ts (3 tests) 19ms
- ✓ src/components/VoteLock.test.tsx (7 tests) 23ms
- ✓ src/components/unavailableStates.test.tsx (3 tests) 7ms
- ✓ src/lib/transparency.test.ts (21 tests) 25ms
- ✓ src/lib/payoutHold.test.ts (41 tests) 76ms
- ✓ src/lib/claimEligibility.test.ts (8 tests) 138ms
- ✓ src/lib/passkey/passkey.test.ts (10 tests) 196ms
- ✓ src/components/TransparencyPage.test.tsx (10 tests) 594ms
+ ✓ src/lib/farmLocation.test.ts (1 test) 5ms
+ ✓ src/lib/stroops.test.ts (17 tests) 13ms
+ ✓ src/lib/marketFeeds.test.ts (5 tests) 9ms
+ ✓ src/lib/stormLockout.test.ts (16 tests) 55ms
+ ✓ src/lib/premium.test.ts (18 tests) 52ms
+ ✓ src/lib/unavailableNumbers.test.ts (5 tests) 41ms
+ ✓ src/lib/demoMode.test.ts (3 tests) 8ms
+ ✓ src/components/ClaimOffer.test.tsx (4 tests) 45ms
+ ✓ src/components/VoteLock.test.tsx (7 tests) 74ms
+ ✓ src/components/unavailableStates.test.tsx (3 tests) 22ms
+ ✓ src/lib/transparency.test.ts (22 tests) 47ms
+ ✓ src/lib/payoutHold.test.ts (41 tests) 46ms
+ ✓ src/lib/passkey/passkey.test.ts (10 tests) 135ms
+ ✓ src/lib/claimEligibility.test.ts (8 tests) 78ms
+ ✓ src/components/TransparencyPage.test.tsx (11 tests) 361ms
 
  Test Files  15 passed (15)
-      Tests  169 passed (169)
-   Start at  13:32:30
-   Duration  7.16s (transform 7.87s, setup 0ms, collect 25.50s, tests 1.17s, environment 31ms, prepare 22.25s)
-
+      Tests  171 passed (171)
+   Start at  14:10:40
+   Duration  3.08s (transform 3.29s, setup 0ms, collect 13.85s, tests 991ms, environment 5ms, prepare 5.79s)
 
 ===== cd frontend && npx tsc -b (exit 0, no output) && npx vite build =====
 vite v8.0.12 building client environment for production...
@@ -577,57 +568,59 @@ D:/Temp/claude/s/446416458333/dist/assets/createLucideIcon-DukYdk3H.js         0
 D:/Temp/claude/s/446416458333/dist/assets/smartphone-PiyheeZx.js               0.84 kB │ gzip:   0.47 kB
 D:/Temp/claude/s/446416458333/dist/assets/chunk-CzyJ72yW.js                    1.27 kB │ gzip:   0.69 kB
 D:/Temp/claude/s/446416458333/dist/assets/stormLockout-DVLH3UMa.js             1.66 kB │ gzip:   0.94 kB
-D:/Temp/claude/s/446416458333/dist/assets/CertificateList-fV7rd4vT.js          4.86 kB │ gzip:   1.78 kB
-D:/Temp/claude/s/446416458333/dist/assets/PaymentSetup-ypVszUCa.js             6.14 kB │ gzip:   2.24 kB
-D:/Temp/claude/s/446416458333/dist/assets/HistoryDashboard-DPRC4Dfm.js         6.86 kB │ gzip:   1.86 kB
+D:/Temp/claude/s/446416458333/dist/assets/CertificateList-CPXqHYhl.js          4.86 kB │ gzip:   1.78 kB
+D:/Temp/claude/s/446416458333/dist/assets/PaymentSetup-DHgJNlbZ.js             6.14 kB │ gzip:   2.24 kB
+D:/Temp/claude/s/446416458333/dist/assets/HistoryDashboard-CDAAvVi0.js         6.86 kB │ gzip:   1.86 kB
 D:/Temp/claude/s/446416458333/dist/assets/jsx-runtime-CMCeWWMA.js              7.10 kB │ gzip:   2.71 kB
-D:/Temp/claude/s/446416458333/dist/assets/SponsorVerification-C7rsQRxU.js      8.69 kB │ gzip:   2.80 kB
-D:/Temp/claude/s/446416458333/dist/assets/ZkPayoutPanel-B0FtFuOW.js            9.28 kB │ gzip:   3.12 kB
+D:/Temp/claude/s/446416458333/dist/assets/SponsorVerification-Cn3az5KO.js      8.69 kB │ gzip:   2.80 kB
+D:/Temp/claude/s/446416458333/dist/assets/ZkPayoutPanel-DA-pLLeS.js            9.28 kB │ gzip:   3.12 kB
 D:/Temp/claude/s/446416458333/dist/assets/sac-spec-DzI7l5Vk.js                 9.79 kB │ gzip:   3.02 kB
 D:/Temp/claude/s/446416458333/dist/assets/preact.module-DAnR1MnI.js           10.72 kB │ gzip:   4.51 kB
-D:/Temp/claude/s/446416458333/dist/assets/PasskeyDevicesPanel-C7qw-NjN.js     11.81 kB │ gzip:   3.94 kB
-D:/Temp/claude/s/446416458333/dist/assets/SmartCalculator-V3MT1eKi.js         13.04 kB │ gzip:   3.65 kB
-D:/Temp/claude/s/446416458333/dist/assets/PasskeyLab-Cv4NALiq.js              13.17 kB │ gzip:   4.49 kB
-D:/Temp/claude/s/446416458333/dist/assets/SubsidyMarketplace-BoBPPXVz.js      13.38 kB │ gzip:   3.91 kB
-D:/Temp/claude/s/446416458333/dist/assets/DocsTab-CmKp69xc.js                 13.66 kB │ gzip:   4.93 kB
-D:/Temp/claude/s/446416458333/dist/assets/AdvancedFeatures-CLkp8nNh.js        13.76 kB │ gzip:   4.31 kB
-D:/Temp/claude/s/446416458333/dist/assets/TransparencyPage-CBbfe-rt.js        22.43 kB │ gzip:   7.93 kB
+D:/Temp/claude/s/446416458333/dist/assets/PasskeyDevicesPanel-D0pBbcQ1.js     11.81 kB │ gzip:   3.94 kB
+D:/Temp/claude/s/446416458333/dist/assets/SmartCalculator-Brw_S4yO.js         13.04 kB │ gzip:   3.65 kB
+D:/Temp/claude/s/446416458333/dist/assets/PasskeyLab-CCszypCL.js              13.17 kB │ gzip:   4.49 kB
+D:/Temp/claude/s/446416458333/dist/assets/SubsidyMarketplace-GQ3-_85q.js      13.38 kB │ gzip:   3.91 kB
+D:/Temp/claude/s/446416458333/dist/assets/DocsTab-6lZTdUhd.js                 13.66 kB │ gzip:   4.93 kB
+D:/Temp/claude/s/446416458333/dist/assets/AdvancedFeatures-B7xoTxE5.js        13.76 kB │ gzip:   4.31 kB
+D:/Temp/claude/s/446416458333/dist/assets/TransparencyPage-Z2JhJh9I.js        22.78 kB │ gzip:   8.14 kB
 D:/Temp/claude/s/446416458333/dist/assets/server-CyKMUPrC.js                  30.86 kB │ gzip:   9.69 kB
 D:/Temp/claude/s/446416458333/dist/assets/didit-sdk.esm-C6OF2Tkl.js           30.91 kB │ gzip:   9.53 kB
-D:/Temp/claude/s/446416458333/dist/assets/GovernancePortal-DNBUJ32V.js        38.04 kB │ gzip:  10.54 kB
-D:/Temp/claude/s/446416458333/dist/assets/FarmerVerification-nEZlVK2I.js      41.21 kB │ gzip:  11.31 kB
+D:/Temp/claude/s/446416458333/dist/assets/GovernancePortal-DhJY2iQn.js        38.04 kB │ gzip:  10.54 kB
+D:/Temp/claude/s/446416458333/dist/assets/FarmerVerification-ho75G1qd.js      41.21 kB │ gzip:  11.31 kB
 D:/Temp/claude/s/446416458333/dist/assets/client-BX6c-hPA.js                  44.64 kB │ gzip:  12.19 kB
 D:/Temp/claude/s/446416458333/dist/assets/axios-BYi6_HYB.js                   49.94 kB │ gzip:  18.75 kB
-D:/Temp/claude/s/446416458333/dist/assets/AiCopilot-BOMweZ_3.js              128.35 kB │ gzip:  38.69 kB
+D:/Temp/claude/s/446416458333/dist/assets/AiCopilot-1z4IfcWQ.js              128.35 kB │ gzip:  38.69 kB
 D:/Temp/claude/s/446416458333/dist/assets/ModalShell-CUGgKJCb.js             133.85 kB │ gzip:  43.59 kB
-D:/Temp/claude/s/446416458333/dist/assets/VaultAnalytics-BAnySV_f.js         167.89 kB │ gzip:  54.38 kB
+D:/Temp/claude/s/446416458333/dist/assets/VaultAnalytics-zttrg7-U.js         167.89 kB │ gzip:  54.38 kB
 D:/Temp/claude/s/446416458333/dist/assets/transaction_builder-D-OwSDLy.js    276.62 kB │ gzip:  70.02 kB
 D:/Temp/claude/s/446416458333/dist/assets/posthog-tXKenmfx.js                305.37 kB │ gzip: 102.22 kB
 D:/Temp/claude/s/446416458333/dist/assets/firebaseService-DRtA5cv6.js        347.55 kB │ gzip: 104.63 kB
-D:/Temp/claude/s/446416458333/dist/assets/index-92gIgaXI.js                1,221.76 kB │ gzip: 366.98 kB
+D:/Temp/claude/s/446416458333/dist/assets/index-v_L0mLE2.js                1,222.17 kB │ gzip: 367.04 kB
 D:/Temp/claude/s/446416458333/dist/assets/GlobeHero-DgMA40ZR.js            1,892.74 kB │ gzip: 532.01 kB
 
-✓ built in 3.40s
 [plugin builtin:vite-reporter] 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[PLUGIN_TIMINGS] Warning: Your build spent significant time in plugins. Here is a breakdown:
+  - rolldown:vite-resolve (56%)
+  - vite:css-post (11%)
+See https://rolldown.rs/options/checks#plugintimings for more details.
+
+✓ built in 4.02s
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 
 PWA v1.3.0
 mode      generateSW
-precache  11 entries (1439.78 KiB)
+precache  11 entries (1440.18 KiB)
 files generated
   D:/Temp/claude/s/446416458333/dist/sw.js
   D:/Temp/claude/s/446416458333/dist/workbox-7334f08a.js
 
 ===== node scripts/month2/week3_capture.cjs (real Chrome) =====
-OK   phone390: all 18 regions checked
-OK   phone390: holds read from the vault
-OK   phone390: no sideways scrolling (0px)
 OK   desktop: all 18 regions checked
 OK   desktop: holds read from the vault
 OK   desktop: no sideways scrolling (0px)
@@ -646,6 +639,9 @@ OK   claims: w2.b_claim 1ac271eb
 OK   claims: m1.passkey_claim_payout d9962ba0
 OK   claims: m1.passkey_claim_payout_noir 194bb2bd
 OK   14 entries on the page, 14 in the evidence files
+OK   phone390: all 18 regions checked
+OK   phone390: holds read from the vault
+OK   phone390: no sideways scrolling (0px)
 OK   phone390: tl fits and is complete
 OK   phone390: ceb fits and is complete
 OK   phone390: war fits and is complete
@@ -659,8 +655,8 @@ OK   slow backend: recent events after 12.7 s
 OK   slow backend: older entries appear once it answers
 OK   mocked hold: at zero it asks the vault and does not open by itself
 OK   mocked hold: opens once the vault says so
-OK   app menu, phone390: link opens the page
 OK   app menu, desktop: link opens the page
+OK   app menu, phone390: link opens the page
 OK   landing page, desktop: link opens the page
 OK   no request tried to send anything
 OK   Stellar Expert knows 16 of 16 linked transactions
