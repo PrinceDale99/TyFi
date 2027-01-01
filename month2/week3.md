@@ -64,11 +64,12 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 | Suite | Passed | Failed |
 |---|---|---|
 | Contracts (`cargo test --workspace`) | 289 | 0 |
-| Functions (`npm test`) | 123 | 0 |
-| Frontend (`vitest run`) | 171 | 0 |
+| Functions (`npm test`) | 128 | 0 |
+| Frontend (`vitest run`) | 174 | 0 |
 | Type check and production build | ok | - |
 | Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
 | Scripts (`lib.test.mjs`) | 17 | 0 |
+| Firestore rules (local emulator) | 55 | 0 |
 
 Earlier runs that failed: two contract runs stopped while compiling (first because the other contracts were not built yet, then because the computer ran out of memory with 3 build jobs), and two test files in each of the app suites needed a PostHog key that this checkout did not have. The runs above use one build job and a placeholder key.
 
