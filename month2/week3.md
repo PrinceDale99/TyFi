@@ -48,3 +48,20 @@ Every entry on the page was compared in real Chrome with `week4-e2e-testnet.json
 - The unchanged source rebuilds to exactly the live hash, so the added line is the only difference.
 - The local rehearsal starts from the live build and goes upgrade → rollback → upgrade. Every stored entry and answer stayed the same, and older cover still pays.
 - A dry run against testnet (`node scripts/month2/vault_upgrade.mjs verify-event dry-run`) was accepted. Nothing was sent.
+
+## Tests
+
+Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
+
+| Suite | Passed | Failed |
+|---|---|---|
+| Contracts (`cargo test --workspace`) | 289 | 0 |
+| Functions (`npm test`) | 123 | 0 |
+| Frontend (`vitest run`) | 169 | 0 |
+| Type check and production build | ok | - |
+| Page in real Chrome (`week3_capture.cjs`) | 39 | 0 |
+| Scripts (`lib.test.mjs`) | 17 | 0 |
+
+Earlier runs that failed: two contract runs stopped while compiling (first because the other contracts were not built yet, then because the computer ran out of memory with 3 build jobs), and two test files in each of the app suites needed a PostHog key that this checkout did not have. The runs above use one build job and a placeholder key.
+
+Before going to Supabase, the SQL was run in a local Postgres (pglite): each file can be run twice, and the public role is refused on every table. On 2027-01-01 the indexer was then run twice from a local computer against the real Supabase project: all 23 saved events were stored with the same content, the second run added none, and it read up to ledger 6,551,864 with no gaps. The project's public key is refused on both tables (Postgres error 42501, permission denied).
