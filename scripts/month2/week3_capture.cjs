@@ -76,12 +76,12 @@ async function compare(page) {
   const expected = [
     ['alerts', 'w1.oracle_set_storm_alert', ['Eastern Visayas', 'SIMULATED', 'Lifted on'], 'w1.oracle_clear_storm_alert'],
     ['alerts', 'w1.guardian_set_storm_alert', ['Bicol Region', 'GUARDIAN_TEST', 'Lifted on'], 'w1.guardian_clear_storm_alert'],
-    ['holds', 'w2.a_report', ['W2A_669705be11e59713', 'Reported damage: 80%', 'Window ended, open for claims', manila('2026-12-25T09:53:09Z')]],
+    ['holds', 'w2.a_report', ['W2A_669705be11e59713', 'Reported damage: 80%', 'Window ended, open for claims', `Review period ended: ${manila('2026-12-25T09:53:09Z')}`]],
     ['holds', 'w2.b_false_report', ['W2B_45405a0fb535217b', 'Reported damage: 100%', 'Cancelled by guardians'], 'w2.b_cancel'],
-    ['holds', 'w2.b_clean_report', ['W2B_45405a0fb535217b', 'Reported damage: 40%', 'Window ended, open for claims', manila('2026-12-25T14:41:49Z')]],
+    ['holds', 'w2.b_clean_report', ['W2B_45405a0fb535217b', 'Reported damage: 40%', 'Window ended, open for claims', `Review period ended: ${manila('2026-12-25T14:41:49Z')}`]],
     ['cancellations', 'w2.b_cancel', ['W2B_45405a0fb535217b', 'Eastern Visayas']],
-    ...[1, 2, 3].map((n) => ['verifications', `w1.verify_farmer_user_${n}`, [short(e[`w1.verify_farmer_user_${n}`].farmer)]]),
-    ['verifications', 'm1.verify_farmer', [short(wallet), 'Month 1']],
+    ...[1, 2, 3].map((n) => ['verifications', `w1.verify_farmer_user_${n}`, [short(e[`w1.verify_farmer_user_${n}`].farmer), 'Verified', 'Team test']]),
+    ['verifications', 'm1.verify_farmer', [short(wallet), 'Verified', 'Month 1']],
     ['claims', 'w2.a_claim', [short(e['w1.verify_farmer_user_1'].farmer), 'W1_FARM_1', 'Amount paid: 200 XLM', 'Reported damage: 80%']],
     ['claims', 'w2.b_claim', [short(e['w1.verify_farmer_user_2'].farmer), 'W1_FARM_2', 'Amount paid: 100 XLM', 'Reported damage: 40%']],
     ['claims', 'm1.passkey_claim_payout', [short(wallet), 'TYFI_COOP_FARM_01', 'Amount paid: 170 XLM', 'Month 1']],
@@ -112,7 +112,7 @@ async function main() {
       check(wide <= 0, `${size[0]}: no sideways scrolling (${wide}px)`);
       if (size[0] === 'desktop') page.hashes = await compare(page);
       await shot(page, `page-${size[0]}`);
-      for (const id of ['alerts', 'holds', 'cancellations', 'claims']) await section(page, id, `${id}-${size[0]}`);
+      for (const id of ['alerts', 'holds', 'cancellations', 'verifications', 'claims']) await section(page, id, `${id}-${size[0]}`);
       if (size[0] === 'phone390') {
         for (const lang of ['tl', 'ceb', 'war']) {
           await page.select('select', lang);
