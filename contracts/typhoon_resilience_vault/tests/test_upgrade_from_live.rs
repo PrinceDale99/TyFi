@@ -1,5 +1,5 @@
 //! Rehearses the next testnet upgrade with the real code on both sides: the
-//! build that is live on testnet (fixtures/vault_9901fbdf.wasm) holding every
+//! build that is live on testnet (fixtures/vault_3a75f578.wasm) holding every
 //! kind of data the vault stores, upgraded to the current release build, then
 //! rolled back.
 //!
@@ -7,7 +7,7 @@
 //!   stellar contract build --package typhoon_resilience_vault --optimize
 
 mod helpers;
-use helpers::{make_sigs, make_unbound_sigs, AdminKey};
+use helpers::{make_sigs, AdminKey};
 
 use soroban_sdk::{
     testutils::{Address as _, Ledger},
@@ -19,7 +19,7 @@ use soroban_sdk::{
 use std::{collections::BTreeMap, path::Path};
 use typhoon_resilience_vault::{verifier::Groth16VerifyingKey, Error, PayoutBand, TyphoonVaultClient};
 
-const LIVE: &[u8] = include_bytes!("fixtures/vault_9901fbdf.wasm");
+const LIVE: &[u8] = include_bytes!("fixtures/vault_3a75f578.wasm");
 
 fn release_build() -> Vec<u8> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/wasm32v1-none/release/typhoon_resilience_vault.wasm");
@@ -43,7 +43,7 @@ fn sym(f: &Fx, s: &str) -> Symbol {
 }
 
 /// The live build with every kind of entry in storage, set through its own
-/// entry points. Admin calls use that build's signature format.
+/// entry points.
 fn live_vault_with_data() -> Fx {
     let env = Env::default();
     env.mock_all_auths();
@@ -55,24 +55,29 @@ fn live_vault_with_data() -> Fx {
     let (dao, lp, lp2, farmer, oracle) = (who(), who(), who(), who(), who());
     let f = Fx { token: TokenClient::new(&env, &xlm), vault, admin, dao, lp, lp2, farmer, oracle, env };
     let (env, v) = (&f.env, &f.vault);
-    let old = |name: &[u8]| make_unbound_sigs(env, name, v.admin_nonce(), &[&f.admin]);
+    macro_rules! admin {
+        ($method:ident, $($arg:expr),+) => {
+            v.$method(&make_sigs(env, stringify!($method).as_bytes(), ($($arg.clone(),)+), v.admin_nonce(), &[&f.admin]), $(&$arg),+)
+        };
+    }
 
     v.initialize(&vec![env, f.admin.pub_key_bytes(env)], &1, &xlm, &1, &false, &f.oracle);
-    v.set_oracle(&old(b"set_oracle"), &f.oracle, &true);
-    v.set_single_oracle(&old(b"set_single_oracle"), &f.oracle);
-    v.verify_farmer(&old(b"verify_farmer"), &f.farmer, &true);
-    v.set_waiting_period(&old(b"set_waiting_period"), &0);
-    v.set_quorum_threshold(&old(b"set_quorum_threshold"), &1);
-    v.set_dao_address(&old(b"set_dao_address"), &f.dao);
-    v.set_noir_verifier(&old(b"set_noir_verifier"), &f.dao);
-    v.set_oracle_zk_key(&old(b"set_oracle_zk_key"), &f.oracle, &U256::from_u32(env, 7));
     let g1 = |b: u8| BytesN::from_array(env, &[b; 64]);
     let g2 = |b: u8| BytesN::from_array(env, &[b; 128]);
-    v.set_zk_verifying_key(&old(b"set_zk_verifying_key"), &Groth16VerifyingKey { alpha: g1(1), beta: g2(2), gamma: g2(3), delta: g2(4), ic: vec![env, g1(5), g1(6), g1(7), g1(8), g1(9), g1(10)] });
-    v.update_parametric_bands(&old(b"update_parametric_bands"), &sym(&f, "Bicol"), &vec![env, PayoutBand { min_wind_speed: 100, payout_percentage: 50 }]);
+    let vk = Groth16VerifyingKey { alpha: g1(1), beta: g2(2), gamma: g2(3), delta: g2(4), ic: vec![env, g1(5), g1(6), g1(7), g1(8), g1(9), g1(10)] };
     let guardians = vec![env, f.admin.pub_key_bytes(env)];
-    v.set_guardians(&make_sigs(env, b"set_guardians", (guardians.clone(), 1u32), v.admin_nonce(), &[&f.admin]), &guardians, &1);
-    v.set_dispute_window(&make_sigs(env, b"set_dispute_window", (600u64,), v.admin_nonce(), &[&f.admin]), &600);
+    admin!(set_oracle, f.oracle, true);
+    admin!(set_single_oracle, f.oracle);
+    admin!(verify_farmer, f.farmer, true);
+    admin!(set_waiting_period, 0u64);
+    admin!(set_quorum_threshold, 1u32);
+    admin!(set_dao_address, f.dao);
+    admin!(set_noir_verifier, f.dao);
+    admin!(set_oracle_zk_key, f.oracle, U256::from_u32(env, 7));
+    admin!(set_zk_verifying_key, vk);
+    admin!(update_parametric_bands, sym(&f, "Bicol"), vec![env, PayoutBand { min_wind_speed: 100, payout_percentage: 50 }]);
+    admin!(set_guardians, guardians, 1u32);
+    admin!(set_dispute_window, 600u64);
 
     let mint = StellarAssetClient::new(env, &xlm);
     for who in [&f.lp, &f.lp2, &f.farmer] {
@@ -89,7 +94,7 @@ fn live_vault_with_data() -> Fx {
     v.claim_payout(&f.farmer, &sym(&f, "PAID"), &sym(&f, "S1"), &sym(&f, "ODETTE"));
     v.originate_microloan(&f.farmer, &sym(&f, "LOAN"), &500, &100);
     v.repay_microloan(&f.farmer, &sym(&f, "LOAN"), &200);
-    v.subscribe(&f.farmer, &sym(&f, "ACTIVE"), &sym(&f, "Luzon"), &sym(&f, "S1"), &700);
+    v.subscribe(&f.farmer, &sym(&f, "ACTIVE"), &sym(&f, "Luzon"), &sym(&f, "S1"), &500);
     v.submit_weather_report(&f.oracle, &sym(&f, "YOLANDA"), &sym(&f, "Luzon"), &100, &150);
     v.set_storm_alert(&f.oracle, &sym(&f, "Samar"), &sym(&f, "PAENG"), &(env.ledger().timestamp() + 86_400));
     f
@@ -144,15 +149,16 @@ fn runs(f: &Fx, hash: &BytesN<32>) -> bool {
     f.vault.address.executable() == Some(soroban_sdk::Executable::Wasm(hash.clone()))
 }
 
-/// The live code checks the old message, so this upgrade is signed the old way.
+fn upgrade(f: &Fx, hash: &BytesN<32>) {
+    let nonce = f.vault.admin_nonce();
+    f.vault.upgrade(&make_sigs(&f.env, b"upgrade", (hash.clone(),), nonce, &[&f.admin]), hash);
+    assert!(runs(f, hash));
+    assert_eq!(f.vault.admin_nonce(), nonce + 1);
+}
+
 fn upgrade_to_release(f: &Fx) -> BytesN<32> {
     let new = upload(f, &release_build());
-    let nonce = f.vault.admin_nonce();
-    let bound = make_sigs(&f.env, b"upgrade", (new.clone(),), nonce, &[&f.admin]);
-    assert!(f.vault.try_upgrade(&bound, &new).is_err(), "the live build accepted the new signature format");
-    f.vault.upgrade(&make_unbound_sigs(&f.env, b"upgrade", nonce, &[&f.admin]), &new);
-    assert!(runs(f, &new));
-    assert_eq!(f.vault.admin_nonce(), nonce + 1);
+    upgrade(f, &new);
     new
 }
 
@@ -176,20 +182,13 @@ fn every_entry_survives_the_upgrade_and_the_rollback() {
     assert_eq!(answers(&f), answered);
     assert_eq!(f.token.balance(&f.vault.address), balance);
 
-    // From here on the new format is needed, also to go back.
+    // Back to the build that is live today, and forward again.
     let live = upload(&f, LIVE);
-    let nonce = f.vault.admin_nonce();
-    assert!(f.vault.try_upgrade(&make_unbound_sigs(&f.env, b"upgrade", nonce, &[&f.admin]), &live).is_err());
-    let for_new = make_sigs(&f.env, b"upgrade", (new.clone(),), nonce, &[&f.admin]);
-    assert!(f.vault.try_upgrade(&for_new, &live).is_err());
-    f.vault.upgrade(&make_sigs(&f.env, b"upgrade", (live.clone(),), nonce, &[&f.admin]), &live);
-    assert!(runs(&f, &live));
-    assert_eq!(storage(&f), stored);
-    assert_eq!(answers(&f), answered);
-
-    // And the old code takes the old format again.
-    f.vault.upgrade(&make_unbound_sigs(&f.env, b"upgrade", nonce + 1, &[&f.admin]), &new);
-    assert!(runs(&f, &new));
+    for hash in [&live, &new] {
+        upgrade(&f, hash);
+        assert_eq!(storage(&f), stored);
+        assert_eq!(answers(&f), answered);
+    }
 }
 
 #[test]
@@ -197,16 +196,14 @@ fn cover_and_deposits_from_before_the_upgrade_still_pay_out() {
     let f = live_vault_with_data();
     upgrade_to_release(&f);
     let v = &f.vault;
-    // More cover is active than 80% of the pool: allowed when it was sold.
-    assert!(v.get_total_outstanding_coverage() * 10 > v.get_total_reinsurance_deposited() * 8);
-    // The release build sells nothing more on top, but keeps what was sold.
-    let more = v.try_subscribe(&f.farmer, &sym(&f, "NEW"), &sym(&f, "Bicol"), &sym(&f, "S1"), &10);
+    // The solvency cap still refuses cover beyond 80% of the pool.
+    let more = v.try_subscribe(&f.farmer, &sym(&f, "NEW"), &sym(&f, "Bicol"), &sym(&f, "S1"), &500);
     assert_eq!(more, Err(Ok(Error::CoverageCapExceeded)));
 
     f.env.ledger().with_mut(|l| l.timestamp += 600);
     let before = f.token.balance(&f.farmer);
-    assert_eq!(v.claim_payout(&f.farmer, &sym(&f, "ACTIVE"), &sym(&f, "S1"), &sym(&f, "YOLANDA")), 8_750); // 700 * 125% * 10
-    assert_eq!(f.token.balance(&f.farmer), before + 8_750);
+    assert_eq!(v.claim_payout(&f.farmer, &sym(&f, "ACTIVE"), &sym(&f, "S1"), &sym(&f, "YOLANDA")), 6_250); // 500 * 125% * 10
+    assert_eq!(f.token.balance(&f.farmer), before + 6_250);
     assert_eq!(v.get_total_outstanding_coverage(), 0);
 
     v.repay_microloan(&f.farmer, &sym(&f, "LOAN"), &300);
