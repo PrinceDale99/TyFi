@@ -111,6 +111,16 @@ async function main() {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(wide <= 0, `${size[0]}: no sideways scrolling (${wide}px)`);
       if (size[0] === 'desktop') page.hashes = await compare(page);
+      await shot(page, `page-${size[0]}`);
+      for (const id of ['alerts', 'holds', 'cancellations', 'claims']) await section(page, id, `${id}-${size[0]}`);
+      if (size[0] === 'phone390') {
+        for (const lang of ['tl', 'ceb', 'war']) {
+          await page.select('select', lang);
+          const s = await page.evaluate(() => [document.documentElement.lang, document.documentElement.scrollWidth - document.documentElement.clientWidth, /transparency\./.test(document.body.innerText)]);
+          check(s[0] === lang && s[1] <= 0 && !s[2], `phone390: ${lang} fits and is complete`);
+        }
+        return;
+      }
     }));
 
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
