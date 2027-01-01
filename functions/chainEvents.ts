@@ -136,3 +136,49 @@ export function getEventStore(): EventStore {
   }
   return defaultStore;
 }
+
+/** The RPC's oldest ledger moves while a run starts, so stay just inside it. */
+const OLDEST_MARGIN = 2;
+
+export interface IndexerDeps {
+  call: RpcCall;
+  store: EventStore;
+  contractId: string;
+  seed: TransparencySeed | null;
+  log?: typeof logEvent;
+  now?: () => Date;
+}
+
+/** One pass: from the saved cursor to the latest ledger. Safe to repeat or interrupt. */
+export async function indexOnce({ call, store, contractId, seed, log = logEvent, now = () => new Date() }: IndexerDeps): Promise<void> {
+  const saved = await store.getState();
+  if (!saved && seed) await store.add(seed.events);
+
+  const health = await call<{ oldestLedger: number; latestLedger: number }>('getHealth');
+  const firstReadable = health.oldestLedger + OLDEST_MARGIN;
+  const covered = saved?.lastLedger ?? seed?.coveredThroughLedger ?? firstReadable - 1;
+  const gaps = [...(saved?.gaps ?? [])];
+
+  let from: { cursor: string } | { startLedger: number };
+  if (covered + 1 < firstReadable) {
+    gaps.push({ fromLedger: covered + 1, toLedger: firstReadable - 1 });
+    await log('WARNING', 'Transparency indexer: the RPC no longer has some ledgers', gaps[gaps.length - 1]);
+    from = { startLedger: firstReadable };
+  } else if (saved?.cursor) {
+    from = { cursor: saved.cursor };
+  } else {
+    if (covered >= health.latestLedger) return;
+    from = { startLedger: covered + 1 };
+  }
+
+  await readEventPages(call, contractId, from, async (page) => {
+    const skipped: Record<string, string>[] = [];
+    await store.add(decodeChainEvents(page.events, 'rpc', (id, reason) => skipped.push({ id, reason })));
+    for (const s of skipped) await log('WARNING', 'Transparency indexer: skipped an event it could not decode', s);
+    // The cursor is saved only once the events are stored, so a crash between
+    // the two reads the page again and the ids remove the duplicates.
+    const ledger = ledgerOfCursor(page.cursor);
+    const fullyRead = page.cursor.endsWith('-4294967295') ? ledger : ledger - 1;
+    await store.saveState({ cursor: page.cursor, lastLedger: fullyRead, updatedAt: now().toISOString(), gaps });
+  });
+}
