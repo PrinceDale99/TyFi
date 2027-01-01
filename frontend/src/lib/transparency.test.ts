@@ -50,4 +50,19 @@ describe('holds', () => {
     expect(status([created], { [key]: { hold: null, claimable: false } }, 1100)).toEqual(['unavailable']);
   });
 
+  it('keeps a cancelled hold and the new hold for the same storm apart', () => {
+    const cancel = ev('hold_cancelled', 1100);
+    const again = ev('hold_created', 1200, { data: { releaseAt: 1800 } });
+    const entries = holdEntries([again, cancel, created], { [key]: hold(1200) }, 1300_000);
+    expect(entries.map((h) => [h.event.id, h.status])).toEqual([[again.id, 'held'], [created.id, 'cancelled']]);
+    expect(entries[1].endedBy).toBe(cancel);
+    // The vault's answer about an older hold is not used for the newer one.
+    expect(holdEntries([again, cancel, created], { [key]: hold(1000, { claimable: true }) }, 1300_000)[0].status).toBe('unavailable');
+  });
+
+  it('shows the three Week 2 holds with their own reports', () => {
+    const reads = Object.fromEntries(SEED.filter((e) => e.type === 'hold_created').map((e) => [holdKey(e), hold(sec(e.at), { claimable: true })]));
+    const rows = holdEntries(SEED, reads, Date.parse('2027-01-01')).map((h) => [h.event.txHash.slice(0, 8), h.damagePercent, h.status, h.endedBy?.txHash.slice(0, 8)]);
+    expect(rows).toEqual([['3936076c', 40, 'open', undefined], ['73358902', 100, 'cancelled', '572f0390'], ['c8d6142d', 80, 'open', undefined]]);
+  });
 });
