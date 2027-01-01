@@ -176,3 +176,33 @@ export const rpcCaller = (url: string, fetchFn: typeof fetch = fetch, timeoutMs 
     if (body.error || body.result === undefined) throw new Error(`${method}: ${body.error?.message ?? 'empty answer'}`);
     return body.result;
   };
+
+/** More than enough for the whole 7 days the RPC keeps (about 13 pages), and a stop for an RPC that never catches up. */
+const MAX_PAGES = 60;
+
+/**
+ * Reads events page by page until the latest ledger. Each call scans only part
+ * of the range, so an empty page is not the end: only the cursor says so.
+ * `onPage` runs before the next page is asked for.
+ */
+export async function readEventPages(
+  call: RpcCall,
+  contractId: string,
+  from: { cursor: string } | { startLedger: number },
+  onPage: (page: RpcEventsPage) => Promise<void> | void,
+): Promise<void> {
+  let start: { cursor?: string; startLedger?: number } = from;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const page = await call<RpcEventsPage>('getEvents', {
+      ...(start.cursor ? {} : { startLedger: start.startLedger }),
+      filters: [{ type: 'contract', contractIds: [contractId] }],
+      pagination: { limit: 100, ...(start.cursor ? { cursor: start.cursor } : {}) },
+    });
+    if (!Array.isArray(page.events) || typeof page.cursor !== 'string') throw new Error('getEvents: unexpected answer');
+    await onPage(page);
+    if (ledgerOfCursor(page.cursor) >= page.latestLedger) return;
+    if (page.cursor === start.cursor) throw new Error('getEvents: the cursor did not move');
+    start = { cursor: page.cursor };
+  }
+  throw new Error('getEvents: too many pages');
+}
