@@ -111,6 +111,30 @@
         "ended": "Diri na aktibo",
         "unknown": "Diri makuha an yana nga kahimtang"
       }
+    },
+    "holds": {
+      "title": "Ginpugngan nga mga bayad",
+      "about": "Katapos han report han bagyo, mahulat anay an mga bayad para ha panahon han pagsusi. Puyde kanselahon han mga guardian han kooperatiba an sayop nga report hito nga panahon.",
+      "window": "Panahon han pagsusi para ha bag-o nga mga report: {{duration}}",
+      "empty": "Waray ginpugngan nga bayad yana",
+      "entry": "Ginpugngan anay an mga bayad para ha bagyo {{storm}} ha {{region}}.",
+      "release": "Matatapos an pagsusi: {{time}}",
+      "countdown": "Nahibibilin nga oras: {{time}}",
+      "status": {
+        "held": "Ginpugngan",
+        "open": "Tapos na an pagsusi, abri na para ha claim",
+        "released": "Ginbuhian na",
+        "cancelled": "Ginkansela han mga guardian",
+        "replaced": "Ginsaliwnan hin mas bag-o nga report",
+        "checking": "Ginsususi an vault…",
+        "unavailable": "Diri makuha an yana nga kahimtang"
+      }
+    },
+    "duration": {
+      "seconds": "{{n}} nga segundo",
+      "minutes": "{{n}} nga minuto",
+      "hours": "{{n}} nga oras",
+      "days": "{{n}} nga adlaw"
     }
   }
 }
