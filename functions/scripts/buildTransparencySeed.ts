@@ -47,3 +47,28 @@ for (const file of ['week4-e2e-testnet.json', 'month2-week1-testnet.json', 'mont
   };
   walk(json);
 }
+
+/** A successful vault call on Horizon: its function, arguments, ledger and time. */
+async function vaultCall(hash: string) {
+  const tx = await getJson(`${HORIZON}/transactions/${hash}`);
+  need(tx.successful, `${hash} succeeded`);
+  const parsed = TransactionBuilder.fromXDR(tx.envelope_xdr, Networks.TESTNET);
+  const inner = ('innerTransaction' in parsed ? parsed.innerTransaction : parsed) as Transaction;
+  const op = inner.operations[0] as Operation.InvokeHostFunction;
+  const call = op.func.invokeContract();
+  need(Address.fromScAddress(call.contractAddress()).toString() === VAULT, `${hash} calls the vault`);
+  return {
+    fn: call.functionName().toString(),
+    args: call.args().map((a) => scValToNative(a)) as unknown[],
+    ledger: tx.ledger as number,
+    at: new Date(tx.created_at).toISOString(),
+    toid: BigInt(tx.paging_token),
+  };
+}
+
+const CALLS: Record<string, string[]> = {
+  storm_alert_set: ['set_storm_alert', 'guardian_set_storm_alert'],
+  storm_alert_cleared: ['clear_storm_alert', 'guardian_clear_storm_alert'],
+  consensus_reached: ['submit_weather_report', 'submit_weather_report_zk', 'submit_weather_report_noir'],
+  payout_claimed: ['claim_payout'],
+};
