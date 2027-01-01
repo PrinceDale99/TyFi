@@ -310,6 +310,19 @@ export const TransparencyPage: React.FC = () => {
     return () => stop.abort();
   }, [attempt]);
 
+  const events = useMemo(() => timeline.events ?? [], [timeline.events]);
+  const regions = regionsToCheck(events).join('|');
+  useEffect(() => {
+    let current = true;
+    const read = () => {
+      void readAlerts(regions.split('|')).then((r) => current && setAlerts(r));
+      void readDisputeWindow().then((w) => current && setDisputeWindow(w));
+    };
+    read();
+    const id = setInterval(read, LIVE_REFRESH_MS);
+    return () => { current = false; clearInterval(id); };
+  }, [regions, attempt]);
+
   return <TransparencyView timeline={timeline} alerts={alerts} holds={holds} disputeWindow={disputeWindow} nowMs={nowMs} onRetry={retry} />;
 };
 
