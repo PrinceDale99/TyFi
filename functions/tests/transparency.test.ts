@@ -218,6 +218,43 @@ test('the saved events match the Week 1 and Week 2 evidence files', () => {
   assert.equal(new Set(SEED.events.map((e) => e.id)).size, SEED.events.length);
 });
 
+// ── API ────────────────────────────────────────────────────────────────────
+
+async function serve(t: { after(fn: () => void): void }, ...args: Parameters<typeof createTransparencyRouter>) {
+  const server = express().use('/api/transparency', createTransparencyRouter(...args)).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/transparency/events`;
+  return async (query = '') => { const res = await fetch(url + query); return { status: res.status, body: (await res.json()) as any }; };
+}
+const storeWith = async (events: ChainEvent[]) => {
+  const store = new MemoryEventStore(events);
+  await store.saveState({ cursor: cursorAt(500), lastLedger: 500, updatedAt: '2027-01-01T00:00:00.000Z', gaps: [{ fromLedger: 1, toLedger: 2 }] });
+  return store;
+};
+
+test('the API filters, pages newest first and reports the indexer state', async (t) => {
+  const store = await storeWith(SEED.events);
+  const get = await serve(t, () => store);
+  const all = (await get('?limit=100')).body;
+  assert.equal(all.events.length, SEED.events.length);
+  assert.deepEqual([all.network, all.contractId, all.lastLedger, all.lastUpdatedAt, all.gaps, all.nextBefore, all.savedRecordsOnly], ['testnet', VAULT_ID, 500, '2027-01-01T00:00:00.000Z', [{ fromLedger: 1, toLedger: 2 }], null, false]);
+
+  const paged: string[] = [];
+  for (let before = ''; ;) {
+    const { body } = await get(`?limit=4${before}`);
+    assert.ok(body.events.length <= 4);
+    paged.push(...body.events.map((e: ChainEvent) => e.id));
+    if (!body.nextBefore) break;
+    before = `&before=${body.nextBefore}`;
+  }
+  assert.deepEqual(paged, all.events.map((e: ChainEvent) => e.id));
+  assert.deepEqual(paged, [...paged].sort().reverse());
+
+  const some = (await get('?type=hold_created,hold_cancelled')).body.events;
+  assert.deepEqual(some.map((e: ChainEvent) => e.type), ['hold_created', 'hold_cancelled', 'hold_created', 'hold_created']);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
