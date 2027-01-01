@@ -65,3 +65,33 @@ Run on 2027-01-01. Raw output: [`week3-test-output.txt`](week3-test-output.txt).
 Earlier runs that failed: two contract runs stopped while compiling (first because the other contracts were not built yet, then because the computer ran out of memory with 3 build jobs), and two test files in each of the app suites needed a PostHog key that this checkout did not have. The runs above use one build job and a placeholder key.
 
 Before going to Supabase, the SQL was run in a local Postgres (pglite): each file can be run twice, and the public role is refused on every table. On 2027-01-01 the indexer was then run twice from a local computer against the real Supabase project: all 23 saved events were stored with the same content, the second run added none, and it read up to ledger 6,551,864 with no gaps. The project's public key is refused on both tables (Postgres error 42501, permission denied).
+
+## Screenshots
+
+In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page, alerts, held payouts, cancellations and paid claims. They show real testnet data from a local server. `mocked-active-alert-and-hold-phone390.png` is the exception: nothing was active that day, so its alert and hold are invented, and a yellow label on the image says so.
+
+## Known limits
+
+- **Team test data.** Every storm shown so far is the team's own test.
+- **The list of early verifications may be incomplete**, because there was no event to search for.
+- **With a sleeping backend, recent events appeared after about 13 seconds** in the browser check: 8 seconds of waiting, then the time RPC needs to search 7 days.
+- **Cebuano and Waray need a native speaker.** The lines are in [`week3-translations-to-check.md`](week3-translations-to-check.md).
+- **Keyboard and page structure were checked by script.** No one has tried the page with a real screen reader yet.
+
+## Known issues, not fixed this week
+
+- **The Vercel copy of the API crashes:** `/api/health` returns 500 (`FUNCTION_INVOCATION_FAILED`). The page uses the Render backend.
+- **Supabase was offline when this work started** (2027-01-01: its address did not exist, and `/api/dao/metrics` returned 503). The same project is online again and is used for the event tables; no new project was made. Only `functions/sql/transparency.sql` is meant to be run there.
+- **The automatic payout path is kept off.** `functions/oracle.ts` pays everyone in `user_preferences` who turned on Auto Collect, and fills missing details with made-up defaults. The project owner is renaming that table to `user_preferences_off`, so the lookup fails, is logged, and starts no payout. While it is off, `/api/preferences` returns an error, so Auto Collect settings cannot be loaded or saved. Do not rename the table back, recreate it, or run `functions/sql/existing-tables.sql`, until that code is fixed.
+- **The existing event listener (`functions/listener.ts`) never matches vault events.** It was left alone on purpose: with a working filter, each `payout_claimed` would start the payout notification and PDAX off-ramp code, and each `subscribe` would create a certificate.
+- **Firestore rules are open to everyone.** A fix comes as its own change, before the verification queue.
+
+## Run it yourself
+
+```bash
+cd contracts && CARGO_BUILD_JOBS=1 cargo test --workspace
+cd functions && npm test
+cd frontend && npx vitest run && npm run build
+node scripts/month2/vault_upgrade.mjs verify-event dry-run                # sends nothing
+APP_URL=http://localhost:5191 node scripts/month2/week3_capture.cjs       # needs the production build and a backend running
+```
