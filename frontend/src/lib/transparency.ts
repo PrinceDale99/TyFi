@@ -229,3 +229,13 @@ export const readDisputeWindow = async (): Promise<Read<number>> => {
   const secs = await readVault('get_dispute_window').then(Number, () => NaN);
   return Number.isFinite(secs) && secs > 0 ? secs : FAILED;
 };
+
+export interface LiveHold { hold: ConsensusHoldInfo | null; claimable: boolean }
+export type HoldReads = Record<string, Read<LiveHold>>;
+export const holdKey = (e: ChainEvent) => `${e.typhoonId}|${e.region}`;
+export const readHolds = (keys: string[]): Promise<HoldReads> =>
+  readEach(keys, async (key) => {
+    const args = key.split('|');
+    const [hold, claimable] = await Promise.all([readVault('get_consensus_hold', ...args), readVault('is_claimable', ...args)]);
+    return { hold: toConsensusHold(hold), claimable: claimable === true };
+  });
