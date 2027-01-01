@@ -31,6 +31,8 @@ describe('transparency page', () => {
     expect(page).toContain('Reported damage: 85%');
     expect(page).toContain('Review period for new reports: 10 minutes');
     expect(page).toContain('Dec 25, 2026, 5:43 PM PHT');
+    expect(page).toContain('Review period ended: Dec 25, 2026, 5:53 PM PHT');
+    expect(page).not.toContain('Review period ends');
     expect(count(page, 'Month 1')).toBe(3); // two claims and one verification
   });
 
@@ -94,6 +96,8 @@ describe('transparency page', () => {
       holds: { [holdKey(created)]: { hold: { createdAt: Date.parse(at) / 1000, releaseAt: NOW / 1000 + 125, cancelled: false }, claimable: false } },
     });
     expect(page).toContain('Time left: 2m 05s');
+    expect(page).toContain('Review period ends: Jan 1, 2027');
+    expect(page).not.toContain('Review period ended');
     expect(page).toContain(' On hold<');
     expect(page).toContain('Storm alert for Bicol Region, storm PAENG.');
     expect(page).toContain('transaction is not in our records yet');
