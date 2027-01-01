@@ -97,6 +97,10 @@ const Unavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
   );
 };
 
+const ALERT_LOOK: Record<PastAlert['outcome'], [LucideIcon, Tone]> = {
+  cleared: [CheckCircle2, 'good'], replaced: [History, 'plain'], expired: [Clock, 'plain'], ended: [CheckCircle2, 'plain'], unknown: [HelpCircle, 'wait'],
+};
+
 export interface TransparencyViewProps {
   timeline: Timeline;
   /** Null while being read for the first time. */
@@ -118,6 +122,7 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
   const ofType = (type: ChainEvent['type']) => (events ?? []).filter((e) => e.type === type);
 
   const active = alerts ? activeAlerts(events ?? [], alerts, nowMs) : [];
+  const past = pastAlerts(events ?? [], alerts ?? {}, nowMs);
   const unread = alerts ? Object.keys(alerts).filter((r) => alerts[r] === FAILED) : [];
   const message =
     backend === 'slow' && events ? t('transparency.slow')
@@ -178,6 +183,21 @@ export const TransparencyView: React.FC<TransparencyViewProps> = ({ timeline, al
               <>
                 <p className="text-sm text-amber-100">{t('transparency.alerts.someFailed', { regions: unread.map(regionName).join(', ') })}</p>
                 <Unavailable onRetry={onRetry} />
+              </>
+            )}
+            {past.length > 0 && (
+              <>
+                <h3 className="pt-2 font-bold text-slate-200">{t('transparency.earlier')}</h3>
+                <List>
+                  {past.map(({ event, outcome, endedBy }) => {
+                    const [icon, tone] = ALERT_LOOK[outcome];
+                    const time = endedBy ? manila(endedBy.at) : formatManila(event.data.expiresAt!);
+                    return (
+                      <Entry key={event.id} event={event} endedBy={endedBy} sentence={t('transparency.alerts.past', place(event))}
+                        status={!alerts && outcome === 'unknown' ? t('transparency.loading') : <Status icon={icon} tone={tone}>{t(`transparency.alerts.status.${outcome}`, { time })}</Status>} />
+                    );
+                  })}
+                </List>
               </>
             )}
           </Section>
