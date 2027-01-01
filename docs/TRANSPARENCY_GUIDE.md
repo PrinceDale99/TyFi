@@ -62,4 +62,10 @@ Example: [storm W2B, 25 December 2026](https://stellar.expert/explorer/testnet/t
 - Look for `guardian_cancel_hold(…, "W2B_45405a0fb535217b", "Eastern_Visayas")`. The long codes before the storm name are the two guardians' keys and signatures.
 - Our page shows this storm twice under Held payouts: the false report of 100% that was cancelled, and the corrected report of 40% that came after it.
 
+### A paid claim
+Example: [200 XLM, 25 December 2026](https://stellar.expert/explorer/testnet/tx/ec30638433d429a1c4410d152f9c1664dde497d2742c15344b5f467817056a7f)
+
+- Look for `claim_payout(GBF7…I7KM, "W1_FARM_1", "Wet_Season_2026", "W2A_669705be11e59713") → 2000000000`: the farmer, the farm, the season, the storm and the amount paid.
+- The amount is in stroops, the smallest unit. Divide by 10,000,000: `2000000000` is 200 XLM.
+
 If anything on the page does not match Stellar Expert, Stellar Expert is right. Please tell us.
