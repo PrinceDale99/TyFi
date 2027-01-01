@@ -50,4 +50,16 @@ Example: [Eastern Visayas, 21 December 2026](https://stellar.expert/explorer/tes
 - The [transaction that ended it](https://stellar.expert/explorer/testnet/tx/8e9c3c7a1a5a593c331110ae2f645e063af3a2a57bd1fe59ac1c51cdb13fc7be) names the same region.
 - An alert can also end by itself at its expiry time. Then there is no second transaction.
 
+### A held payout
+Example: [storm W2A, 25 December 2026](https://stellar.expert/explorer/testnet/tx/c8d6142d6139fa26db69b7512ed1ef1937ffdff8fec84630835308a8cd46c0f9)
+
+- Look for `submit_weather_report(…, "W2A_669705be11e59713", "Eastern_Visayas", 80, 160)`. The `80` is the reported damage in percent. This report is what put the payouts on hold.
+- It was processed at 09:43 UTC, which is 5:43 PM in the Philippines. The review period was 10 minutes, so our page says it ended at 5:53 PM.
+
+### A cancellation
+Example: [storm W2B, 25 December 2026](https://stellar.expert/explorer/testnet/tx/572f0390f5633ba1e811f7704538f223312008f668d15ad7e95747c064b21e8d)
+
+- Look for `guardian_cancel_hold(…, "W2B_45405a0fb535217b", "Eastern_Visayas")`. The long codes before the storm name are the two guardians' keys and signatures.
+- Our page shows this storm twice under Held payouts: the false report of 100% that was cancelled, and the corrected report of 40% that came after it.
+
 If anything on the page does not match Stellar Expert, Stellar Expert is right. Please tell us.
