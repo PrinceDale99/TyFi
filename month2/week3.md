@@ -136,7 +136,6 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 - **Team test data.** Every storm shown so far is the team's own test.
 - **The list of early verifications may be incomplete**, because there was no event to search for.
 - **With a sleeping backend, recent events appeared after about 13 seconds** in the browser check: 8 seconds of waiting, then the time RPC needs to search 7 days.
-- **Cebuano and Waray need a native speaker.** The lines are in [`week3-translations-to-check.md`](week3-translations-to-check.md).
 - **Keyboard and page structure were checked by script.** No one has tried the page with a real screen reader yet.
 
 ## Keeping the event history complete
