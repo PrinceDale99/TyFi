@@ -266,6 +266,20 @@ test('the API refuses bad parameters and limits page size and request rate', asy
   assert.equal((await get()).status, 429);
 });
 
+test('the API returns only the listed public fields', async (t) => {
+  const leaky = { ...SEED.events[0], farmerName: 'x', stored_at: 'x', data: { ...SEED.events[0].data, phoneNumber: 'x', latitude: 1 } } as unknown as ChainEvent;
+  const store = await storeWith([leaky, ...SEED.events.slice(1)]);
+  const { body } = await (await serve(t, () => store))('?limit=100');
+  const allowed = new Set(['id', 'type', 'ledger', 'at', 'txHash', 'region', 'typhoonId', 'source', 'data']);
+  const allowedData = new Set(['expiresAt', 'releaseAt', 'cancelledAt', 'damagePercent', 'farmer', 'farmId', 'amountStroops', 'isVerified']);
+  for (const e of body.events) {
+    for (const k of Object.keys(e)) assert.ok(allowed.has(k), k);
+    for (const k of Object.keys(e.data)) assert.ok(allowedData.has(k), k);
+    assert.ok((CHAIN_EVENT_TYPES as readonly string[]).includes(e.type));
+  }
+  assert.deepEqual(Object.keys(body).sort(), ['contractId', 'events', 'gaps', 'lastLedger', 'lastUpdatedAt', 'network', 'nextBefore', 'savedRecordsOnly']);
+});
+
 // ── Supabase ───────────────────────────────────────────────────────────────
 
 test('the Supabase store ignores duplicates, asks only for this vault and reports errors', async () => {
