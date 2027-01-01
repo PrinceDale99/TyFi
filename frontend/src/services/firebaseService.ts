@@ -138,6 +138,7 @@ export const registerForSubsidy = async (farmerAddress: string, farm: any, netwo
 
 /**
  * Retrieves all active subsidy requests for sponsors to browse.
+ * Null means they could not be read, which is not the same as none.
  */
 export const getActiveSubsidyRequests = async (network: string = 'testnet') => {
   try {
@@ -157,12 +158,12 @@ export const getActiveSubsidyRequests = async (network: string = 'testnet') => {
     });
   } catch (e) {
     console.error("Error getting subsidy requests: ", e);
-    return [];
+    return null;
   }
 };
 
 /**
- * Retrieves farms that a specific sponsor has funded.
+ * Retrieves farms that a specific sponsor has funded. Null means they could not be read.
  */
 export const getSponsoredFarms = async (sponsorAddress: string, network: string = 'testnet') => {
   try {
@@ -183,7 +184,7 @@ export const getSponsoredFarms = async (sponsorAddress: string, network: string 
     });
   } catch (e) {
     console.error("Error getting sponsored farms: ", e);
-    return [];
+    return null;
   }
 };
 
@@ -223,6 +224,7 @@ export const registerSponsor = async (walletAddress: string, sponsorInfo: any, n
 
 /**
  * Retrieves a user's unified profile (role, farms, etc.) from Firebase.
+ * Null: there is none. Undefined: it could not be read.
  */
 export const getUserProfile = async (walletAddress: string, network: string = 'testnet') => {
   try {
@@ -234,7 +236,7 @@ export const getUserProfile = async (walletAddress: string, network: string = 't
     return null;
   } catch (e) {
     console.error("Error getting user profile: ", e);
-    return null;
+    return undefined;
   }
 };
 
