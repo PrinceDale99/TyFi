@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import current from '../../../contracts/deployments/current.json';
 import seed from '../../../functions/data/transparency-seed.json';
+import pageSeed from '../data/transparency-seed.json';
 import ceb from '../locales/ceb.json';
 import en from '../locales/en.json';
 import tl from '../locales/tl.json';
@@ -8,7 +9,7 @@ import war from '../locales/war.json';
 import type { ChainEvent } from './chainEventDecode';
 import {
   FAILED, VAULT_ID, activeAlerts, fetchBackendEvents, followTimeline, formatStroops, holdEntries, holdKey, holdsToRead, isTeamTest, isTestStorm, pastAlerts, readEach,
-  regionName, regionSymbol, regionsToCheck, type BackendEvents, type HoldReads, type RecentEvents, type Timeline,
+  regionName, regionSymbol, regionsToCheck, type BackendEvents, type HoldReads, type RecentEvents, type SavedRecords, type Timeline,
 } from './transparency';
 
 const SEED = seed.events as ChainEvent[];
@@ -144,11 +145,11 @@ describe('loading', () => {
   const recentEvents: RecentEvents = { events: [ev('hold_created', 900)], fromLedger: 500 };
 
   /** Runs the loader on a fake clock for `ms` and returns what the page was told. */
-  async function follow(backend: () => Promise<BackendEvents>, recent: () => Promise<RecentEvents>, ms: number) {
+  async function follow(backend: (signal: AbortSignal) => Promise<BackendEvents>, recent: () => Promise<RecentEvents>, ms: number, saved?: SavedRecords) {
     vi.useFakeTimers();
     const seen: Timeline[] = [];
     const stop = new AbortController();
-    void followTimeline({ backend, recent }, (x) => seen.push(x), stop.signal);
+    void followTimeline({ backend, recent, saved }, (x) => seen.push(x), stop.signal);
     await vi.advanceTimersByTimeAsync(ms);
     stop.abort();
     vi.useRealTimers();
@@ -193,6 +194,54 @@ describe('loading', () => {
     const seen = await follow(async () => stored({ savedRecordsOnly: true }), async () => recentEvents, 1_000);
     expect(seen.at(-1)!.events).toHaveLength(2);
     expect(seen.at(-1)!.gaps).toEqual([{ fromLedger: 101, toLedger: 499 }]);
+  });
+
+  describe('with the page’s own saved records', () => {
+    const saved = pageSeed as SavedRecords;
+    const through = saved.coveredThroughLedger;
+    const nothingOld: RecentEvents = { events: [], fromLedger: through + 1 };
+    const no = async () => { throw new Error('down'); };
+    const answers: Record<string, () => Response> = {
+      '429 with a challenge page': () => new Response('<html>Just a moment...</html>', { status: 429, headers: { 'content-type': 'text/html' } }),
+      '429 without a body': () => new Response(null, { status: 429 }),
+      '403 challenge': () => new Response('<html>', { status: 403 }),
+      'a web page instead of data': () => new Response('<html>', { status: 200 }),
+    };
+
+    it('are the same file as the backend’s', () => expect(pageSeed).toEqual(seed));
+
+    it.each(Object.keys(answers))('all show when the backend answers with %s and the RPC has nothing old', async (name) => {
+      const last = (await follow((s) => fetchBackendEvents(s, async () => answers[name]()), async () => nothingOld, 1_000, saved)).at(-1)!;
+      expect(last).toMatchObject({ backend: 'down', failed: false, savedUntil: saved.savedAt, recentRead: true, gaps: [] });
+      expect(last.events!.map((e) => e.id)).toEqual(SEED.map((e) => e.id).sort().reverse());
+    });
+
+    it('join recent events without repeating one that is in both', async () => {
+      const again: ChainEvent = { ...SEED.at(-1)!, source: 'rpc' };
+      const fresh = ev('farmer_verified', 9_000_000_000, { id: '9000000000000000000-0000000001' });
+      const last = (await follow(no, async () => ({ events: [again, fresh], fromLedger: through }), 1_000, saved)).at(-1)!;
+      expect(last.events).toHaveLength(SEED.length + 1);
+      expect(last.events![0]).toBe(fresh);
+      expect(last.events!.find((e) => e.id === again.id)!.source).toBe('rpc');
+    });
+
+    it('name the ledgers that neither covers', async () => {
+      const last = (await follow(no, async () => ({ events: [], fromLedger: through + 50 }), 1_000, saved)).at(-1)!;
+      expect(last.gaps).toEqual([{ fromLedger: through + 1, toLedger: through + 49 }]);
+    });
+
+    it('show with their own date when the RPC is down too', async () => {
+      const last = (await follow(no, no, 1_000, saved)).at(-1)!;
+      expect(last).toMatchObject({ failed: false, recentRead: false, lastUpdatedAt: saved.savedAt });
+      expect(last.events).toHaveLength(SEED.length);
+    });
+
+    it('give way to the backend, and are not used for another vault', async () => {
+      const done = (await follow(after(20_000, stored()), async () => nothingOld, 21_000, saved)).at(-1)!;
+      expect(done).toMatchObject({ backend: 'ok', savedUntil: null });
+      expect(done.events).toHaveLength(1);
+      expect((await follow(no, no, 1_000, { ...saved, contractId: 'other' })).at(-1)).toMatchObject({ failed: true, events: null });
+    });
   });
 
   it('follows the backend’s pages and refuses an unexpected answer', async () => {

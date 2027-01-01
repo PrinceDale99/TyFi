@@ -62,6 +62,8 @@ export interface BackendEvents {
   truncated: boolean;
 }
 export interface RecentEvents { events: ChainEvent[]; fromLedger: number }
+/** The saved records that ship with the page (src/data/transparency-seed.json). */
+export interface SavedRecords { contractId: string; coveredThroughLedger: number; savedAt: string; events: ChainEvent[] }
 
 const MAX_API_PAGES = 10;
 
@@ -111,6 +113,10 @@ export interface Timeline {
   truncated: boolean;
   lastUpdatedAt: string | null;
   gaps: LedgerGap[];
+  /** Date of the page's own saved records, while they stand in for the backend. */
+  savedUntil: string | null;
+  /** True once the last 7 days have been read from the RPC. */
+  recentRead: boolean;
 }
 
 const merge = (...lists: ChainEvent[][]): ChainEvent[] =>
@@ -125,6 +131,8 @@ const sleep = (ms: number, signal: AbortSignal) =>
 export interface TimelineDeps {
   backend: (signal: AbortSignal) => Promise<BackendEvents>;
   recent: () => Promise<RecentEvents>;
+  /** Shown while the backend has not answered. Ignored when they are from another vault. */
+  saved?: SavedRecords;
   now?: () => Date;
   slowMs?: number;
   retryMs?: number;
@@ -134,10 +142,11 @@ export interface TimelineDeps {
 /**
  * Keeps the history up to date until `signal` aborts. The free backend can take
  * about 40 seconds to wake, so after `slowMs` recent events come straight from
- * the RPC while the backend is still being asked.
+ * the RPC while the backend is still being asked. The RPC keeps only 7 days, so
+ * the page's saved records are shown with them.
  */
 export async function followTimeline(
-  { backend, recent, now = () => new Date(), slowMs = 8_000, retryMs = 15_000, refreshMs = 60_000 }: TimelineDeps,
+  { backend, recent, saved, now = () => new Date(), slowMs = 8_000, retryMs = 15_000, refreshMs = 60_000 }: TimelineDeps,
   publish: (t: Timeline) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -150,20 +159,24 @@ export async function followTimeline(
   const emit = () => {
     if (signal.aborted) return;
     const gaps = [...(stored?.gaps ?? [])];
+    const own = !stored && state !== 'loading' && saved?.contractId === VAULT_ID ? saved : null;
     // Saved records end at a fixed ledger; the RPC may start later than that.
-    if (stored?.savedRecordsOnly && stored.lastLedger !== null && live && live.fromLedger > stored.lastLedger + 1) {
-      gaps.push({ fromLedger: stored.lastLedger + 1, toLedger: live.fromLedger - 1 });
+    const savedThrough = own?.coveredThroughLedger ?? (stored?.savedRecordsOnly ? stored.lastLedger : null);
+    if (savedThrough !== null && live && live.fromLedger > savedThrough + 1) {
+      gaps.push({ fromLedger: savedThrough + 1, toLedger: live.fromLedger - 1 });
     }
     const useLive = live && (!stored || stored.savedRecordsOnly || state !== 'ok');
     publish({
-      events: stored || live ? merge(stored?.events ?? [], live?.events ?? []) : null,
+      events: stored || live || own ? merge(own?.events ?? [], stored?.events ?? [], live?.events ?? []) : null,
       stored: stored !== null,
       backend: state,
-      failed: !stored && !live && state === 'down' && recentFailed,
+      failed: !stored && !live && !own && state === 'down' && recentFailed,
       savedRecordsOnly: stored?.savedRecordsOnly ?? false,
       truncated: stored?.truncated ?? false,
-      lastUpdatedAt: useLive ? live!.readAt : stored?.lastUpdatedAt ?? null,
+      lastUpdatedAt: useLive ? live!.readAt : stored?.lastUpdatedAt ?? own?.savedAt ?? null,
       gaps,
+      savedUntil: own?.savedAt ?? null,
+      recentRead: live !== null,
     });
   };
   const readRecent = () => {
