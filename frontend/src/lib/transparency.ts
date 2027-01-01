@@ -41,3 +41,40 @@ export const regionsToCheck = (events: ChainEvent[]): string[] => [
 /** Storm ids the team used for its own testnet runs. None of them was a real typhoon report. */
 export const isTestStorm = (id: string | null) => id !== null && /^(SIMULATED|GUARDIAN_TEST|W2[AB]_[0-9a-f]{16}|ODETTE_2026|KRISTINE_2026)$/.test(id);
 export const isMonth1 = (e: ChainEvent) => e.at < '2026-12-01';
+
+// ── Loading the history ────────────────────────────────────────────────────
+
+export interface LedgerGap { fromLedger: number; toLedger: number }
+export interface BackendEvents {
+  events: ChainEvent[];
+  savedRecordsOnly: boolean;
+  lastLedger: number | null;
+  lastUpdatedAt: string | null;
+  gaps: LedgerGap[];
+  /** True when there are more entries than the page loads. */
+  truncated: boolean;
+}
+export interface RecentEvents { events: ChainEvent[]; fromLedger: number }
+
+const MAX_API_PAGES = 10;
+
+/** Everything the backend has stored. Throws when it does not answer properly. */
+export async function fetchBackendEvents(signal?: AbortSignal, fetchFn: typeof fetch = fetch): Promise<BackendEvents> {
+  const events: ChainEvent[] = [];
+  let first: Omit<BackendEvents, 'events' | 'truncated'> | null = null;
+  let before: string | null = null;
+  for (let i = 0; i < MAX_API_PAGES; i++) {
+    const timeout = AbortSignal.timeout(60_000);
+    const res: Response = await fetchFn(`${BACKEND_URL}/api/transparency/events?limit=100${before ? `&before=${before}` : ''}`, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json() as Partial<BackendEvents> & { contractId?: string; nextBefore?: string | null };
+    if (!Array.isArray(body.events) || body.contractId !== VAULT_ID) throw new Error('unexpected answer');
+    events.push(...body.events);
+    first ??= { savedRecordsOnly: body.savedRecordsOnly === true, lastLedger: body.lastLedger ?? null, lastUpdatedAt: body.lastUpdatedAt ?? null, gaps: body.gaps ?? [] };
+    before = body.nextBefore ?? null;
+    if (!before) break;
+  }
+  return { ...first!, events, truncated: before !== null };
+}
