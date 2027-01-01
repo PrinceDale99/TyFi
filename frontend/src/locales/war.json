@@ -130,6 +130,25 @@
         "unavailable": "Diri makuha an yana nga kahimtang"
       }
     },
+    "damage": "Ginreport nga kadaot: {{percent}}%",
+    "cancels": {
+      "title": "Mga pagkansela han guardian",
+      "empty": "Waray pagkansela",
+      "entry": "Ginkansela han mga guardian han kooperatiba an report para ha bagyo {{storm}} ha {{region}}. Waray ginbayad base hito nga report."
+    },
+    "verifications": {
+      "title": "Mga beripikasyon han parag-uma",
+      "empty": "Waray beripikasyon",
+      "entry": "Gin-verify han kooperatiba an parag-uma {{farmer}}.",
+      "removed": "Ginkuha han kooperatiba an beripikasyon han parag-uma {{farmer}}.",
+      "about": "An mga beripikasyon antes han Enero 2027 tikang ha mga transaksyon nga nakalista ha amon mga rekord han pagsari, salit bangin diri kompleto an mga nauna."
+    },
+    "claims": {
+      "title": "Nabaydan nga mga claim",
+      "empty": "Waray nabaydan nga claim",
+      "entry": "Ginbaydan an parag-uma {{farmer}} para ha bagyo {{storm}} ha uma nga {{farm}}.",
+      "amount": "Kantidad nga ginbayad: {{amount}} XLM"
+    },
     "duration": {
       "seconds": "{{n}} nga segundo",
       "minutes": "{{n}} nga minuto",
