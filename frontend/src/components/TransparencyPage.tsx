@@ -48,3 +48,28 @@ const OutLink: React.FC<{ href: string; children: React.ReactNode; hash?: string
     </a>
   );
 };
+
+const Entry: React.FC<{ event: ChainEvent | null; sentence: string; status?: React.ReactNode; endedBy?: ChainEvent | null; children?: React.ReactNode }> = ({ event, sentence, status, endedBy, children }) => {
+  const { t } = useTranslation();
+  return (
+    <li className="space-y-2 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
+      <p className="break-words font-semibold text-white">{sentence}</p>
+      {status && <div>{status}</div>}
+      {children}
+      {event && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+            <time dateTime={event.at}>{manila(event.at)}</time>
+            {isMonth1(event) && <Tag>{t('transparency.month1')}</Tag>}
+            {isTestStorm(event.typhoonId) && <Tag>{t('transparency.teamTest')}</Tag>}
+            {event.source !== 'rpc' && <Tag>{t('transparency.savedRecord')}</Tag>}
+          </div>
+          <div className="flex flex-wrap gap-x-6">
+            <OutLink href={txUrl(event.txHash)} hash={event.txHash}>{t('transparency.txLink')}</OutLink>
+            {endedBy && <OutLink href={txUrl(endedBy.txHash)} hash={endedBy.txHash}>{t('transparency.endTxLink')}</OutLink>}
+          </div>
+        </>
+      )}
+    </li>
+  );
+};
