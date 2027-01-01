@@ -156,6 +156,33 @@ async function main() {
         check(await has(page, 'Older entries are still loading', 13_000), `slow backend: recent events after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
         check(await has(page, 'Amount paid: 212.5 XLM', 30_000) && !(await page.evaluate(() => document.body.innerText.includes('still loading'))), 'slow backend: older entries appear once it answers');
       })(),
+      (async () => {
+        // Mocked: one alert and one hold that ends in 40 seconds.
+        const now = Math.floor(Date.now() / 1000);
+        const [created, release] = [now - 560, now + 40];
+        const u64 = (n) => nativeToScVal(BigInt(n), { type: 'u64' });
+        const struct = (o) => xdr.ScVal.scvMap(Object.keys(o).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: o[k] })));
+        const at = new Date(created * 1000).toISOString();
+        const ev = (n, type, data, txHash) => ({ id: `009999999999999999${n}-0000000000`, type, ledger: 1, at, txHash, region: 'Bicol_Region', typhoonId: 'MOCKED', data, source: 'rpc' });
+        const hash = '0'.repeat(64);
+        let settled = false;
+        const page = await open(browser, SIZES[1], {
+          seedEvents: { contractId: 'CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR', nextBefore: null, gaps: [], savedRecordsOnly: false, lastLedger: 1, lastUpdatedAt: new Date().toISOString(), events: [ev(3, 'storm_alert_set', { expiresAt: now + 7200 }, hash), ev(2, 'consensus_reached', { damagePercent: 60 }, hash), ev(1, 'hold_created', { releaseAt: release }, hash)] },
+          mock: (fn, args) => {
+            if (fn === 'get_storm_alert' && args[0] === 'Bicol_Region') return struct({ typhoon_id: xdr.ScVal.scvSymbol('MOCKED'), set_at: u64(created), expires_at: u64(now + 7200), set_by: xdr.ScVal.scvSymbol('x') });
+            if (fn === 'get_consensus_hold') return struct({ release_at: u64(release), created_at: u64(created), cancelled: xdr.ScVal.scvBool(false), released: xdr.ScVal.scvBool(false) });
+            if (fn === 'is_claimable') return xdr.ScVal.scvBool(settled);
+          },
+        });
+        pages.push(page);
+        check(await has(page, 'Time left:', 15_000), 'mocked hold: countdown is shown');
+        check(await has(page, 'Storm alert for Bicol Region, storm MOCKED. It ends on', 15_000), 'mocked alert: shown as active');
+        await page.evaluate(() => { const d = document.createElement('p'); d.textContent = 'MOCKED: invented alert and hold, for layout only'; d.style.cssText = 'background:#facc15;color:#000;font-weight:800;padding:12px;margin:0'; document.body.prepend(d); });
+        await shot(page, 'mocked-active-alert-and-hold-phone390');
+        check(await has(page, 'Checking the vault', 50_000), 'mocked hold: at zero it asks the vault and does not open by itself');
+        settled = true;
+        check(await has(page, 'Window ended, open for claims', 15_000), 'mocked hold: opens once the vault says so');
+      })(),
     ]);
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
 
