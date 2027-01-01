@@ -117,3 +117,40 @@ it('labels the team’s own test storms only', () => {
 it('uses the vault in current.json', () => {
   expect(VAULT_ID).toBe(current.contracts.typhoon_resilience_vault.address);
 });
+
+describe('loading', () => {
+  const stored = (over: Partial<BackendEvents> = {}): BackendEvents => ({ events: [ev('hold_created', 100)], savedRecordsOnly: false, lastLedger: 100, lastUpdatedAt: '2027-01-01T00:00:00.000Z', gaps: [], truncated: false, ...over });
+  const recentEvents: RecentEvents = { events: [ev('hold_created', 900)], fromLedger: 500 };
+
+  /** Runs the loader on a fake clock for `ms` and returns what the page was told. */
+  async function follow(backend: () => Promise<BackendEvents>, recent: () => Promise<RecentEvents>, ms: number) {
+    vi.useFakeTimers();
+    const seen: Timeline[] = [];
+    const stop = new AbortController();
+    void followTimeline({ backend, recent }, (x) => seen.push(x), stop.signal);
+    await vi.advanceTimersByTimeAsync(ms);
+    stop.abort();
+    vi.useRealTimers();
+    return seen;
+  }
+  const after = (ms: number, v: BackendEvents) => () => new Promise<BackendEvents>((r) => setTimeout(() => r(v), ms));
+
+  it('a quick backend needs no RPC', async () => {
+    const recent = vi.fn(async () => recentEvents);
+    const seen = await follow(after(500, stored()), recent, 7_000);
+    expect(seen[0]).toMatchObject({ events: null, backend: 'loading', failed: false });
+    expect(seen.at(-1)).toMatchObject({ backend: 'ok', lastUpdatedAt: '2027-01-01T00:00:00.000Z' });
+    expect(recent).not.toHaveBeenCalled();
+  });
+
+  it('after 8 seconds recent events are shown while a sleeping backend is still asked', async () => {
+    const slow = after(40_000, stored());
+    const waiting = await follow(slow, async () => recentEvents, 9_000);
+    expect(waiting.at(-1)).toMatchObject({ backend: 'slow', stored: false });
+    expect(waiting.at(-1)!.events).toEqual(recentEvents.events);
+    const done = await follow(slow, async () => recentEvents, 41_000);
+    expect(done.at(-1)).toMatchObject({ backend: 'ok', stored: true });
+    expect(done.at(-1)!.events).toHaveLength(2);
+  });
+
+});
