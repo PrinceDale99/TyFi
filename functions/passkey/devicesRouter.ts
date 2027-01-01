@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { StrKey } from '@stellar/stellar-sdk';
 
 import { logEvent } from '../logger';
+import { isUseful, readProfile, type ProfileStore } from '../savedProfile';
 import type { PasskeyConfig } from './config';
 import { createDeviceStore, type DeviceStore } from './deviceStore';
 import { KeyValidationError, parseKeyId, parsePublicKey } from './keys';
@@ -18,6 +19,7 @@ import { AssertionError, verifyAssertion, type AssertionInput } from './webauthn
  *   POST /devices/challenge                    { wallet } → one-time challenge
  *   POST /devices/session                      { wallet, challengeId, assertion } → session token
  *   GET  /devices                              (session) → devices with name, type, IPs
+ *   GET  /devices/profile                      (session) → the wallet's saved TyFi profile
  *   POST /devices/:keyId/removed               (session) → confirm an on-chain remove_signer
  *   POST /devices/pairing                      (session) → one-time pairing code
  *   GET  /devices/pairing                      (session) → code status + device awaiting approval
@@ -38,7 +40,7 @@ const fail = (res: Response, status: number, code: string, message: string) => r
 
 const clientIp = (req: Request) => (req.ip || '').replace(/^::ffff:/, '') || 'unknown';
 
-export function registerDeviceRoutes(router: Router, deps: { relayer: PasskeyRelayer; config: PasskeyConfig }): {
+export function registerDeviceRoutes(router: Router, deps: { relayer: PasskeyRelayer; config: PasskeyConfig; profiles?: () => ProfileStore | null }): {
   recordNewWallet: (wallet: string, keyId: string, req: Request) => Promise<void>;
 } {
   const { relayer, config } = deps;
@@ -104,6 +106,20 @@ export function registerDeviceRoutes(router: Router, deps: { relayer: PasskeyRel
     }
     res.set('Cache-Control', 'no-store');
     res.json({ devices: live.map(({ wallet: _w, removedAt: _r, ...d }) => ({ ...d, current: d.keyId === claims.keyId })) });
+  }));
+
+  router.get('/devices/profile', limiter(60_000, 20), guard(async (req, res) => {
+    const claims = authed(req, res);
+    if (!claims) return;
+    res.set('Cache-Control', 'no-store');
+    const store = deps.profiles?.();
+    if (!store) return fail(res, 503, 'PROFILE_UNAVAILABLE', 'Saved profiles cannot be read right now');
+    const own = await readProfile(store, claims.wallet, config.network);
+    if (isUseful(own)) return res.json({ profile: own });
+    // A wallet linked to an older account uses that account's profile. Both had to sign the link.
+    const account = await relayer.getLinkedAccount(claims.wallet);
+    const linked = account ? await readProfile(store, account, config.network) : null;
+    res.json({ profile: isUseful(linked) ? linked : own });
   }));
 
   router.post('/devices/:keyId/removed', limiter(60_000, 20), guard(async (req, res) => {

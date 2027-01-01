@@ -171,6 +171,16 @@ export const signTx = async (xdrString: string, network: 'testnet' | 'mainnet') 
   return signResult.signedTxXdr;
 };
 
+/** Asks the connected wallet to sign a text message (SEP-53). Never a transaction. */
+export const signTextMessage = async (message: string, address: string, network: 'testnet' | 'mainnet') => {
+  initKit(network);
+  const { signedMessage, signerAddress } = await StellarWalletsKit.signMessage(message, {
+    address,
+    networkPassphrase: NETWORK_CONFIGS[network].passphrase
+  });
+  return { signature: signedMessage, signer: signerAddress };
+};
+
 // ─── Tracked Soroban Transaction Pipeline ────────────────────────────────────
 // Every vault and DAO write goes through executeTrackedTx so the analytics funnel
 // (initiated → signed → confirmed / failed) is captured consistently.
