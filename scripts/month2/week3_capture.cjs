@@ -184,6 +184,31 @@ async function main() {
         check(await has(page, 'Window ended, open for claims', 15_000), 'mocked hold: opens once the vault says so');
       })(),
     ]);
+    // The links that lead here: landing page, and the app menu at both sizes.
+    await Promise.all([['landing page', SIZES[0], false], ['app menu', SIZES[0], true], ['app menu', SIZES[1], true]].map(async ([name, size, signedIn]) => {
+      const context = await browser.createBrowserContext();
+      const page = await context.newPage();
+      await page.setViewport({ width: size[1], height: size[2] });
+      // The app may save a profile once someone is signed in, so nothing leaves this computer.
+      await page.setRequestInterception(true);
+      page.on('request', (req) => (/^(data|blob):/.test(req.url()) || req.url().startsWith(APP) ? req.continue() : req.abort()));
+      if (signedIn) await page.evaluateOnNewDocument((farmer) => {
+        const session = {
+          network: 'testnet', isWalletConnected: 'true', walletAddress: farmer, [`legal_consent_testnet_${farmer}`]: 'true', [`role_testnet_${farmer}`]: 'farmer',
+          [`testnet_${farmer}`]: JSON.stringify({ farms: [], isVerified: true, hasAgreedToLegal: true, claims: [], profileForm: { farmerName: 'Demo Farmer', region: 'Eastern Visayas', rsbsaNumber: 'demo', phoneNumber: 'demo', uploadedRsbsa: 'verified', uploadedValidId: 'verified', isSeekingAssistance: false } }),
+        };
+        for (const [k, v] of Object.entries(session)) localStorage.setItem(`typhoon_vault_${k}`, v);
+      }, evidence()['w1.verify_farmer_user_1'].farmer);
+      await page.goto(APP, { waitUntil: 'domcontentloaded' });
+      const visible = () => page.waitForFunction(() => [...document.querySelectorAll('a[href="/transparency"]')].some((a) => a.offsetParent && a.getBoundingClientRect().height >= 20), { timeout: 15_000 }).then(() => true, () => false);
+      if (signedIn && size[1] < 768) {
+        await page.waitForFunction(() => document.querySelector('button[aria-label="Open menu"]'), { timeout: 15_000 }).catch(() => {});
+        await page.evaluate(() => document.querySelector('button[aria-label="Open menu"]')?.click());
+      }
+      const ok = await visible();
+      if (ok) await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.evaluate(() => [...document.querySelectorAll('a[href="/transparency"]')].find((a) => a.offsetParent).click())]);
+      check(ok && page.url().endsWith('/transparency'), `${name}, ${size[0]}: link opens the page`);
+    }));
     check(pages.every((p) => p.sent.length === 0), 'no request tried to send anything');
 
     const links = pages.find((p) => p.hashes).hashes;
