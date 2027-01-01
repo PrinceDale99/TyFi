@@ -61,7 +61,8 @@ Closing browser writes had a second effect: new sign-ups and new farms were kept
 - **The owner confirms once.** The same signature or passkey prompt also gives the browser a token that can only save that wallet's profile, for 12 hours with a wallet and 2 hours with a passkey. Signing out removes it, and a backend restart ends it. If changes are waiting and there is no token, the dashboard says they are only on this device and offers **Save to my account**.
 - **Two devices do not overwrite each other.** Every save names the revision it started from (`POST /api/profile/save`). If the cloud copy changed since, the app merges both by farm and by field, then saves again. If both changed the same thing, the device saving last wins. An empty copy never deletes anything in the cloud.
 - The backend accepts only the six listed fields, checks their shape, and limits the size to 200 kB. What the profile says about verification or insurance is never trusted for payouts: the vault checks those itself.
-- Checked in Chrome with a local backend and made-up profiles. Simulated Freighter, phone and laptop: a refused signature, joining an older cloud profile, editing and deleting, the backend being down, and a restarted backend. Virtual passkey: a refused prompt, saving, and reloading. Firestore was replaced by a stand-in, and the live site has not been checked yet.
+- Checked in Chrome with a local backend and made-up profiles. Simulated Freighter, phone and laptop: a refused signature, joining an older cloud profile, editing and deleting, the backend being down, and a restarted backend. Virtual passkey: a refused prompt, saving, and reloading. Firestore was replaced by a stand-in there.
+- Checked on the live site on 2027-01-01 with a team test wallet, demo details and a simulated Freighter: saved in one browser, then loaded in a separate one.
 
 ## Entry check against the evidence files
 
@@ -136,7 +137,6 @@ In [`screenshots/week3/`](screenshots/week3/), at 1280 and 390 px: the full page
 - **Team test data.** Every storm shown so far is the team's own test.
 - **The list of early verifications may be incomplete**, because there was no event to search for.
 - **With a sleeping backend, recent events appeared after about 13 seconds** in the browser check: 8 seconds of waiting, then the time RPC needs to search 7 days.
-- **Cebuano and Waray need a native speaker.** The lines are in [`week3-translations-to-check.md`](week3-translations-to-check.md).
 - **Keyboard and page structure were checked by script.** No one has tried the page with a real screen reader yet.
 
 ## Keeping the event history complete
