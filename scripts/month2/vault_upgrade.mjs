@@ -30,6 +30,13 @@ const RELEASES = {
     previous: '9901fbdfd529ddce3d9401d6b76d82329b4e807e2cbedb3a7739c2ed84054d14',
     probes: simulateSales,
   },
+  // Adds the farmer_verified event to verify_farmer. Nothing else changes.
+  'verify-event': {
+    log: 'month2-verify-event-testnet.json',
+    wasmHash: 'bd56527371124c12659c9ef05501474cd6516d272c1a8fb4911809341756b580',
+    previous: '3a75f5781b3414a064d0afaa07370c1b87a5e18fc6e6c4d39b09cd06487352a5',
+    probes: simulateSales,
+  },
 };
 const release = RELEASES[process.argv[2]];
 if (!release) {

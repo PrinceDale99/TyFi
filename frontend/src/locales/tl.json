@@ -63,5 +63,100 @@
     "search": "Maghanap ng pera...",
     "majorCurrencies": "Pangunahing Pera",
     "asiaPacific": "Asia-Pasipiko"
+  },
+  "transparency": {
+    "menuLink": "Pampublikong Tala",
+    "landingLink": "Tingnan ang pampublikong tala",
+    "back": "Bumalik sa TyFi",
+    "language": "Wika",
+    "title": "Pampublikong tala ng mga bayad sa bagyo",
+    "intro": "Mga naitalang babala ng bagyo, nakabinbing bayad, pagkansela, beripikasyon ng magsasaka at nabayarang claim sa TyFi vault. May link ang bawat tala sa transaksyon nito, kaya masusuri ito ng kahit sino.",
+    "testnet": "Stellar Testnet. Pansubok na pondo lamang, walang tunay na halaga.",
+    "testNote": "Ang mga talang may markang “Pagsubok ng team” ay mga pagsubok ng TyFi team, hindi tunay na bagyo.",
+    "alertSource": "Ang mga babala ng bagyo ay batay sa mga pampublikong bulletin ng PAGASA.",
+    "vault": "Kontrata ng vault",
+    "lastUpdated": "Huling na-update: {{time}}",
+    "savedNote": "Ang mas lumang tala ay mula sa mga na-save na rekord, dahil mga 7 araw lang itinatago ng pampublikong server ng network ang mga event.",
+    "loading": "Naglo-load…",
+    "slow": "Ipinapakita ang mga kamakailang event mula mismo sa network. Naglo-load pa ang mas lumang tala.",
+    "down": "Hindi maabot ang aming server. Mga event lang sa huling 7 araw ang ipinapakita. Sinusubukan ulit.",
+    "stale": "Huminto sa pagsagot ang aming server. Maaaring hindi na bago ang mga talang ito. Sinusubukan ulit.",
+    "savedOnly": "Hindi mabasa ang aming database ngayon. Ipinapakita ang mga na-save na tala at ang huling 7 araw.",
+    "gap": "Hindi naitala ang mga event sa ledger {{from}} hanggang {{to}} at maaaring wala rito.",
+    "truncated": "Ang pinakabagong {{count}} tala lang ang ipinapakita.",
+    "unavailable": "Hindi makuha",
+    "retry": "Subukan ulit",
+    "txLink": "Tingnan ang transaksyon sa Stellar Expert",
+    "endTxLink": "Tingnan ang transaksyong nagtapos nito",
+    "newTab": "bubukas sa bagong tab",
+    "teamTest": "Pagsubok ng team",
+    "month1": "Unang Buwan",
+    "savedRecord": "Na-save na tala",
+    "now": "Ngayon",
+    "earlier": "Nakaraan",
+    "alerts": {
+      "title": "Mga aktibong babala ng bagyo",
+      "about": "Habang aktibo ang babala, hindi makakabili ng bagong proteksyon sa rehiyong iyon.",
+      "empty": "Walang aktibong babala ng bagyo",
+      "checked": "Nasuri ang lahat ng {{count}} rehiyon.",
+      "someFailed": "Hindi nasuri: {{regions}}",
+      "active": "Babala ng bagyo para sa {{region}}, bagyong {{storm}}. Matatapos ito sa {{time}} maliban kung maagang alisin.",
+      "noTx": "Wala pa sa aming tala ang transaksyon ng babalang ito.",
+      "past": "Babala ng bagyo para sa {{region}}, bagyong {{storm}}.",
+      "status": {
+        "active": "Aktibo",
+        "cleared": "Inalis noong {{time}}",
+        "replaced": "Pinalitan ng mas bagong babala",
+        "expired": "Kusang nag-expire noong {{time}}",
+        "ended": "Hindi na aktibo",
+        "unknown": "Hindi makuha ang kasalukuyang estado"
+      }
+    },
+    "holds": {
+      "title": "Mga nakabinbing bayad",
+      "about": "Pagkatapos ng ulat ng bagyo, naghihintay muna ang mga bayad para sa panahon ng pagsusuri. Maaaring kanselahin ng mga guardian ng kooperatiba ang maling ulat sa panahong iyon.",
+      "window": "Panahon ng pagsusuri para sa mga bagong ulat: {{duration}}",
+      "empty": "Walang nakabinbing bayad ngayon",
+      "entry": "Ipinagpaliban muna ang mga bayad para sa bagyong {{storm}} sa {{region}}.",
+      "release": "Matatapos ang pagsusuri: {{time}}",
+      "releasePast": "Natapos ang pagsusuri: {{time}}",
+      "countdown": "Natitirang oras: {{time}}",
+      "status": {
+        "held": "Nakabinbin",
+        "open": "Tapos na ang pagsusuri, bukas na sa claim",
+        "released": "Inilabas na",
+        "cancelled": "Kinansela ng mga guardian",
+        "replaced": "Pinalitan ng mas bagong ulat",
+        "checking": "Sinusuri ang vault…",
+        "unavailable": "Hindi makuha ang kasalukuyang estado"
+      }
+    },
+    "damage": "Iniulat na pinsala: {{percent}}%",
+    "cancels": {
+      "title": "Mga pagkansela ng guardian",
+      "empty": "Walang pagkansela",
+      "entry": "Kinansela ng mga guardian ng kooperatiba ang ulat para sa bagyong {{storm}} sa {{region}}. Walang binayaran batay sa ulat na iyon."
+    },
+    "verifications": {
+      "title": "Mga beripikasyon ng magsasaka",
+      "empty": "Walang beripikasyon",
+      "entry": "Na-verify ng kooperatiba ang magsasakang {{farmer}}.",
+      "removed": "Inalis ng kooperatiba ang beripikasyon ng magsasakang {{farmer}}.",
+      "verified": "Na-verify",
+      "unverified": "Inalis ang beripikasyon",
+      "about": "Ang mga beripikasyon bago ang Enero 2027 ay mula sa mga transaksyong nakalista sa aming mga tala ng pagsubok, kaya maaaring hindi kumpleto ang mga nauna."
+    },
+    "claims": {
+      "title": "Mga nabayarang claim",
+      "empty": "Walang nabayarang claim",
+      "entry": "Binayaran ang magsasakang {{farmer}} para sa bagyong {{storm}} sa bukid na {{farm}}.",
+      "amount": "Halagang binayaran: {{amount}} XLM"
+    },
+    "duration": {
+      "seconds": "{{n}} segundo",
+      "minutes": "{{n}} minuto",
+      "hours": "{{n}} oras",
+      "days": "{{n}} araw"
+    }
   }
 }

@@ -11,7 +11,8 @@ import {
   HandHeart,
   Search,
   MapPin,
-  Calendar
+  Calendar,
+  Lock
 } from 'lucide-react';
 import { getActiveSubsidyRequests, getSponsoredFarms, unlistFromSubsidy, registerForSubsidy } from '../services/firebaseService';
 import { registerPolicyOnChain, contributeLiquidityOnChain } from '../lib/stellar';
@@ -44,6 +45,15 @@ interface SubsidyMarketplaceProps {
   onSponsorAction?: (request: SubsidyRequest) => void;
 }
 
+/** Shown when the list cannot be read, so it never looks as if nobody needs help. */
+export const MarketplaceUnavailable: React.FC = () => (
+  <div role="status" className="py-20 px-4 text-center glass-panel border-dashed border-2 border-white/10">
+    <Lock size={48} aria-hidden="true" className="mx-auto mb-4 text-slate-500" />
+    <h3 className="text-lg font-bold text-slate-200 mb-1">Temporarily unavailable</h3>
+    <p className="text-sm text-slate-400">The list of farmers and your funding history are closed while we add better protection for farmers' personal data.</p>
+  </div>
+);
+
 const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({ 
   sponsorAddress, 
   network = 'testnet',
@@ -54,6 +64,7 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
   const [requests, setRequests] = useState<SubsidyRequest[]>([]);
   const [sponsoredFarms, setSponsoredFarms] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUnavailable, setIsUnavailable] = useState(false);
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -67,8 +78,9 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
       getActiveSubsidyRequests(network),
       sponsorAddress ? getSponsoredFarms(sponsorAddress, network) : Promise.resolve([])
     ]);
-    setRequests(data);
-    setSponsoredFarms(sponsoredData);
+    setIsUnavailable(data === null || sponsoredData === null);
+    setRequests(data ?? []);
+    setSponsoredFarms(sponsoredData ?? []);
     setIsLoading(false);
   };
 
@@ -105,7 +117,7 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
           <p className="text-slate-400 text-sm font-medium">Sponsor verified Filipino farmers and provide climate resilience.</p>
         </div>
         
-        <div className="relative">
+        {!isUnavailable && <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
           <input 
             type="text" 
@@ -114,7 +126,7 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-        </div>
+        </div>}
       </div>
 
       {/* Sponsored Farms Section */}
@@ -170,7 +182,8 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
       )}
 
       {/* User's Own Farms Configuration Section */}
-      {userFarms.length > 0 && (
+      {/* Hidden while the list is unavailable: the app cannot tell which farms are already listed. */}
+      {!isLoading && !isUnavailable && userFarms.length > 0 && (
         <div className="glass-panel p-6 bg-white/5 border-white/10 mb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
           <h3 className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-2 mb-4">
@@ -258,6 +271,8 @@ const SubsidyMarketplace: React.FC<SubsidyMarketplaceProps> = ({
           <Loader2 className="animate-spin text-rose-500" size={40} />
           <p className="text-xs font-black text-slate-500 uppercase tracking-widest">Loading Verified Requests...</p>
         </div>
+      ) : isUnavailable ? (
+        <MarketplaceUnavailable />
       ) : filteredRequests.length === 0 ? (
         <div className="py-20 text-center glass-panel border-dashed border-2 border-white/5">
           <Users size={48} className="mx-auto mb-4 text-slate-700" />

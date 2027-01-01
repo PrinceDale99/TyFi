@@ -63,5 +63,100 @@
     "search": "Pangita og salapi...",
     "majorCurrencies": "Nag-unang Salapi",
     "asiaPacific": "Asia-Pasipiko"
+  },
+  "transparency": {
+    "menuLink": "Publikong Rekord",
+    "landingLink": "Tan-awa ang publikong rekord",
+    "back": "Balik sa TyFi",
+    "language": "Pinulongan",
+    "title": "Publikong rekord sa mga bayad sa bagyo",
+    "intro": "Mga narekord nga pahimangno sa bagyo, gipugngan nga bayad, pagkansela, beripikasyon sa mag-uuma ug nabayran nga claim sa TyFi vault. Ang matag rekord adunay link sa transaksyon niini, aron masusi kini ni bisan kinsa.",
+    "testnet": "Stellar Testnet. Pangsulay nga pondo lamang, walay tinuod nga bili.",
+    "testNote": "Ang mga rekord nga gimarkahan og “Pagsulay sa team” kay mga pagsulay sa TyFi team, dili tinuod nga bagyo.",
+    "alertSource": "Ang mga pahimangno sa bagyo gibase sa mga publikong bulletin sa PAGASA.",
+    "vault": "Kontrata sa vault",
+    "lastUpdated": "Kataposang na-update: {{time}}",
+    "savedNote": "Ang mas karaang mga rekord gikan sa na-save nga mga talaan, kay mga 7 ka adlaw ra tipigan sa publikong server sa network ang mga event.",
+    "loading": "Nagkarga…",
+    "slow": "Gipakita ang bag-ong mga event gikan mismo sa network. Nagkarga pa ang mas karaang mga rekord.",
+    "down": "Dili maabot ang among server. Mga event ra sa miaging 7 ka adlaw ang gipakita. Gisulayan pag-usab.",
+    "stale": "Mihunong pagtubag ang among server. Basin dili na bag-o kining mga rekord. Gisulayan pag-usab.",
+    "savedOnly": "Dili mabasa ang among database karon. Gipakita ang mga na-save nga rekord ug ang miaging 7 ka adlaw.",
+    "gap": "Wala marekord ang mga event sa ledger {{from}} hangtod {{to}} ug basin wala dinhi.",
+    "truncated": "Ang kinabag-ohang {{count}} ka rekord ra ang gipakita.",
+    "unavailable": "Dili makuha",
+    "retry": "Sulayi pag-usab",
+    "txLink": "Tan-awa ang transaksyon sa Stellar Expert",
+    "endTxLink": "Tan-awa ang transaksyon nga nagtapos niini",
+    "newTab": "moabli sa bag-ong tab",
+    "teamTest": "Pagsulay sa team",
+    "month1": "Unang Bulan",
+    "savedRecord": "Na-save nga rekord",
+    "now": "Karon",
+    "earlier": "Kaniadto",
+    "alerts": {
+      "title": "Aktibong mga pahimangno sa bagyo",
+      "about": "Samtang aktibo ang pahimangno, dili makapalit og bag-ong proteksyon sa maong rehiyon.",
+      "empty": "Walay aktibong pahimangno sa bagyo",
+      "checked": "Nasusi ang tanang {{count}} ka rehiyon.",
+      "someFailed": "Wala masusi: {{regions}}",
+      "active": "Pahimangno sa bagyo alang sa {{region}}, bagyo {{storm}}. Matapos kini sa {{time}} gawas kon tangtangon og sayo.",
+      "noTx": "Wala pa sa among rekord ang transaksyon niini nga pahimangno.",
+      "past": "Pahimangno sa bagyo alang sa {{region}}, bagyo {{storm}}.",
+      "status": {
+        "active": "Aktibo",
+        "cleared": "Gitangtang niadtong {{time}}",
+        "replaced": "Gipulihan og mas bag-ong pahimangno",
+        "expired": "Nag-expire sa iyang kaugalingon niadtong {{time}}",
+        "ended": "Dili na aktibo",
+        "unknown": "Dili makuha ang kasamtangang kahimtang"
+      }
+    },
+    "holds": {
+      "title": "Gipugngan nga mga bayad",
+      "about": "Human sa report sa bagyo, maghulat una ang mga bayad alang sa panahon sa pagsusi. Mahimong kanselahon sa mga guardian sa kooperatiba ang sayop nga report niana nga panahon.",
+      "window": "Panahon sa pagsusi alang sa bag-ong mga report: {{duration}}",
+      "empty": "Walay gipugngan nga bayad karon",
+      "entry": "Gipugngan una ang mga bayad alang sa bagyo {{storm}} sa {{region}}.",
+      "release": "Matapos ang pagsusi: {{time}}",
+      "releasePast": "Natapos ang pagsusi: {{time}}",
+      "countdown": "Nahibiling oras: {{time}}",
+      "status": {
+        "held": "Gipugngan",
+        "open": "Tapos na ang pagsusi, abli na alang sa claim",
+        "released": "Gibuhian na",
+        "cancelled": "Gikanselar sa mga guardian",
+        "replaced": "Gipulihan og mas bag-ong report",
+        "checking": "Gisusi ang vault…",
+        "unavailable": "Dili makuha ang kasamtangang kahimtang"
+      }
+    },
+    "damage": "Gireport nga kadaot: {{percent}}%",
+    "cancels": {
+      "title": "Mga pagkansela sa guardian",
+      "empty": "Walay pagkansela",
+      "entry": "Gikanselar sa mga guardian sa kooperatiba ang report alang sa bagyo {{storm}} sa {{region}}. Walay gibayad base niana nga report."
+    },
+    "verifications": {
+      "title": "Mga beripikasyon sa mag-uuma",
+      "empty": "Walay beripikasyon",
+      "entry": "Gi-verify sa kooperatiba ang mag-uuma {{farmer}}.",
+      "removed": "Gitangtang sa kooperatiba ang beripikasyon sa mag-uuma {{farmer}}.",
+      "verified": "Na-verify",
+      "unverified": "Gitangtang ang beripikasyon",
+      "about": "Ang mga beripikasyon sa wala pa ang Enero 2027 gikan sa mga transaksyon nga nalista sa among mga rekord sa pagsulay, busa basin dili kompleto ang mga nauna."
+    },
+    "claims": {
+      "title": "Nabayran nga mga claim",
+      "empty": "Walay nabayran nga claim",
+      "entry": "Gibayran ang mag-uuma {{farmer}} alang sa bagyo {{storm}} sa umahan nga {{farm}}.",
+      "amount": "Kantidad nga gibayad: {{amount}} XLM"
+    },
+    "duration": {
+      "seconds": "{{n}} ka segundo",
+      "minutes": "{{n}} ka minuto",
+      "hours": "{{n}} ka oras",
+      "days": "{{n}} ka adlaw"
+    }
   }
 }

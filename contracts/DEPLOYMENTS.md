@@ -4,7 +4,7 @@ This file is the single source of truth for which TyFi contracts are in use.
 The machine-readable copy is [`deployments/current.json`](deployments/current.json).
 To check it against the chain, run `node scripts/verify_deployments.mjs`.
 
-**Last verified on-chain: 2026-12-27** (Stellar testnet ledger 6,467,010)
+**Last verified on-chain: 2027-01-01** (Stellar testnet ledger 6,552,046)
 
 ---
 
@@ -14,7 +14,7 @@ These are the only contracts the app, backend and docs should point at.
 
 | Contract | Address | WASM hash | Source | Deployed / last upgraded |
 |---|---|---|---|---|
-| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `3a75f578…7352a5` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2026-12-27 ([signatures, premiums and solvency cap](../SECURITY.md#admin-signatures-premium-records-and-the-solvency-cap-fixed-2026-12-27)) |
+| **Vault** (`typhoon_resilience_vault`) | [`CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) | `bd565273…56b580` | [`typhoon_resilience_vault/`](typhoon_resilience_vault) | 2026-09-30 / 2027-01-01 ([farmer verification event](../month2/week3.md#the-contract-change)) |
 | **DAO** (`tyfi_dao`) | [`CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ`](https://stellar.expert/explorer/testnet/contract/CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ) | `b19ce9ea…37a4a2` | [`tyfi_dao/`](tyfi_dao) | 2026-12-27 |
 | **Passkey wallet factory** (`smart_wallet_factory`) | [`CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) | `f891bdfa…fa0811` | [`smart_wallet_factory/`](smart_wallet_factory) | 2026-10-12 / 2026-10-12 (account linking) |
 | **Passkey wallet** (`smart_wallet`) | one instance per user, deployed by the factory | `5d599618…dac4b1` | [`smart_wallet/`](smart_wallet) | 2026-10-12 |
@@ -92,7 +92,8 @@ Each JSON file in [`deployments/`](deployments) is the log of one deploy run, ke
 | [`testnet-passkey.json`](deployments/testnet-passkey.json) | Week 3: passkey wallet + factory | Current. Its `superseded` entry is deprecated |
 | [`week4-zk-testnet.json`](deployments/week4-zk-testnet.json) | Week 4: Groth16 ZK key setup on the vault | Historical: vault upgraded again since |
 | [`month2-share-fix-testnet.json`](deployments/month2-share-fix-testnet.json) | Month 2: vault upgrade that refuses share transfers to the sender's own address, with the state before and after | ⚠️ Its vault WASM `9901fbdf…054d14` was replaced the same day by `3a75f578…7352a5`, which includes the fix |
-| [`month2-hardening-testnet.json`](deployments/month2-hardening-testnet.json) | Month 2: vault upgrade for admin signatures, premium records and the solvency cap, with the state before and after | ✅ Current vault WASM |
+| [`month2-hardening-testnet.json`](deployments/month2-hardening-testnet.json) | Month 2: vault upgrade for admin signatures, premium records and the solvency cap, with the state before and after | Vault WASM `3a75f578…7352a5` was replaced on 2027-01-01 by `bd565273…56b580`, which keeps these fixes. It is the rollback target |
+| [`month2-verify-event-testnet.json`](deployments/month2-verify-event-testnet.json) | Month 2 week 3: vault upgrade that announces farmer verifications, with the state before and after | ✅ Current vault WASM |
 | [`month2-dao-testnet.json`](deployments/month2-dao-testnet.json) | Month 2: the current DAO: deployment, roles and vote screen test. Also two roles removed from the retired DAO | ✅ Current DAO |
 | [`month2-week2-testnet.json`](deployments/month2-week2-testnet.json) | Month 2 week 2: payout circuit breaker upgrade, then the old-storm claim fix | ⚠️ Deprecated vault WASM `662d9790…199ab4`: it has the self-transfer bug (the 600 s window is still current). ⚠️ First week 2 build `e8b3a620…55c189` deprecated: it lets new policies claim old storms |
 | [`month2-week1-testnet.json`](deployments/month2-week1-testnet.json) | Month 2 week 1: storm lock-out upgrade, guardians, waiting period | ⚠️ Deprecated vault WASM `63fe875f…395ca8` (guardians and waiting period still current) |

@@ -10,11 +10,17 @@ import App from './App'
 // Public seedless-wallet prototype for reviewers (/passkey), loaded on demand so it
 // stays out of the main dashboard bundle.
 const PasskeyLab = lazy(() => import('./components/PasskeyLab'))
-const isPasskeyLab = window.location.pathname.replace(/\/+$/, '') === '/passkey'
+// Public record of alerts, holds and payouts (/transparency). Needs no wallet.
+const TransparencyPage = lazy(() => import('./components/TransparencyPage'))
+const path = window.location.pathname.replace(/\/+$/, '')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isPasskeyLab ? (
+    {path === '/transparency' ? (
+      <Suspense fallback={null}>
+        <TransparencyPage />
+      </Suspense>
+    ) : path === '/passkey' ? (
       <Suspense fallback={null}>
         <PasskeyLab />
       </Suspense>

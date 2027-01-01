@@ -54,7 +54,7 @@ npm install                       # also installs frontend/ and functions/
 
 | Contract | Address |
 |---|---|
-| Vault (`typhoon_resilience_vault`, wasm `3a75f578…`) | [`CARODUWJ…XCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) |
+| Vault (`typhoon_resilience_vault`, wasm `bd565273…`) | [`CARODUWJ…XCQZR`](https://stellar.expert/explorer/testnet/contract/CARODUWJWUBI5UPKQCAVGT7GXKJN65ZDVEOPSYCWPBGC6F5MYQJXCQZR) |
 | Noir verifier (`noir_verifier`, UltraHonk VK `b5b701cf…`) | [`CBOR46OZ…ERW6`](https://stellar.expert/explorer/testnet/contract/CBOR46OZEO26T7HWG7SG7WZB34ZBPJXTO2F5EUJLXQGUVC3MSB2LERW6) |
 | DAO (`tyfi_dao`) | [`CCNU67ER…HYSJ`](https://stellar.expert/explorer/testnet/contract/CCNU67ER4X43LORP7NFB4AW5G2WBTZK2ADW4ZATSZ6GLMLFQWLVMHYSJ) |
 | Passkey wallet factory | [`CDL7BZJG…V7WM`](https://stellar.expert/explorer/testnet/contract/CDL7BZJG6R3HNNVV5XDYR3WJ735DD3P63YCI4VTB2DEDTYS3NAWRV7WM) |
